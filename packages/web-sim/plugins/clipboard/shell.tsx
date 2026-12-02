@@ -1,6 +1,6 @@
 import { ClipboardList, Trash2 } from 'lucide-react'
 import { Button, CodeBlock, defineShellPlugin, Field, IconButton, type PluginContext, Row, TextField, Thumbnail, Toggle } from 'web-sim/shell'
-import { type ClipboardContent, type ClipboardState, imageSize, INITIAL_CLIPBOARD, write } from './state.ts'
+import { type ClipboardContent, type ClipboardState, contentTypes, imageSize, INITIAL_CLIPBOARD, write } from './state.ts'
 
 function blobToDataUri(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -88,7 +88,8 @@ export default defineShellPlugin<ClipboardState>({
     const replace = (content: Partial<ClipboardContent>) => set(write(state, content, 'outside'))
     return (
       <>
-        <Field label="Text" value={state.source === 'app' ? 'From the app' : undefined}>
+        <Field label="Copied by" value={contentTypes(state).length === 0 ? '—' : state.source === 'app' ? 'The app' : 'The user'} />
+        <Field label="Text">
           <TextField label="Clipboard text" multiline value={state.text ?? ''} onChange={(text) => replace({ text: text === '' ? null : text, url: state.url })} />
         </Field>
         {sim.device.platform === 'ios' && (
@@ -102,8 +103,11 @@ export default defineShellPlugin<ClipboardState>({
           </Field>
         )}
         {state.image !== null && (
-          <Field label="Image" value={<span>{`${state.image.width} × ${state.image.height}`} <IconButton icon={Trash2} title="Remove image" onClick={() => replace({ text: state.text })} /></span>}>
-            <Thumbnail src={state.image.data} label="Clipboard image" />
+          <Field label="Image" value={`${state.image.width} × ${state.image.height}`}>
+            <Row>
+              <Thumbnail src={state.image.data} label="Clipboard image" />
+              <IconButton icon={Trash2} title="Remove image" onClick={() => replace({ text: state.text })} />
+            </Row>
           </Field>
         )}
         <Row>

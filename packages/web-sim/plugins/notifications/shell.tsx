@@ -93,10 +93,11 @@ export default defineShellPlugin<NotificationsState>({
     push: (_context, args) => requireCenter().push((args ?? {}) as Push),
     /** Delivers every scheduled notification now. */
     fireAll: (context) => {
-      for (const { request } of context.state().scheduled) {
+      const { scheduled } = context.state()
+      for (const { request } of scheduled) {
         requireCenter().fire(request.identifier)
       }
-      return context.state().scheduled.length
+      return scheduled.length
     },
     fire: (_context, args) => requireCenter().fire((args as { identifier: string }).identifier),
     cancel: (context, args) => {

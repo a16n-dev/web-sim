@@ -525,7 +525,7 @@ body {
 .wsp-tree-leaf { width: 4px; height: 4px; border-radius: 50%; background: var(--ws-border); }
 
 .wsp-number { width: 88px; }
-.wsp-thumbnail { display: block; max-width: 100%; max-height: 160px; object-fit: contain; align-self: flex-start; border-radius: 6px; border: 1px solid var(--ws-border); background: repeating-conic-gradient(var(--ws-hover) 0 25%, transparent 0 50%) 0 0 / 12px 12px; }
+.wsp-thumbnail { display: block; min-width: 48px; min-height: 48px; max-width: calc(100% - 32px); max-height: 160px; object-fit: contain; align-self: flex-start; border-radius: 6px; border: 1px solid var(--ws-border); background: repeating-conic-gradient(var(--ws-hover) 0 25%, transparent 0 50%) 0 0 / 12px 12px; }
 .wsp-actions .wsp-select { width: 112px; height: 26px; font-size: 12px; }
 .wsp-copyable { display: flex; align-items: flex-start; gap: 4px; padding: 6px 4px 6px 8px; border: 1px solid var(--ws-border); border-radius: 8px; }
 .wsp-copyable-value { flex: 1; min-width: 0; word-break: break-all; line-height: 1.4; padding-top: 3px; user-select: all; }
