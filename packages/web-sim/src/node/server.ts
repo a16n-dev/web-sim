@@ -127,6 +127,9 @@ export async function createSimServer(context: SimContext, port: number, events 
         ...(project.entry !== null ? [project.entry.slice(1)] : []),
       ],
       include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-native-web'],
+      // web-sim's own source, served as it is. Installed (in node_modules), Vite would otherwise pre-bundle it once a
+      // panel imports it, and reload the page the first time.
+      exclude: ['web-sim/shell'],
       esbuildOptions: {
         plugins: [scope.esbuildPlugin(), overridesEsbuild(registry)],
         loader: { '.js': 'jsx' },

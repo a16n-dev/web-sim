@@ -6,11 +6,22 @@ cutout, navigation bar, rotation and appearance. App code sees the device's plat
 `android`, and `.ios.tsx` / `.android.tsx` files load as they would on the device.
 
 ```sh
-pnpm add -D web-sim     # in an Expo or React Native app (here: workspace:*)
-pnpm web-sim dev        # http://localhost:5310
-pnpm web-sim doctor     # how each dependency runs in the simulator
-pnpm web-sim devices    # the built-in devices
+pnpm dlx @a16n/web-sim dev       # in an Expo or React Native app: http://localhost:5310
+pnpm dlx @a16n/web-sim doctor    # how each dependency runs in the simulator
+pnpm dlx @a16n/web-sim devices   # the built-in devices
 ```
+
+`pnpm dlx` runs the latest published version each time (pnpm keeps it for a day; `--config.dlx-cache-max-age=0`
+fetches it now). To pin a version in the app instead, install it under the name `web-sim`, which is what a
+`web-sim.config.ts` imports from:
+
+```sh
+pnpm add -D web-sim@npm:@a16n/web-sim
+pnpm web-sim dev
+```
+
+Without installing it, a `web-sim.config.ts` can still `import { defineConfig } from 'web-sim'`: the CLI resolves
+`web-sim` to itself.
 
 In this repo, `pnpm install` then `pnpm example` runs the Expo template in `examples/expo-default`.
 

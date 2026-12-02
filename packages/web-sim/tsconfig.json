@@ -20,6 +20,10 @@
       "vite/client"
     ],
     "paths": {
+      "web-sim": ["./src/node/index.ts"],
+      "web-sim/runtime": ["./src/runtime/index.ts"],
+      "web-sim/shell": ["./src/plugin/index.ts"],
+      "web-sim/overrides": ["./src/node/overrides/define.ts"],
       "react": [
         "./node_modules/@types/react"
       ],
