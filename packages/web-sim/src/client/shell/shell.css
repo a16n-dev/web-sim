@@ -362,3 +362,4 @@ body {
 .ws-touchid-icon { color: #ff2d55; margin-bottom: 10px; display: flex; justify-content: center; }
 .ws-picker-ios .ws-picker-cell:not(.ws-picker-selected) .ws-picker-badge { display: none; }
 .ws-camera-review { display: flex; justify-content: space-between; }
+.ws-ios-alert-buttons-stacked .ws-ios-alert-button { flex: none; }
