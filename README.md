@@ -128,7 +128,10 @@ which an API built for an app never sends. So the app's `fetch` and XHR to other
 `User-Agent` too, which a page can't set), redirects followed with a cookie jar that sends back what servers set, and
 React Native's user agent when the app sets none. `Set-Cookie` comes back readable on the response, as React Native's
 fetch gives it. A host that can't be reached fails with React Native's `TypeError: Network request failed`, and the
-reason is in the log. WebSockets are not proxied. `proxy: false` in `web-sim.config.ts` turns it off.
+reason is in the log. WebSockets to other servers go the same way, without the page's `Origin` and with the phone's
+cookies and the headers React Native takes as the constructor's third argument (`{ headers }`), and are logged as
+`network.websocket`. The cookie jar is kept in the app's `node_modules/.cache/web-sim/cookies.json`, so like a
+phone's it outlives the app and the dev server. `proxy: false` in `web-sim.config.ts` turns it all off.
 
 ### Appearance
 

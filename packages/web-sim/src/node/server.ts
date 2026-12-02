@@ -101,13 +101,14 @@ export async function createSimServer(context: SimContext, port: number, events 
     plugins: [
       appPage(project, { devices, defaultDevice, plugins }),
       controlChannel(events),
-      ...(config.proxy === false ? [] : [appProxy()]),
+      ...(config.proxy === false ? [] : [appProxy(path.join(project.root, 'node_modules', '.cache', 'web-sim', 'cookies.json'))]),
       eventsChannel(events),
       ...plugins.flatMap((plugin) => plugin.vite ?? []),
       scope.vitePlugin(),
       overridesPlugin(registry),
       assetRequires(scope),
       platformChannel(scope),
+      metroSockets(),
       react({
         babel: (id) => ({ plugins: scope.isAppSource(id.split('?')[0]) ? babelPlugins : [] }) as never,
       }),
@@ -152,6 +153,26 @@ export async function createSimServer(context: SimContext, port: number, events 
   const server = await createServer(config.vite ? mergeConfig(vite, config.vite) : vite)
   await server.listen()
   return server
+}
+
+/**
+ * Expo's dev-mode client opens Metro's sockets (`/hot` for fast refresh, `/message` for dev tools), which this server
+ * doesn't have. Left unanswered, each stays connecting for good, and Chrome opens one WebSocket to a host at a time,
+ * so every later socket to the dev server (the app's proxied ones too) would wait behind them. They are turned away
+ * at once.
+ */
+function metroSockets(): Plugin {
+  return {
+    name: 'web-sim:metro-sockets',
+    configureServer(server) {
+      server.httpServer?.on('upgrade', (req, socket) => {
+        const path = (req.url ?? '').split('?')[0]
+        if (path === '/hot' || path === '/message' || path === '/debugger-proxy' || path.startsWith('/inspector')) {
+          socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n')
+        }
+      })
+    },
+  }
 }
 
 /**
