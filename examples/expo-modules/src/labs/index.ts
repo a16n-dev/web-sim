@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 
 import CameraLab from './camera';
+import ContactsLab from './contacts';
 import HapticsLab from './haptics';
 import ImagePickerLab from './image-picker';
 import LocalAuthenticationLab from './local-authentication';
@@ -10,4 +11,4 @@ import SystemLab from './system';
 import TrackingTransparencyLab from './tracking-transparency';
 
 /** Every module lab, in the order the Labs tab lists them. */
-export const LABS: ComponentType[] = [SystemLab, HapticsLab, LocalAuthenticationLab, CameraLab, ImagePickerLab, MediaLibraryLab, LocationLab, TrackingTransparencyLab];
+export const LABS: ComponentType[] = [SystemLab, HapticsLab, LocalAuthenticationLab, CameraLab, ImagePickerLab, MediaLibraryLab, LocationLab, ContactsLab, TrackingTransparencyLab];
