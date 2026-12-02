@@ -1,5 +1,7 @@
 import type { Device } from './types.ts'
 
+const GB = 1024 ** 3
+
 /**
  * The built-in devices. Sizes come from each device's screen resolution divided by its pixel ratio; insets are what
  * the OS reports to apps. Projects add their own through `devices` in `web-sim.config.ts`.
@@ -20,6 +22,16 @@ export const DEVICES: Device[] = [
     },
     statusBarHeight: 62,
     navigation: 'home-indicator',
+    hardware: {
+      brand: 'Apple',
+      manufacturer: 'Apple',
+      modelId: 'iPhone18,1',
+      osBuildId: '23A341',
+      yearClass: 2025,
+      totalMemory: 12 * GB,
+      totalStorage: 256 * GB,
+      cpuArchitectures: ['arm64e'],
+    },
     frame: { bezel: 14, color: '#2b2b2e' },
   },
   {
@@ -37,6 +49,16 @@ export const DEVICES: Device[] = [
     },
     statusBarHeight: 62,
     navigation: 'home-indicator',
+    hardware: {
+      brand: 'Apple',
+      manufacturer: 'Apple',
+      modelId: 'iPhone18,2',
+      osBuildId: '23A341',
+      yearClass: 2025,
+      totalMemory: 12 * GB,
+      totalStorage: 256 * GB,
+      cpuArchitectures: ['arm64e'],
+    },
     frame: { bezel: 14, color: '#c9c2b8' },
   },
   {
@@ -54,6 +76,17 @@ export const DEVICES: Device[] = [
     },
     statusBarHeight: 20,
     navigation: 'home-button',
+    hardware: {
+      brand: 'Apple',
+      manufacturer: 'Apple',
+      modelName: 'iPhone SE (3rd generation)',
+      modelId: 'iPhone14,6',
+      osBuildId: '23A341',
+      yearClass: 2022,
+      totalMemory: 4 * GB,
+      totalStorage: 64 * GB,
+      cpuArchitectures: ['arm64e'],
+    },
     frame: { bezel: 16, color: '#1d1d1f', chin: 100 },
   },
   {
@@ -71,6 +104,20 @@ export const DEVICES: Device[] = [
     },
     statusBarHeight: 52,
     navigation: 'gesture',
+    hardware: {
+      brand: 'google',
+      manufacturer: 'Google',
+      modelName: 'Pixel 9',
+      designName: 'tokay',
+      productName: 'tokay',
+      osRelease: '15',
+      osBuildId: 'AP4A.250205.002',
+      osBuildFingerprint: 'google/tokay/tokay:15/AP4A.250205.002/12650793:user/release-keys',
+      yearClass: 2024,
+      totalMemory: 12 * GB,
+      totalStorage: 128 * GB,
+      cpuArchitectures: ['arm64-v8a'],
+    },
     frame: { bezel: 12, color: '#3a3d40' },
   },
   {
@@ -88,6 +135,20 @@ export const DEVICES: Device[] = [
     },
     statusBarHeight: 52,
     navigation: 'three-button',
+    hardware: {
+      brand: 'google',
+      manufacturer: 'Google',
+      modelName: 'Pixel 9',
+      designName: 'tokay',
+      productName: 'tokay',
+      osRelease: '15',
+      osBuildId: 'AP4A.250205.002',
+      osBuildFingerprint: 'google/tokay/tokay:15/AP4A.250205.002/12650793:user/release-keys',
+      yearClass: 2024,
+      totalMemory: 12 * GB,
+      totalStorage: 128 * GB,
+      cpuArchitectures: ['arm64-v8a'],
+    },
     frame: { bezel: 12, color: '#3a3d40' },
   },
   {
@@ -105,6 +166,20 @@ export const DEVICES: Device[] = [
     },
     statusBarHeight: 44,
     navigation: 'gesture',
+    hardware: {
+      brand: 'samsung',
+      manufacturer: 'samsung',
+      modelName: 'SM-S931B',
+      designName: 'pa1q',
+      productName: 'pa1qxxx',
+      osRelease: '15',
+      osBuildId: 'AP3A.240905.015.A2',
+      osBuildFingerprint: 'samsung/pa1qxxx/pa1q:15/AP3A.240905.015.A2/S931BXXU1AYA1:user/release-keys',
+      yearClass: 2025,
+      totalMemory: 12 * GB,
+      totalStorage: 128 * GB,
+      cpuArchitectures: ['arm64-v8a', 'armeabi-v7a', 'armeabi'],
+    },
     frame: { bezel: 10, color: '#22252a' },
   },
 ]

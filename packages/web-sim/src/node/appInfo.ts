@@ -65,5 +65,6 @@ export function readAppInfo(root: string, fallbackName: string): AppInfo {
     bundleId: expo.ios?.bundleIdentifier ?? expo.android?.package ?? `com.example.${String(expo.slug ?? fallbackName).replace(/[^a-z0-9]/gi, '')}`,
     splash,
     usageDescriptions: Object.fromEntries(Object.entries(usageDescriptions).filter(([key, value]) => key.endsWith('UsageDescription') && typeof value === 'string')),
+    config: expo,
   }
 }
