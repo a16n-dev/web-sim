@@ -1,4 +1,5 @@
-import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowUUpLeftIcon, DeviceMobileIcon, MoonIcon, PictureInPictureIcon, ShieldSlashIcon, SidebarSimpleIcon, SunIcon } from '@phosphor-icons/react'
+import { ArrowUUpLeftIcon, DeviceMobileIcon, MoonIcon, PictureInPictureIcon, ShieldSlashIcon, SidebarSimpleIcon, SunIcon } from '@phosphor-icons/react'
+import { OrientationLockIcon, RotateDeviceIcon } from './icons.tsx'
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { projectName } from 'virtual:web-sim/sim-config'
@@ -256,7 +257,11 @@ export function Shell({ host }: { host: HostStore }) {
             disabled={ui.orientationLock !== null}
             onClick={() => host.setOrientation(orientation === 'portrait' ? 'landscape' : 'portrait')}
           >
-            {orientation === 'portrait' ? <ArrowCounterClockwiseIcon size={16} /> : <ArrowClockwiseIcon size={16} />}
+            {ui.orientationLock !== null ? (
+              <OrientationLockIcon />
+            ) : (
+              <RotateDeviceIcon direction={orientation === 'portrait' ? 'left' : 'right'} />
+            )}
           </IconButton>
           <IconButton
             label={appearance === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
