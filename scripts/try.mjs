@@ -8,7 +8,8 @@
  * prints an expression evaluated in the app's frame, {"page": "name"} saves the whole window (with the panels),
  * {"control": {...}} posts a command to the control channel and prints the reply (see src/node/control.ts),
  * {"panel": "id"} scrolls a plugin's panel to the top of the side panel, {"shellEval": "js"} prints an expression
- * evaluated in the shell's window, {"fill": ["placeholder or label", "text"]} types into a panel field.
+ * evaluated in the shell's window, {"fill": ["label", "text"]} types into a panel field.
+ * SCHEME=dark in the environment sets the computer's colour scheme, which the shell's own UI follows.
  */
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -17,7 +18,7 @@ const require = createRequire(path.join(path.dirname(fileURLToPath(import.meta.u
 const { chromium } = require('playwright-core')
 const [,, port, device, appearance, appPath, stepsJson, SP = process.cwd()] = process.argv
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
-const page = await browser.newPage({ viewport: { width: 1200, height: 1000 } })
+const page = await browser.newPage({ viewport: { width: 1200, height: 1000 }, colorScheme: process.env.SCHEME ?? 'light' })
 const logs = []
 page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) logs.push(`[error] ${m.text().slice(0, 300)}`) })
 page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message.slice(0, 300)}`))

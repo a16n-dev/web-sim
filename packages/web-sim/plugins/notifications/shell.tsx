@@ -117,7 +117,7 @@ export default defineShellPlugin<NotificationsState>({
     const channels = Object.values(state.channels)
     return (
       <>
-        <Section title="Send push">
+        <Section title="Remote push">
           <TextField label="Title" placeholder="Title" value={draft.title} onChange={(title) => setDraft({ ...draft, title })} />
           {platform === 'ios' && <TextField label="Subtitle" placeholder="Subtitle" value={draft.subtitle} onChange={(subtitle) => setDraft({ ...draft, subtitle })} />}
           <TextField label="Body" placeholder="Body" multiline value={draft.body} onChange={(body) => setDraft({ ...draft, body })} />
@@ -135,7 +135,7 @@ export default defineShellPlugin<NotificationsState>({
           </Row>
           <Row>
             <Button disabled={push === null} title={push === null ? 'Invalid data or badge' : undefined} onClick={() => push !== null && run('push', push)}>
-              Send push
+              Send
             </Button>
           </Row>
         </Section>
