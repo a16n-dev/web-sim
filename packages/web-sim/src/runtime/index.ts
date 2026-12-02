@@ -107,6 +107,16 @@ export type HapticKind =
 export type SimNotification = { id: string; title?: string; subtitle?: string; body?: string; data?: unknown }
 
 /** What the app's config (`app.json`) says, as far as the simulator draws it. */
+export type FirebaseOptions = {
+  apiKey?: string
+  appId?: string
+  projectId?: string
+  messagingSenderId?: string
+  storageBucket?: string
+  databaseURL?: string
+  clientId?: string
+}
+
 export type AppInfo = {
   name: string
   slug: string
@@ -117,8 +127,13 @@ export type AppInfo = {
   splash: { backgroundColor: string; darkBackgroundColor?: string; image?: string; imageWidth: number } | null
   /** iOS usage descriptions, by Info.plist key (`NSCameraUsageDescription`). */
   usageDescriptions: Record<string, string>
-  /** The whole `expo` object of `app.json`, as `expo-constants` gives it in `expoConfig`. */
+  /** The app's resolved Expo config (`app.config.ts` or `app.json`), as `expo-constants` gives it in `expoConfig`. */
   config?: Record<string, any>
+  /**
+   * The Firebase options a native build reads from the app's `GoogleService-Info.plist` (iOS) and
+   * `google-services.json` (Android), when the Expo config names them.
+   */
+  googleServices?: { ios?: FirebaseOptions; android?: FirebaseOptions }
   /** The packages the app depends on, from its `package.json`. */
   dependencies?: string[]
 }

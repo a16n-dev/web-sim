@@ -1,4 +1,4 @@
-import { PixelRatio as WebPixelRatio, StatusBar as LibraryStatusBar } from 'react-native'
+import ReactNative, { PixelRatio as WebPixelRatio, StatusBar as LibraryStatusBar } from 'react-native'
 import { getState } from '../../runtime/index.ts'
 
 export * from 'react-native'
@@ -37,3 +37,5 @@ export const PixelRatio = {
 export const StatusBar = Object.assign(LibraryStatusBar, {
   currentHeight: device.platform === 'android' ? device.statusBarHeight : undefined,
 })
+
+export default { ...ReactNative, Platform, PixelRatio, StatusBar }

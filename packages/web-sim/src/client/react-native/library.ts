@@ -1,10 +1,22 @@
 import { useEffect } from 'react'
 import { AccessibilityInfo as WebAccessibilityInfo, View } from 'react-native-web'
-import { addBackListener, setStatusBar, showDialog, type DialogButton, type StatusBarStyle } from '../../runtime/index.ts'
+import * as ReactNativeWeb from 'react-native-web'
+import {
+  addBackListener,
+  getPermission,
+  requestPermission,
+  setStatusBar,
+  showDialog,
+  type DialogButton,
+  type PermissionKind,
+  type StatusBarStyle,
+} from '../../runtime/index.ts'
 
 export * from 'react-native-web'
 /** Against the keyboard the `keyboard` plugin draws. */
-export { Keyboard, KeyboardAvoidingView } from './keyboard.tsx'
+import { Keyboard, KeyboardAvoidingView } from './keyboard.tsx'
+
+export { Keyboard, KeyboardAvoidingView }
 
 /**
  * react-native-web reports a screen reader as on, which makes libraries take their accessibility paths (some toast
@@ -156,4 +168,89 @@ export const ActionSheetIOS = {
   },
   showShareActionSheetWithOptions: () => undefined,
   dismissActionSheet: () => undefined,
+}
+
+/** Android's runtime permissions, by their `android.permission.*` name, for those the permissions plugin tracks. */
+const ANDROID_PERMISSION_KINDS: Record<string, PermissionKind> = {
+  CAMERA: 'camera',
+  RECORD_AUDIO: 'microphone',
+  ACCESS_FINE_LOCATION: 'location',
+  ACCESS_COARSE_LOCATION: 'location',
+  ACCESS_BACKGROUND_LOCATION: 'location-background',
+  READ_CONTACTS: 'contacts',
+  WRITE_CONTACTS: 'contacts',
+  READ_CALENDAR: 'calendar',
+  WRITE_CALENDAR: 'calendar',
+  POST_NOTIFICATIONS: 'notifications',
+  READ_MEDIA_IMAGES: 'photos',
+  READ_MEDIA_VIDEO: 'photos',
+  READ_EXTERNAL_STORAGE: 'photos',
+  WRITE_EXTERNAL_STORAGE: 'photos',
+}
+
+const ANDROID_PERMISSION_NAMES = [
+  ...Object.keys(ANDROID_PERMISSION_KINDS),
+  'BLUETOOTH_CONNECT',
+  'BLUETOOTH_SCAN',
+  'READ_PHONE_STATE',
+  'CALL_PHONE',
+  'SEND_SMS',
+  'BODY_SENSORS',
+  'ACTIVITY_RECOGNITION',
+]
+
+type AndroidPermissionResult = 'granted' | 'denied' | 'never_ask_again'
+
+function androidKind(permission: string): PermissionKind | undefined {
+  return ANDROID_PERMISSION_KINDS[permission.replace(/^android\.permission\./, '')]
+}
+
+async function requestAndroidPermission(permission: string): Promise<AndroidPermissionResult> {
+  const kind = androidKind(permission)
+  if (kind === undefined) {
+    return 'granted'
+  }
+  const { status, canAskAgain } = await requestPermission(kind)
+  return status === 'granted' ? 'granted' : canAskAgain ? 'denied' : 'never_ask_again'
+}
+
+/**
+ * Android's runtime permissions, answered from the permissions plugin, so they agree with Expo modules' permissions.
+ * Permissions the plugin doesn't track are granted.
+ */
+export const PermissionsAndroid = {
+  PERMISSIONS: Object.fromEntries(ANDROID_PERMISSION_NAMES.map((name) => [name, `android.permission.${name}`])),
+  RESULTS: { GRANTED: 'granted', DENIED: 'denied', NEVER_ASK_AGAIN: 'never_ask_again' } as const,
+  check: (permission: string) => {
+    const kind = androidKind(permission)
+    return Promise.resolve(kind === undefined || getPermission(kind).granted)
+  },
+  request: requestAndroidPermission,
+  async requestMultiple(permissions: string[]): Promise<Record<string, AndroidPermissionResult>> {
+    const results: Record<string, AndroidPermissionResult> = {}
+    for (const permission of permissions) {
+      results[permission] = await requestAndroidPermission(permission)
+    }
+    return results
+  },
+}
+
+/** Some libraries `import ReactNative from 'react-native'`, which Metro's interop answers with the whole module. */
+export default {
+  ...ReactNativeWeb,
+  AccessibilityInfo,
+  TurboModuleRegistry,
+  requireNativeComponent,
+  codegenNativeComponent,
+  codegenNativeCommands,
+  DevSettings,
+  DynamicColorIOS,
+  PlatformColor,
+  BackHandler,
+  StatusBar,
+  Alert,
+  ActionSheetIOS,
+  PermissionsAndroid,
+  Keyboard,
+  KeyboardAvoidingView,
 }

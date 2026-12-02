@@ -89,7 +89,7 @@ const { positionals, values } = parseArgs({
   },
 })
 
-const root = values.root ?? process.cwd()
+const root = path.resolve(values.root ?? process.cwd())
 const [command] = positionals
 
 switch (command) {

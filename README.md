@@ -96,17 +96,27 @@ Built in:
 | `expo-sms` | A prefilled message compose sheet; `sent`/`cancelled` on iOS, `unknown` on Android |
 | `expo-mail-composer` | A prefilled mail compose sheet, with drafts on iOS, instead of a `mailto:` link |
 | `expo-device` | The simulated phone's brand, model, model ID, OS, build, memory, year class and CPU, from the device catalogue |
-| `expo-constants` | `expoConfig` and `manifest` from app.json; the device's status bar height, `platform` block, name and user agent |
-| `expo-application` | The platform's bundle ID or package, version and build from app.json; Android ID, vendor ID and install time kept per app |
+| `expo-constants` | `expoConfig` and `manifest` from the app's Expo config (`app.config.ts` or `app.json`); the device's status bar height, `platform` block, name and user agent |
+| `expo-application` | The platform's bundle ID or package, version and build from the Expo config; Android ID, vendor ID and install time kept per app |
 | `expo-symbols` | `SymbolView` drawn from Material Symbols, with common SF Symbol names mapped; weight, scale, hierarchical, palette and animations |
 | `expo-glass-effect` | Liquid glass drawn with backdrop blur on iOS 26; a plain view on Android |
+| `expo-mesh-gradient` | The mesh drawn as CSS radial gradients, one per point |
+| `expo-video` | The module functions the web build leaves out (Picture in Picture support, the cache) |
+| `expo-task-manager`, `expo-background-task` | Tasks register and are listed for the session; the OS never runs them |
+| `@react-native-firebase/app` | The default app from the app's `GoogleService-Info.plist` / `google-services.json`, as the native SDK makes it |
+| `react-native-pager-view` | Pages side by side, swiped by dragging and snapped, with the pager's events |
+| `react-native-turbo-image` | Images as `<img>`, with fade-in, blur, monochrome and the load events |
+| `react-native-share` | `open` and `shareSingle` show the platform's share sheet |
+| `lottie-react-native` | A still stand-in that keeps the animation's timing (the web build needs `@lottiefiles/dotlottie-react`) |
+| `@tiktok-for-business/react-native-sdk` | Calls answered and logged as `analytics.tiktok` events; nothing is sent |
+| `@backpackapp-io/react-native-toast` | Drops a type re-exported as a value, which esbuild rejects |
 
 Plugins' overrides are listed with their plugins, below.
 
 ### `react-native` itself
 
 `react-native` resolves to `src/client/react-native/library.ts` (react-native-web, plus the internals native-only
-libraries import at load, `BackHandler`, and a `StatusBar` that drives the shell) and, for app code, to `app.ts`,
+libraries import at load, `BackHandler`, `PermissionsAndroid` answered from the permissions plugin, and a `StatusBar` that drives the shell) and, for app code, to `app.ts`,
 which adds the device's `Platform`, `PixelRatio` and Android `StatusBar.currentHeight`. Deep imports such as
 `react-native/Libraries/Utilities/codegenNativeComponent` get stand-ins from `deep.ts`, or a stub.
 

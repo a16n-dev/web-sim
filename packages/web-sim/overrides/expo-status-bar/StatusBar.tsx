@@ -31,3 +31,14 @@ export function setStatusBarHidden(hidden: boolean) {
 export function setStatusBarBackgroundColor() {}
 export function setStatusBarNetworkActivityIndicatorVisible() {}
 export function setStatusBarTranslucent() {}
+
+/**
+ * The edge of iPhone Duo's vertical status bar (iOS 27.1). No simulated device has one, so the bar is always
+ * horizontal. expo-router's headers read it from version 58.
+ */
+export function useVerticalBarEdgeIOS(): null {
+  return null
+}
+
+StatusBar.getVerticalBarEdgeIOS = (): null => null
+StatusBar.setVerticalBarBehaviorIOS = () => {}
