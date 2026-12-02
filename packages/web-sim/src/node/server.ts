@@ -1,0 +1,190 @@
+import { existsSync, watch } from 'node:fs'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import react from '@vitejs/plugin-react'
+import { createServer, type InlineConfig, mergeConfig, type Plugin, searchForWorkspaceRoot, type ViteDevServer } from 'vite'
+import { DEFAULT_DEVICE_ID, DEVICES } from '../devices/catalog.ts'
+import type { Platform } from '../devices/types.ts'
+import { appPage, assetRequires } from './appSource.ts'
+import { loadProject, type Project } from './config.ts'
+import { defineOverrides } from './overrides/define.ts'
+import { overridesEsbuild, overridesPlugin } from './overrides/plugin.ts'
+import { OverrideRegistry } from './overrides/registry.ts'
+import { BUILT_IN_OVERRIDES, CLIENT_ENTRY, PACKAGE_ROOT } from './paths.ts'
+import { PlatformScope } from './platform.ts'
+
+export const DEFAULT_PORT = 5310
+
+/** Libraries resolve their web builds: `.web.tsx` before `.tsx`. */
+const WEB_EXTENSIONS = ['.web.tsx', '.web.ts', '.web.mjs', '.web.js', '.web.jsx', '.tsx', '.ts', '.mjs', '.js', '.jsx', '.json']
+
+export type SimContext = {
+  project: Project
+  registry: OverrideRegistry
+  scope: PlatformScope
+}
+
+export async function loadContext(projectRoot: string): Promise<SimContext> {
+  const project = await loadProject(projectRoot)
+  const { config } = project
+  const registry = await OverrideRegistry.load(
+    [
+      { dir: path.resolve(projectRoot, config.overridesDir ?? 'web-sim/overrides'), origin: 'project' },
+      { dir: BUILT_IN_OVERRIDES, origin: 'built-in' },
+    ],
+    [
+      ...(config.overrides ?? []),
+      ...(config.stub ?? []).map((name) => defineOverrides(name, [{ versions: '*', stub: true, note: 'stub in web-sim.config' }])),
+    ],
+  )
+  const devices = [...DEVICES, ...(config.devices ?? [])]
+  const defaultDevice = devices.find((device) => device.id === (config.defaultDevice ?? DEFAULT_DEVICE_ID)) ?? devices[0]
+  const scope = new PlatformScope(projectRoot, defaultDevice.platform, config.resolveNativeFiles ?? true)
+  return { project, registry, scope }
+}
+
+export async function createSimServer(context: SimContext, port: number): Promise<ViteDevServer> {
+  const { project, registry, scope } = context
+  const { config } = project
+  const devices = [...DEVICES, ...(config.devices ?? [])]
+  const defaultDevice = config.defaultDevice ?? DEFAULT_DEVICE_ID
+
+  registry.onWarning = (warning) => console.warn(`\x1b[33mweb-sim\x1b[0m ${warning.message}`)
+
+  const requireFromProject = createRequire(path.join(project.root, 'package.json'))
+  const babelPlugins = [...(config.babelPlugins ?? [])]
+  try {
+    babelPlugins.push(requireFromProject.resolve('react-native-worklets/plugin'))
+  } catch {
+    // Not a Reanimated 4 app.
+  }
+
+  const sourceDefines = {
+    __DEV__: 'true',
+    global: 'globalThis',
+    'process.env.NODE_ENV': JSON.stringify('development'),
+    'process.env.EXPO_OS': JSON.stringify('web'),
+    'process.env': JSON.stringify({ NODE_ENV: 'development', EXPO_OS: 'web', ...project.env }),
+  }
+
+  const vite: InlineConfig = {
+    configFile: false,
+    root: project.root,
+    appType: 'custom',
+    clearScreen: false,
+    plugins: [
+      appPage(project, { devices, defaultDevice }),
+      scope.vitePlugin(),
+      overridesPlugin(registry),
+      assetRequires(scope),
+      platformChannel(scope),
+      react({
+        babel: (id) => ({ plugins: scope.isAppSource(id.split('?')[0]) ? babelPlugins : [] }) as never,
+      }),
+    ],
+    define: sourceDefines,
+    resolve: {
+      // Hooks only work against the React that is rendering, so every import reaches the app's copy.
+      dedupe: ['react', 'react-dom', 'react-native-web'],
+      extensions: WEB_EXTENSIONS,
+      alias: project.aliases,
+    },
+    optimizeDeps: {
+      entries: [
+        CLIENT_ENTRY,
+        ...(project.routesDir !== null ? [`${project.routesDir.slice(1)}/**/*.{ts,tsx,js,jsx}`] : []),
+        ...(project.entry !== null ? [project.entry.slice(1)] : []),
+      ],
+      include: ['react', 'react-dom', 'react-dom/client', 'react/jsx-runtime', 'react/jsx-dev-runtime', 'react-native-web'],
+      esbuildOptions: {
+        plugins: [scope.esbuildPlugin(), overridesEsbuild(registry)],
+        loader: { '.js': 'jsx' },
+        resolveExtensions: WEB_EXTENSIONS,
+        define: {
+          __DEV__: 'true',
+          global: 'globalThis',
+          'process.env.NODE_ENV': JSON.stringify('development'),
+          'process.env.EXPO_OS': JSON.stringify('web'),
+          'process.env': JSON.stringify({ NODE_ENV: 'development', EXPO_OS: 'web', ...project.env }),
+        },
+      },
+    },
+    server: {
+      port,
+      strictPort: true,
+      fs: { allow: [searchForWorkspaceRoot(project.root), PACKAGE_ROOT] },
+    },
+  }
+  const server = await createServer(config.vite ? mergeConfig(vite, config.vite) : vite)
+  await server.listen()
+  return server
+}
+
+/**
+ * The shell tells the server which platform the device it shows runs, before it loads the app, so app files resolve
+ * for that platform.
+ */
+function platformChannel(scope: PlatformScope): Plugin {
+  return {
+    name: 'web-sim:platform-channel',
+    configureServer(server) {
+      server.ws.on('web-sim:platform', (data: { platform: Platform }, client) => {
+        const changed = scope.setPlatform(data.platform)
+        if (changed) {
+          server.config.logger.info(`\x1b[36mweb-sim\x1b[0m app code now resolves for ${data.platform}`, { timestamp: true })
+        }
+        client.send('web-sim:platform-ready', { platform: scope.platform })
+      })
+    },
+  }
+}
+
+/**
+ * Runs the dev server, and starts it again when an override or the config changes: overrides decide what the
+ * pre-bundle holds, so they are read once per server.
+ */
+export async function runDevServer(projectRoot: string, options: { port?: number }): Promise<void> {
+  let context = await loadContext(projectRoot)
+  const port = options.port ?? context.project.config.port ?? DEFAULT_PORT
+  let server = await createSimServer(context, port)
+  printBanner(context, port)
+
+  const watched = [
+    path.resolve(projectRoot, context.project.config.overridesDir ?? 'web-sim/overrides'),
+    BUILT_IN_OVERRIDES,
+    ...(context.project.configFile !== null ? [context.project.configFile] : []),
+  ].filter((target) => existsSync(target))
+
+  let timer: NodeJS.Timeout | undefined
+  let restarting = Promise.resolve()
+  const restart = (reason: string) => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      restarting = restarting.then(async () => {
+        console.log(`\x1b[36mweb-sim\x1b[0m ${reason} changed, restarting`)
+        const platform = context.scope.platform
+        await server.close()
+        try {
+          context = await loadContext(projectRoot)
+          context.scope.platform = platform
+          server = await createSimServer(context, port)
+        } catch (error) {
+          console.error(error)
+        }
+      })
+    }, 150)
+  }
+  for (const target of watched) {
+    watch(target, { recursive: true }, (_, file) => restart(path.relative(projectRoot, path.join(target, file ?? ''))))
+  }
+}
+
+function printBanner(context: SimContext, port: number) {
+  const { project, registry } = context
+  const mode = project.routesDir !== null ? `expo-router app in ${project.routesDir.slice(1)}` : `entry ${project.entry?.slice(1)}`
+  console.log(`
+  \x1b[1mweb-sim\x1b[0m  ${project.name} (${mode})
+  \x1b[36mhttp://localhost:${port}/\x1b[0m
+  ${registry.packages().length} packages with overrides
+`)
+}

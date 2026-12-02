@@ -1,0 +1,254 @@
+import { Moon, RotateCcw, RotateCw, Smartphone, Sun, Undo2 } from 'lucide-react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { projectName } from 'virtual:web-sim/sim-config'
+import type { Device, Platform } from '../../devices/types.ts'
+import { pressBack } from '../../runtime/index.ts'
+import { frameLayout, screenSize } from './geometry.ts'
+import type { HostStore } from './host.ts'
+import { SystemBars } from './SystemBars.tsx'
+
+const PATH_KEY = 'web-sim:app-path'
+const STAGE_PADDING = 48
+
+export function Shell({ host }: { host: HostStore }) {
+  const state = useSyncExternalStore(host.subscribe, host.getState)
+  const statusBar = useSyncExternalStore(host.subscribe, host.getStatusBar)
+  const { device, orientation, appearance } = state
+  const readyPlatform = usePlatformReady(device.platform)
+  const [generation, setGeneration] = useState(0)
+  const frameRef = useRef<HTMLIFrameElement>(null)
+
+  const rememberPath = useCallback(() => {
+    try {
+      const location = frameRef.current?.contentWindow?.location
+      if (location !== undefined && location.pathname !== 'blank') {
+        sessionStorage.setItem(PATH_KEY, location.pathname + location.search)
+      }
+    } catch {
+      // The frame is mid-navigation.
+    }
+  }, [])
+
+  useEffect(() => {
+    window.addEventListener('beforeunload', rememberPath)
+    return () => window.removeEventListener('beforeunload', rememberPath)
+  }, [rememberPath])
+
+  const changeDevice = (id: string) => {
+    rememberPath()
+    host.resetStatusBar()
+    host.setDevice(id)
+  }
+
+  const reload = () => {
+    rememberPath()
+    host.resetStatusBar()
+    setGeneration((value) => value + 1)
+  }
+
+  const back = () => {
+    const appWindow = frameRef.current?.contentWindow
+    if (appWindow) {
+      pressBack(appWindow)
+    }
+  }
+
+  const layout = frameLayout(device, orientation)
+  const screen = screenSize(device, orientation)
+  const scale = useFitScale(layout.frame)
+  const content = statusBar.style === 'auto' ? (appearance === 'dark' ? 'light' : 'dark') : statusBar.style
+
+  return (
+    <div className="ws-shell">
+      <header className="ws-toolbar">
+        <div className="ws-toolbar-title">
+          <Smartphone size={15} />
+          <span>{projectName}</span>
+        </div>
+        <div className="ws-toolbar-controls">
+          <DevicePicker devices={host.devices} value={device.id} onChange={changeDevice} />
+          <span className="ws-divider" />
+          <IconButton
+            label={orientation === 'portrait' ? 'Rotate to landscape' : 'Rotate to portrait'}
+            onClick={() => host.setOrientation(orientation === 'portrait' ? 'landscape' : 'portrait')}
+          >
+            {orientation === 'portrait' ? <RotateCcw size={16} /> : <RotateCw size={16} />}
+          </IconButton>
+          <IconButton
+            label={appearance === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+            onClick={() => host.setAppearance(appearance === 'dark' ? 'light' : 'dark')}
+          >
+            {appearance === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
+          </IconButton>
+          {device.platform === 'android' && (
+            <IconButton label="Back" onClick={back}>
+              <Undo2 size={16} />
+            </IconButton>
+          )}
+          <IconButton label="Reload app" onClick={reload}>
+            <ReloadIcon />
+          </IconButton>
+        </div>
+        <div className="ws-toolbar-meta">
+          {device.screen.width} × {device.screen.height} @{device.pixelRatio}x
+        </div>
+      </header>
+      <main className="ws-stage">
+        <div
+          className="ws-device"
+          style={{
+            width: layout.frame.width,
+            height: layout.frame.height,
+            borderRadius: layout.frame.radius,
+            background: device.frame.color,
+            transform: `scale(${scale})`,
+          }}
+        >
+          {layout.buttons.map((button, index) => (
+            <span
+              key={index}
+              className={`ws-button ws-button-${button.side}`}
+              style={{
+                [button.side === 'left' || button.side === 'right' ? 'top' : 'left']: button.offset,
+                [button.side === 'left' || button.side === 'right' ? 'height' : 'width']: button.length,
+                background: device.frame.color,
+              }}
+            />
+          ))}
+          {layout.homeButton !== null && (
+            <span
+              className="ws-home-button"
+              title="Home"
+              style={{
+                left: layout.homeButton.x - layout.homeButton.size / 2,
+                top: layout.homeButton.y - layout.homeButton.size / 2,
+                width: layout.homeButton.size,
+                height: layout.homeButton.size,
+              }}
+            />
+          )}
+          <div
+            className="ws-screen"
+            style={{
+              left: layout.screen.x,
+              top: layout.screen.y,
+              width: screen.width,
+              height: screen.height,
+              borderRadius: layout.screen.radius,
+              background: appearance === 'dark' ? '#000' : '#fff',
+            }}
+          >
+            {readyPlatform === device.platform && (
+              <iframe
+                key={`${device.id}:${generation}`}
+                ref={frameRef}
+                title="App"
+                className="ws-app-frame"
+                src={initialPath()}
+                allow="clipboard-read; clipboard-write; autoplay; fullscreen"
+                // The frame's preferred colour scheme follows its element's `color-scheme`, so `useColorScheme` and
+                // `prefers-color-scheme` media queries in the app see the simulated appearance and update live.
+                style={{ width: screen.width, height: screen.height, colorScheme: appearance }}
+              />
+            )}
+            <SystemBars
+              device={device}
+              orientation={orientation}
+              screen={screen}
+              content={content}
+              statusBarHidden={statusBar.hidden}
+              onBack={back}
+            />
+          </div>
+        </div>
+      </main>
+    </div>
+  )
+}
+
+function initialPath(): string {
+  try {
+    return sessionStorage.getItem(PATH_KEY) ?? '/'
+  } catch {
+    return '/'
+  }
+}
+
+/**
+ * The dev server resolves app files for one platform at a time. The app loads once the server has switched to the
+ * device's platform.
+ */
+function usePlatformReady(platform: Platform): Platform | null {
+  const [ready, setReady] = useState<Platform | null>(null)
+  useEffect(() => {
+    const hot = import.meta.hot
+    if (hot === undefined) {
+      setReady(platform)
+      return
+    }
+    const onReady = (data: { platform: Platform }) => {
+      if (data.platform === platform) {
+        setReady(platform)
+      }
+    }
+    hot.on('web-sim:platform-ready', onReady)
+    hot.send('web-sim:platform', { platform })
+    return () => hot.off('web-sim:platform-ready', onReady)
+  }, [platform])
+  return ready
+}
+
+/** Scales the device down to fit the stage, never up. */
+function useFitScale(frame: { width: number; height: number }): number {
+  const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight })
+  useLayoutEffect(() => {
+    const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight })
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  const toolbar = 52
+  return Math.min(
+    1,
+    (viewport.width - STAGE_PADDING * 2) / frame.width,
+    (viewport.height - toolbar - STAGE_PADDING * 2) / frame.height,
+  )
+}
+
+function DevicePicker({ devices, value, onChange }: { devices: Device[]; value: string; onChange: (id: string) => void }) {
+  const groups: [string, Device[]][] = [
+    ['iOS', devices.filter((device) => device.platform === 'ios')],
+    ['Android', devices.filter((device) => device.platform === 'android')],
+  ]
+  return (
+    <select className="ws-select" value={value} onChange={(event) => onChange(event.target.value)} aria-label="Device" title="Device">
+      {groups
+        .filter(([, members]) => members.length > 0)
+        .map(([label, members]) => (
+          <optgroup key={label} label={label}>
+            {members.map((device) => (
+              <option key={device.id} value={device.id}>
+                {device.label}
+              </option>
+            ))}
+          </optgroup>
+        ))}
+    </select>
+  )
+}
+
+function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button type="button" className="ws-icon-button" onClick={onClick} title={label} aria-label={label}>
+      {children}
+    </button>
+  )
+}
+
+function ReloadIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+      <path d="M21 3v5h-5" />
+    </svg>
+  )
+}

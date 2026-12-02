@@ -1,0 +1,81 @@
+import './appDocument.ts'
+import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { AppRegistry } from 'react-native'
+import { loadEntry, mode, routes, routesDir } from 'virtual:web-sim/app-config'
+import { getState } from '../../runtime/index.ts'
+import { routeContext } from './routeContext.ts'
+
+const rootElement = document.getElementById('root')!
+
+async function start() {
+  if (mode === 'router' && routes !== null && routesDir !== null) {
+    const { ExpoRoot } = await import('expo-router')
+    const context = routeContext(routes, routesDir, getState().device.platform)
+    createRoot(rootElement).render(
+      <CrashReport>
+        <ExpoRoot context={context as never} />
+      </CrashReport>,
+    )
+    return
+  }
+  const module = await loadEntry!()
+  // An entry that default-exports its root component, rather than registering it.
+  if (typeof module.default === 'function' && AppRegistry.getAppKeys().length === 0) {
+    AppRegistry.registerComponent('main', () => module.default as never)
+  }
+  // `registerRootComponent` runs the app itself on the web; `AppRegistry.registerComponent` alone does not.
+  const [key] = AppRegistry.getAppKeys()
+  if (key !== undefined && rootElement.childElementCount === 0) {
+    AppRegistry.runApplication(key, { rootTag: rootElement, initialProps: {} } as never)
+  }
+}
+
+type CrashReportState = { error: Error | null; componentStack: string }
+
+class CrashReport extends Component<{ children: ReactNode }, CrashReportState> {
+  state: CrashReportState = { error: null, componentStack: '' }
+
+  static getDerivedStateFromError(error: Error): Partial<CrashReportState> {
+    return { error }
+  }
+
+  componentDidCatch(_: Error, info: ErrorInfo) {
+    this.setState({ componentStack: info.componentStack ?? '' })
+  }
+
+  render() {
+    const { error, componentStack } = this.state
+    if (error === null) {
+      return this.props.children
+    }
+    return <CrashScreen text={`${error.message}\n\n${error.stack ?? ''}\n\nComponent stack:${componentStack}`} />
+  }
+}
+
+function CrashScreen({ text }: { text: string }) {
+  return (
+    <pre
+      id="web-sim-crash"
+      style={{
+        margin: 0,
+        padding: '72px 16px 16px',
+        height: '100%',
+        overflow: 'auto',
+        boxSizing: 'border-box',
+        fontSize: 11,
+        whiteSpace: 'pre-wrap',
+        background: '#b3261e',
+        color: 'white',
+      }}
+    >
+      {text}
+    </pre>
+  )
+}
+
+start().catch((error: unknown) => {
+  const message = error instanceof Error ? `${error.message}\n\n${error.stack ?? ''}` : String(error)
+  createRoot(rootElement).render(<CrashScreen text={message} />)
+  throw error
+})

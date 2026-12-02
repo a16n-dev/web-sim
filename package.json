@@ -1,0 +1,9 @@
+{
+  "name": "web-sim-workspace",
+  "private": true,
+  "packageManager": "pnpm@11.28.13",
+  "scripts": {
+    "example": "pnpm -C examples/expo-default exec web-sim dev",
+    "typecheck": "pnpm -F web-sim typecheck"
+  }
+}

@@ -1,0 +1,176 @@
+:root {
+  --ws-bg: #f1f1f3;
+  --ws-stage: radial-gradient(circle at 50% 40%, #ffffff 0%, #e9e9ec 70%);
+  --ws-toolbar: rgba(255, 255, 255, 0.82);
+  --ws-border: rgba(0, 0, 0, 0.08);
+  --ws-text: #1c1c1e;
+  --ws-muted: #6e6e73;
+  --ws-hover: rgba(0, 0, 0, 0.06);
+  --ws-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.35), 0 12px 24px -12px rgba(0, 0, 0, 0.25);
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ws-bg: #141416;
+    --ws-stage: radial-gradient(circle at 50% 40%, #26262a 0%, #141416 70%);
+    --ws-toolbar: rgba(28, 28, 31, 0.85);
+    --ws-border: rgba(255, 255, 255, 0.08);
+    --ws-text: #f2f2f7;
+    --ws-muted: #98989f;
+    --ws-hover: rgba(255, 255, 255, 0.08);
+    --ws-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.8), 0 12px 24px -12px rgba(0, 0, 0, 0.6);
+    color-scheme: dark;
+  }
+}
+
+html, body, #root { height: 100%; margin: 0; }
+
+body {
+  background: var(--ws-bg);
+  color: var(--ws-text);
+  font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ws-shell { display: flex; flex-direction: column; height: 100%; }
+
+.ws-toolbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  height: 52px;
+  padding: 0 16px;
+  box-sizing: border-box;
+  background: var(--ws-toolbar);
+  border-bottom: 1px solid var(--ws-border);
+  backdrop-filter: blur(20px);
+  position: relative;
+  z-index: 1;
+}
+
+.ws-toolbar-title { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
+.ws-toolbar-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-toolbar-controls { display: flex; align-items: center; gap: 4px; }
+.ws-toolbar-meta { justify-self: end; color: var(--ws-muted); font-variant-numeric: tabular-nums; }
+.ws-divider { width: 1px; height: 20px; background: var(--ws-border); margin: 0 6px; }
+
+.ws-select {
+  height: 30px;
+  padding: 0 28px 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--ws-border);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.ws-icon-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.ws-icon-button:hover { background: var(--ws-hover); }
+
+.ws-stage {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--ws-stage);
+}
+
+.ws-device {
+  position: relative;
+  flex: none;
+  box-shadow: var(--ws-shadow), inset 0 0 0 1.5px rgba(255, 255, 255, 0.12), inset 0 0 0 4px rgba(0, 0, 0, 0.25);
+  transition: width 0.35s ease, height 0.35s ease;
+}
+
+.ws-button { position: absolute; border-radius: 2px; filter: brightness(0.85); }
+.ws-button-left { left: -3px; width: 4px; }
+.ws-button-right { right: -3px; width: 4px; }
+.ws-button-top { top: -3px; height: 4px; }
+.ws-button-bottom { bottom: -3px; height: 4px; }
+
+.ws-home-button {
+  position: absolute;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.14);
+}
+
+.ws-screen { position: absolute; overflow: hidden; isolation: isolate; }
+.ws-app-frame { display: block; border: 0; background: transparent; }
+
+.ws-system { position: absolute; inset: 0; pointer-events: none; }
+
+.ws-status { position: absolute; top: 0; left: 0; right: 0; }
+.ws-status-time { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
+.ws-status-ear { position: absolute; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.ws-ios-time { font-size: 17px; font-family: -apple-system, "SF Pro Text", system-ui, sans-serif; }
+.ws-status-side { display: flex; align-items: center; gap: 4px; }
+
+.ws-status-classic { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; font-size: 12px; }
+.ws-status-classic .ws-status-side { flex: 1; }
+.ws-status-classic .ws-status-right { justify-content: flex-end; }
+
+.ws-android-row {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 22px 0 26px;
+}
+.ws-android-time { font-family: Roboto, "Google Sans", system-ui, sans-serif; font-weight: 500; font-size: 14px; }
+
+.ws-island, .ws-notch, .ws-punch-hole { position: absolute; background: #000; }
+.ws-notch { border-radius: 0 0 20px 20px; }
+.ws-punch-hole { border-radius: 50%; }
+
+.ws-home-indicator {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  height: 5px;
+  border-radius: 3px;
+  transform: translateX(-50%);
+}
+
+.ws-gesture-bar {
+  position: absolute;
+  bottom: 9px;
+  left: 50%;
+  width: 108px;
+  height: 4px;
+  border-radius: 2px;
+  transform: translateX(-50%);
+  opacity: 0.85;
+}
+
+.ws-nav-buttons { position: absolute; display: flex; justify-content: space-around; align-items: center; pointer-events: auto; }
+.ws-nav-portrait { left: 0; right: 0; bottom: 0; padding: 0 56px; }
+.ws-nav-landscape { top: 0; bottom: 0; right: 0; flex-direction: column-reverse; padding: 56px 0; }
+.ws-nav-button {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  opacity: 0.8;
+  cursor: pointer;
+}
+.ws-nav-button:hover { background: rgba(127, 127, 127, 0.2); }

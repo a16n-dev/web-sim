@@ -1,0 +1,41 @@
+{
+  "name": "web-sim",
+  "version": "0.0.1",
+  "description": "A React Native device simulator that runs in a Chrome tab",
+  "type": "module",
+  "bin": {
+    "web-sim": "./bin/web-sim.ts"
+  },
+  "exports": {
+    ".": "./src/node/index.ts",
+    "./runtime": "./src/runtime/index.ts",
+    "./overrides": "./src/node/overrides/define.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p ."
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^5.1.0",
+    "lucide-react": "^0.555.0",
+    "playwright-core": "^1.65.1",
+    "semver": "^7.7.3",
+    "vite": "^7.2.0"
+  },
+  "peerDependencies": {
+    "react": ">=19",
+    "react-dom": ">=19",
+    "react-native-web": ">=0.20"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "@types/react": "~19.3.0",
+    "@types/react-dom": "~19.2.0",
+    "@types/semver": "^7.7.1",
+    "esbuild": "^0.25.0",
+    "react-native": "0.88.1",
+    "typescript": "~5.9.3"
+  }
+}
