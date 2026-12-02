@@ -11,8 +11,11 @@ declare module 'virtual:web-sim/app-config' {
 declare module 'virtual:web-sim/sim-config' {
   import type { Device } from '../devices/types.ts'
   import type { AppInfo } from '../runtime/index.ts'
+  import type { ShellPlugin } from '../plugin/types.ts'
   export const projectName: string
   export const appInfo: AppInfo
   export const devices: Device[]
   export const defaultDevice: string
+  /** The shell modules of the plugins active for this app. */
+  export const plugins: ShellPlugin[]
 }

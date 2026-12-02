@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite'
+import type { LoadedPlugin } from './plugins.ts'
 import { CLIENT_ENTRY } from './paths.ts'
 import type { Project } from './config.ts'
 import type { PlatformScope } from './platform.ts'
@@ -63,7 +64,7 @@ const SIM_CONFIG = 'virtual:web-sim/sim-config'
  * `src/client/entry.ts` picks which one by whether it is framed. Any path serves it, because expo-router keeps the
  * screen in the app frame's URL.
  */
-export function appPage(project: Project, deviceIds: { devices: unknown[]; defaultDevice: string }): Plugin {
+export function appPage(project: Project, deviceIds: { devices: unknown[]; defaultDevice: string; plugins: LoadedPlugin[] }): Plugin {
   return {
     name: 'web-sim:page',
     configureServer(server) {
@@ -90,7 +91,10 @@ export function appPage(project: Project, deviceIds: { devices: unknown[]; defau
     },
     load(id) {
       if (id === `\0${SIM_CONFIG}`) {
+        const shells = deviceIds.plugins.filter((plugin) => plugin.active && plugin.shellFile !== null)
         return [
+          ...shells.map((plugin, index) => `import plugin${index} from ${JSON.stringify(`/@fs${plugin.shellFile}`)};`),
+          `export const plugins = [${shells.map((_, index) => `plugin${index}`).join(', ')}];`,
           `export const projectName = ${JSON.stringify(project.name)};`,
           `export const devices = ${JSON.stringify(deviceIds.devices)};`,
           `export const defaultDevice = ${JSON.stringify(deviceIds.defaultDevice)};`,

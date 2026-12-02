@@ -10,7 +10,9 @@ import { loadProject, type Project } from './config.ts'
 import { defineOverrides } from './overrides/define.ts'
 import { overridesEsbuild, overridesPlugin } from './overrides/plugin.ts'
 import { OverrideRegistry } from './overrides/registry.ts'
-import { BUILT_IN_OVERRIDES, CLIENT_ENTRY, PACKAGE_ROOT } from './paths.ts'
+import { BUILT_IN_OVERRIDES, BUILT_IN_PLUGINS, CLIENT_ENTRY, PACKAGE_ROOT, SHELL_API_ENTRY } from './paths.ts'
+import { controlChannel } from './control.ts'
+import { type LoadedPlugin, loadPlugins } from './plugins.ts'
 import { PlatformScope } from './platform.ts'
 
 export const DEFAULT_PORT = 5310
@@ -22,14 +24,23 @@ export type SimContext = {
   project: Project
   registry: OverrideRegistry
   scope: PlatformScope
+  plugins: LoadedPlugin[]
 }
 
 export async function loadContext(projectRoot: string): Promise<SimContext> {
   const project = await loadProject(projectRoot)
   const { config } = project
+  const plugins = await loadPlugins({
+    projectRoot,
+    builtInDir: BUILT_IN_PLUGINS,
+    configured: config.plugins ?? [],
+    configFile: project.configFile,
+    disabled: config.disablePlugins ?? [],
+  })
   const registry = await OverrideRegistry.load(
     [
       { dir: path.resolve(projectRoot, config.overridesDir ?? 'web-sim/overrides'), origin: 'project' },
+      ...plugins.flatMap((plugin) => (plugin.overridesDir !== null ? [{ dir: plugin.overridesDir, origin: plugin.origin === 'config' ? ('project' as const) : ('built-in' as const) }] : [])),
       { dir: BUILT_IN_OVERRIDES, origin: 'built-in' },
     ],
     [
@@ -40,11 +51,11 @@ export async function loadContext(projectRoot: string): Promise<SimContext> {
   const devices = [...DEVICES, ...(config.devices ?? [])]
   const defaultDevice = devices.find((device) => device.id === (config.defaultDevice ?? DEFAULT_DEVICE_ID)) ?? devices[0]
   const scope = new PlatformScope(projectRoot, defaultDevice.platform, config.resolveNativeFiles ?? true)
-  return { project, registry, scope }
+  return { project, registry, scope, plugins }
 }
 
 export async function createSimServer(context: SimContext, port: number): Promise<ViteDevServer> {
-  const { project, registry, scope } = context
+  const { project, registry, scope, plugins } = context
   const { config } = project
   const devices = [...DEVICES, ...(config.devices ?? [])]
   const defaultDevice = config.defaultDevice ?? DEFAULT_DEVICE_ID
@@ -75,7 +86,9 @@ export async function createSimServer(context: SimContext, port: number): Promis
     appType: 'custom',
     clearScreen: false,
     plugins: [
-      appPage(project, { devices, defaultDevice }),
+      appPage(project, { devices, defaultDevice, plugins }),
+      controlChannel(),
+      ...plugins.flatMap((plugin) => plugin.vite ?? []),
       scope.vitePlugin(),
       overridesPlugin(registry),
       assetRequires(scope),
@@ -89,7 +102,7 @@ export async function createSimServer(context: SimContext, port: number): Promis
       // Hooks only work against the React that is rendering, so every import reaches the app's copy.
       dedupe: ['react', 'react-dom', 'react-native-web'],
       extensions: WEB_EXTENSIONS,
-      alias: project.aliases,
+      alias: [{ find: /^web-sim\/shell$/, replacement: SHELL_API_ENTRY }, ...project.aliases],
     },
     optimizeDeps: {
       entries: [
@@ -154,6 +167,7 @@ export async function runDevServer(projectRoot: string, options: { port?: number
   const watched = [
     path.resolve(projectRoot, context.project.config.overridesDir ?? 'web-sim/overrides'),
     BUILT_IN_OVERRIDES,
+    BUILT_IN_PLUGINS,
     ...(context.project.configFile !== null ? [context.project.configFile] : []),
   ].filter((target) => existsSync(target))
 
@@ -188,5 +202,6 @@ function printBanner(context: SimContext, port: number) {
   \x1b[1mweb-sim\x1b[0m  ${project.name} (${mode})
   \x1b[36mhttp://localhost:${port}/\x1b[0m
   ${registry.packages().length} packages with overrides
+  plugins: ${context.plugins.filter((plugin) => plugin.active).map((plugin) => plugin.name).join(', ') || 'none'}
 `)
 }

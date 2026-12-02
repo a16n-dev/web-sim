@@ -9,7 +9,8 @@
   "exports": {
     ".": "./src/node/index.ts",
     "./runtime": "./src/runtime/index.ts",
-    "./overrides": "./src/node/overrides/define.ts"
+    "./overrides": "./src/node/overrides/define.ts",
+    "./shell": "./src/plugin/index.ts"
   },
   "engines": {
     "node": ">=22.18"

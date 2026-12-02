@@ -1,15 +1,18 @@
-import { Moon, RotateCcw, RotateCw, ShieldOff, Smartphone, Sun, Undo2 } from 'lucide-react'
+import { Moon, PanelRight, RotateCcw, RotateCw, ShieldOff, Smartphone, Sun, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { projectName } from 'virtual:web-sim/sim-config'
 import type { Device, Platform } from '../../devices/types.ts'
 import { pressBack } from '../../runtime/index.ts'
 import { frameLayout, screenSize } from './geometry.ts'
 import type { HostStore } from './host.ts'
+import { PluginPanels } from './PluginPanels.tsx'
 import { SystemBars } from './SystemBars.tsx'
 import { HapticIndicator, SystemOverlay } from './SystemOverlay.tsx'
 
 const PATH_KEY = 'web-sim:app-path'
 const STAGE_PADDING = 48
+const PANELS_KEY = 'web-sim:panels-open'
+const PANELS_WIDTH = 300
 
 export function Shell({ host }: { host: HostStore }) {
   const state = useSyncExternalStore(host.subscribe, host.getState)
@@ -18,6 +21,9 @@ export function Shell({ host }: { host: HostStore }) {
   const { device, orientation, appearance } = state
   const readyPlatform = usePlatformReady(device.platform)
   const [generation, setGeneration] = useState(0)
+  const hasPanels = host.plugins.plugins.some((plugin) => plugin.Panel !== undefined)
+  const [panelsOpen, setPanelsOpen] = useState(() => readFlag(PANELS_KEY, true))
+  const showPanels = hasPanels && panelsOpen
   const frameRef = useRef<HTMLIFrameElement>(null)
   const deviceRef = useRef<HTMLDivElement>(null)
 
@@ -78,7 +84,7 @@ export function Shell({ host }: { host: HostStore }) {
 
   const layout = frameLayout(device, orientation)
   const screen = screenSize(device, orientation)
-  const scale = useFitScale(layout.frame)
+  const scale = useFitScale(layout.frame, showPanels ? PANELS_WIDTH : 0)
   const content = statusBar.style === 'auto' ? (appearance === 'dark' ? 'light' : 'dark') : statusBar.style
 
   return (
@@ -121,11 +127,24 @@ export function Shell({ host }: { host: HostStore }) {
           <IconButton label="Reload app" onClick={reload}>
             <ReloadIcon />
           </IconButton>
+          {hasPanels && (
+            <IconButton
+              label={panelsOpen ? 'Hide panels' : 'Show panels'}
+              pressed={panelsOpen}
+              onClick={() => {
+                setPanelsOpen(!panelsOpen)
+                writeFlag(PANELS_KEY, !panelsOpen)
+              }}
+            >
+              <PanelRight size={16} />
+            </IconButton>
+          )}
         </div>
         <div className="ws-toolbar-meta">
           {device.screen.width} × {device.screen.height} @{device.pixelRatio}x
         </div>
       </header>
+      <div className="ws-body">
       <main className="ws-stage">
         {/* A transform does not shrink the box it takes in the layout, so this box is the scaled size. */}
         <div className="ws-device-slot" style={{ width: layout.frame.width * scale, height: layout.frame.height * scale }}>
@@ -211,8 +230,27 @@ export function Shell({ host }: { host: HostStore }) {
         </div>
         </div>
       </main>
+      {showPanels && <PluginPanels store={host.plugins} sim={state} />}
+      </div>
     </div>
   )
+}
+
+function readFlag(key: string, fallback: boolean): boolean {
+  try {
+    const value = localStorage.getItem(key)
+    return value === null ? fallback : value === 'true'
+  } catch {
+    return fallback
+  }
+}
+
+function writeFlag(key: string, value: boolean): void {
+  try {
+    localStorage.setItem(key, String(value))
+  } catch {
+    // Storage blocked.
+  }
 }
 
 function initialPath(): string {
@@ -248,7 +286,7 @@ function usePlatformReady(platform: Platform): Platform | null {
 }
 
 /** Scales the device down to fit the stage, never up. */
-function useFitScale(frame: { width: number; height: number }): number {
+function useFitScale(frame: { width: number; height: number }, sidebar: number): number {
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight })
   useLayoutEffect(() => {
     const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight })
@@ -258,7 +296,7 @@ function useFitScale(frame: { width: number; height: number }): number {
   const toolbar = 52
   return Math.min(
     1,
-    (viewport.width - STAGE_PADDING * 2) / frame.width,
+    (viewport.width - sidebar - STAGE_PADDING * 2) / frame.width,
     (viewport.height - toolbar - STAGE_PADDING * 2) / frame.height,
   )
 }
@@ -289,15 +327,17 @@ function IconButton({
   label,
   onClick,
   disabled = false,
+  pressed,
   children,
 }: {
   label: string
   onClick: () => void
   disabled?: boolean
+  pressed?: boolean
   children: React.ReactNode
 }) {
   return (
-    <button type="button" className="ws-icon-button" onClick={onClick} title={label} aria-label={label} disabled={disabled}>
+    <button type="button" className="ws-icon-button" onClick={onClick} title={label} aria-label={label} aria-pressed={pressed} disabled={disabled}>
       {children}
     </button>
   )

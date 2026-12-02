@@ -11,7 +11,9 @@ import type {
   StatusBarStyle,
 } from '../../runtime/index.ts'
 import type { Appearance, Device, Orientation } from '../../devices/types.ts'
+import type { ShellPlugin } from '../../plugin/types.ts'
 import { NotificationCenter } from './notifications.ts'
+import { PluginStore } from './plugins.ts'
 
 const STORAGE_KEY = 'web-sim:state'
 
@@ -54,8 +56,9 @@ export class HostStore implements SimHost {
   readonly devices: Device[]
   readonly app: AppInfo
   readonly notificationCenter: NotificationCenter
+  readonly plugins: PluginStore
 
-  constructor(devices: Device[], defaultDeviceId: string, app: AppInfo) {
+  constructor(devices: Device[], defaultDeviceId: string, app: AppInfo, plugins: ShellPlugin[] = []) {
     this.devices = devices
     this.app = app
     this.notificationCenter = new NotificationCenter({
@@ -89,6 +92,7 @@ export class HostStore implements SimHost {
       orientation: stored?.orientation ?? 'portrait',
       appearance: stored?.appearance ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     }
+    this.plugins = new PluginStore(plugins, app.slug, () => this.state)
   }
 
   getState = (): SimState => this.state

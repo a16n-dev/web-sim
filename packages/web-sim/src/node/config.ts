@@ -4,6 +4,7 @@ import { pathToFileURL } from 'node:url'
 import type { InlineConfig } from 'vite'
 import type { Device } from '../devices/types.ts'
 import type { PackageOverrides } from './overrides/define.ts'
+import type { WebSimPlugin } from './plugins.ts'
 import { findPackage } from './overrides/packages.ts'
 
 export type WebSimConfig = {
@@ -20,6 +21,10 @@ export type WebSimConfig = {
   stub?: string[]
   /** Overrides written inline instead of in `overridesDir`. */
   overrides?: PackageOverrides[]
+  /** Plugins, added to the built-in ones; one with a built-in plugin's name replaces it. */
+  plugins?: WebSimPlugin[]
+  /** Built-in plugins to leave out, by name. */
+  disablePlugins?: string[]
   /** More devices, added to the built-in ones. */
   devices?: Device[]
   /** The device a new tab starts on. */

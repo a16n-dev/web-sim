@@ -4,6 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import semver from 'semver'
 import type { OverrideRule, PackageOverrides, SourcePatch } from './define.ts'
+import { RUNTIME_ENTRY } from '../paths.ts'
 import { entryFiles, type PackageInfo, packageOfFile } from './packages.ts'
 
 export const DEFINITION_FILE = 'overrides.ts'
@@ -160,7 +161,9 @@ export class OverrideRegistry {
    */
   hash(): string {
     const hash = createHash('sha256')
-    for (const file of [...this.files].sort()) {
+    // Overrides bundle `web-sim/runtime` into the dependencies they replace, so it is part of what they are.
+    const runtime = [...walk(path.dirname(RUNTIME_ENTRY))]
+    for (const file of [...this.files, ...runtime].sort()) {
       hash.update(file)
       hash.update(readFileSync(file))
     }

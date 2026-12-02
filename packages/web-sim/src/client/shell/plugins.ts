@@ -1,0 +1,122 @@
+import type { PluginContext, PluginState, ShellPlugin } from '../../plugin/types.ts'
+import type { PluginHost, SimState } from '../../runtime/index.ts'
+
+type Side = 'app' | 'shell'
+
+/**
+ * The plugins' state, kept by the shell. Panels, overrides in the app and the CLI all read and change it here, so
+ * whichever changes it, the others see the change.
+ */
+export class PluginStore implements PluginHost {
+  readonly plugins: ShellPlugin[]
+  private states = new Map<string, PluginState>()
+  private listeners = new Map<string, Set<() => void>>()
+  private eventListeners = new Map<string, Set<(payload: unknown) => void>>()
+  private readonly slug: string
+  private readonly sim: () => SimState
+
+  constructor(plugins: ShellPlugin[], slug: string, sim: () => SimState) {
+    this.plugins = plugins
+    this.slug = slug
+    this.sim = sim
+    for (const plugin of plugins) {
+      const stored = plugin.persist === false ? null : read(this.key(plugin.id))
+      // Stored state over the initial state, so fields a newer plugin adds get their defaults.
+      this.states.set(plugin.id, { ...plugin.initialState, ...stored })
+    }
+    for (const plugin of plugins) {
+      plugin.setup?.(this.context(plugin))
+    }
+  }
+
+  plugin(id: string): ShellPlugin | undefined {
+    return this.plugins.find((plugin) => plugin.id === id)
+  }
+
+  get = (id: string): PluginState | undefined => this.states.get(id)
+
+  set = (id: string, patch: Record<string, unknown>): void => {
+    const current = this.states.get(id)
+    if (current === undefined) {
+      throw new Error(`No plugin '${id}'. Loaded: ${this.plugins.map((plugin) => plugin.id).join(', ')}`)
+    }
+    if (Object.entries(patch).every(([key, value]) => Object.is(current[key], value))) {
+      return
+    }
+    // A copy made in this window: a patch from the app's window holds objects of its realm.
+    const next = { ...current, ...structuredClone(patch) }
+    this.states.set(id, next)
+    if (this.plugin(id)?.persist !== false) {
+      write(this.key(id), next)
+    }
+    this.listeners.get(id)?.forEach((listener) => listener())
+  }
+
+  reset(id: string): void {
+    const plugin = this.plugin(id)
+    if (plugin !== undefined) {
+      this.set(id, { ...plugin.initialState })
+    }
+  }
+
+  subscribe = (id: string, listener: () => void): (() => void) => {
+    const listeners = this.listeners.get(id) ?? new Set()
+    this.listeners.set(id, listeners)
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
+
+  emit = (id: string, event: string, payload: unknown, from: Side): void => {
+    const to: Side = from === 'app' ? 'shell' : 'app'
+    this.eventListeners.get(`${id}\0${event}\0${to}`)?.forEach((listener) => listener(payload))
+  }
+
+  on = (id: string, event: string, listener: (payload: unknown) => void, side: Side): (() => void) => {
+    const key = `${id}\0${event}\0${side}`
+    const listeners = this.eventListeners.get(key) ?? new Set()
+    this.eventListeners.set(key, listeners)
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
+
+  /** Runs a plugin's action, as its panel or the CLI asks. */
+  run(id: string, action: string, args?: unknown): unknown {
+    const plugin = this.plugin(id)
+    const run = plugin?.actions?.[action]
+    if (plugin === undefined || run === undefined) {
+      throw new Error(`No action '${action}' on plugin '${id}'. Actions: ${Object.keys(plugin?.actions ?? {}).join(', ') || 'none'}`)
+    }
+    return run(this.context(plugin), args)
+  }
+
+  context<S extends PluginState>(plugin: ShellPlugin<S>): PluginContext<S> {
+    return {
+      state: () => this.states.get(plugin.id) as S,
+      set: (patch) => this.set(plugin.id, patch),
+      emit: (event, payload) => this.emit(plugin.id, event, payload, 'shell'),
+      on: (event, listener) => this.on(plugin.id, event, listener, 'shell'),
+      sim: this.sim,
+    }
+  }
+
+  private key(id: string): string {
+    return `web-sim:plugin:${this.slug}:${id}`
+  }
+}
+
+function read(key: string): PluginState | null {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw === null ? null : (JSON.parse(raw) as PluginState)
+  } catch {
+    return null
+  }
+}
+
+function write(key: string, value: PluginState): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Storage blocked: kept until the tab closes.
+  }
+}

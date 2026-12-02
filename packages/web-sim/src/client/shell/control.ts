@@ -1,0 +1,68 @@
+import type { ControlCommand, ControlReply } from '../../node/control.ts'
+import type { Appearance, Orientation } from '../../devices/types.ts'
+import type { HostStore } from './host.ts'
+
+/**
+ * Answers the CLI's commands, which the dev server relays over its websocket.
+ */
+export function listenForControl(host: HostStore): void {
+  const hot = import.meta.hot
+  if (hot === undefined) {
+    return
+  }
+  hot.on('web-sim:control', async ({ id, command }: { id: number; command: ControlCommand }) => {
+    let reply: ControlReply
+    try {
+      reply = { id, ok: true, result: await perform(host, command) }
+    } catch (error) {
+      reply = { id, ok: false, error: error instanceof Error ? error.message : String(error) }
+    }
+    hot.send('web-sim:control-reply', reply)
+  })
+}
+
+function simState(host: HostStore) {
+  const { device, orientation, appearance } = host.getState()
+  return { device: device.id, platform: device.platform, orientation, appearance }
+}
+
+async function perform(host: HostStore, command: ControlCommand): Promise<unknown> {
+  const { plugins } = host
+  switch (command.type) {
+    case 'plugins':
+      return plugins.plugins.map((plugin) => ({ id: plugin.id, title: plugin.title, actions: Object.keys(plugin.actions ?? {}), state: plugins.get(plugin.id) }))
+    case 'state':
+      if (command.plugin === 'sim') {
+        return simState(host)
+      }
+      if (command.plugin !== undefined) {
+        const state = plugins.get(command.plugin)
+        if (state === undefined) {
+          throw new Error(`No plugin '${command.plugin}'. Loaded: sim, ${plugins.plugins.map((plugin) => plugin.id).join(', ')}`)
+        }
+        return state
+      }
+      return { sim: simState(host), ...Object.fromEntries(plugins.plugins.map((plugin) => [plugin.id, plugins.get(plugin.id)])) }
+    case 'set':
+      if (command.plugin === 'sim') {
+        const { device, orientation, appearance } = command.patch as { device?: string; orientation?: Orientation; appearance?: Appearance }
+        if (device !== undefined) {
+          if (!host.devices.some((candidate) => candidate.id === device)) {
+            throw new Error(`No device '${device}'. Devices: ${host.devices.map((candidate) => candidate.id).join(', ')}`)
+          }
+          host.setDevice(device)
+        }
+        if (orientation !== undefined) {
+          host.setOrientation(orientation)
+        }
+        if (appearance !== undefined) {
+          host.setAppearance(appearance)
+        }
+        return simState(host)
+      }
+      plugins.set(command.plugin, command.patch)
+      return plugins.get(command.plugin)
+    case 'run':
+      return await plugins.run(command.plugin, command.action, command.args)
+  }
+}

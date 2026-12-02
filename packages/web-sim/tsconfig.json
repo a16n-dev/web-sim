@@ -49,6 +49,7 @@
   "include": [
     "src",
     "bin",
-    "overrides"
+    "overrides",
+    "plugins"
   ]
 }

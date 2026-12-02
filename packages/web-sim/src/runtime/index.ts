@@ -149,12 +149,27 @@ export interface SimHost {
   getOrientationLock(): Orientation | null
   /** Android's navigation bar: the colour of its handle or buttons, and whether it shows. */
   setNavigationBar(update: { style?: StatusBarStyle; hidden?: boolean }): void
+  /** Plugins' state and events, which their panels and their overrides share. */
+  plugins: PluginHost
   getNavigationBar(): { style: StatusBarStyle; hidden: boolean }
   /** Only in the shell: the app opened on its own has no notifications. */
   notificationCenter?: SimNotificationCenter
   /** The screen's brightness, 0 to 1, as the app sets it (`expo-brightness`). It lasts until the shell reloads. */
   getBrightness(): number
   setBrightness(level: number): void
+}
+
+/**
+ * The shell's plugin state, by plugin id. Values are plain JSON, so they read the same from the app's window.
+ */
+export interface PluginHost {
+  /** The plugin's state, or undefined when no plugin with that id is loaded. */
+  get(id: string): Record<string, unknown> | undefined
+  set(id: string, patch: Record<string, unknown>): void
+  subscribe(id: string, listener: () => void): () => void
+  /** Sends an event on the plugin's channel. `from` says which side sent it, so each side hears only the other. */
+  emit(id: string, event: string, payload: unknown, from: 'app' | 'shell'): void
+  on(id: string, event: string, listener: (payload: unknown) => void, side: 'app' | 'shell'): () => void
 }
 
 declare global {
@@ -198,6 +213,13 @@ function fallbackHost(): SimHost {
     setOrientationLock: () => undefined,
     getOrientationLock: () => null,
     setNavigationBar: () => undefined,
+    plugins: {
+      get: () => undefined,
+      set: () => undefined,
+      subscribe: () => () => undefined,
+      emit: () => undefined,
+      on: () => () => undefined,
+    },
     getNavigationBar: () => ({ style: 'auto', hidden: false }),
     getBrightness: () => brightness,
     setBrightness: (level) => {
@@ -356,4 +378,42 @@ export async function requestPermission(kind: PermissionKind, message?: string):
   const status: PermissionStatus = button === 0 ? 'denied' : 'granted'
   host.setPermission(kind, status)
   return permissionResponse(status)
+}
+
+/**
+ * An override's handle on its plugin: the state the plugin's panel shows and changes, and the events between them.
+ * The state is the plugin's `initialState` until the panel changes it; outside the shell, `fallback`.
+ *
+ * ```ts
+ * const battery = plugin('battery', { level: 1, charging: false })
+ * battery.get().level
+ * battery.subscribe(() => emitLevel(battery.get().level))
+ * ```
+ */
+export function plugin<S extends Record<string, unknown>>(id: string, fallback: S) {
+  const host = () => getHost().plugins
+  const get = (): S => (host().get(id) as S | undefined) ?? fallback
+  const subscribe = (listener: () => void) => host().subscribe(id, listener)
+  return {
+    get,
+    set: (patch: Partial<S>) => host().set(id, patch),
+    subscribe,
+    /** Calls `listener` with each new state, and returns its removal. */
+    watch(listener: (state: S, previous: S) => void): () => void {
+      let previous = get()
+      return subscribe(() => {
+        const next = get()
+        if (next !== previous) {
+          const last = previous
+          previous = next
+          listener(next, last)
+        }
+      })
+    },
+    use: (): S => useSyncExternalStore(subscribe, get),
+    /** Sends an event to the plugin's shell side. */
+    emit: (event: string, payload?: unknown) => host().emit(id, event, payload, 'app'),
+    /** Listens to events the plugin's panel or the CLI sends. */
+    on: (event: string, listener: (payload: unknown) => void) => host().on(id, event, listener, 'app'),
+  }
 }
