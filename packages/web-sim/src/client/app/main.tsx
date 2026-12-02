@@ -5,6 +5,10 @@ import { AppRegistry } from 'react-native'
 import { loadEntry, mode, routes, routesDir } from 'virtual:web-sim/app-config'
 import { getState } from '../../runtime/index.ts'
 import { routeContext } from './routeContext.ts'
+import { enableDragScroll, showFingerCursor } from './touch.ts'
+
+enableDragScroll(document)
+showFingerCursor(document)
 
 const rootElement = document.getElementById('root')!
 
