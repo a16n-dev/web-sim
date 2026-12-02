@@ -61,7 +61,7 @@
   "devDependencies": {
     "@types/react": "~19.3.0",
     "typescript": "~6.0.3",
-    "web-sim": "workspace:*"
+    "web-sim": "workspace:@a16n/web-sim@*"
   },
   "scripts": {
     "start": "expo start",

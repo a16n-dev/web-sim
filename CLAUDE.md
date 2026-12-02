@@ -7,7 +7,8 @@ A React Native simulator in a Chrome tab. See README.md for how it works.
   (built-in overrides, one folder per package), `plugins/` (built-in plugins), `src/plugin` (`web-sim/shell`, what
   plugin panels import).
 - Node code runs as TypeScript through Node's type stripping (Node >= 22.18): imports use `.ts` extensions and only
-  erasable syntax (no enums, no parameter properties).
+  erasable syntax (no enums, no parameter properties). It's published as `@a16n/web-sim` with no build step:
+  `bin/web-sim.js` strips types when installed, since Node won't under `node_modules` (see `docs/publishing.md`).
 - Try changes against `examples/expo-default`: `pnpm example`, then http://localhost:5310.
 - A new built-in override targets the narrowest version range you have tested, and says why in `note`.
 - A native module's inputs (battery, network, location, sensors, camera feed, photos, clipboard, locale, biometrics)

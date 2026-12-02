@@ -1,4 +1,3 @@
-#!/usr/bin/env node
 import { type ChildProcess, spawn } from 'node:child_process'
 import { watch } from 'node:fs'
 import path from 'node:path'

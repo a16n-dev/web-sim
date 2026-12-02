@@ -4,6 +4,6 @@
   "packageManager": "pnpm@11.28.13",
   "scripts": {
     "example": "pnpm -C examples/expo-default exec web-sim dev",
-    "typecheck": "pnpm -F web-sim typecheck"
+    "typecheck": "pnpm -F @a16n/web-sim typecheck"
   }
 }
