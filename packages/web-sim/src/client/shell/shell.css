@@ -122,8 +122,12 @@ body {
 
 .ws-status { position: absolute; top: 0; left: 0; right: 0; }
 .ws-status-time { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
-.ws-status-ear { position: absolute; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
-.ws-ios-time { font-size: 17px; font-family: -apple-system, "SF Pro Text", system-ui, sans-serif; }
+/* A cluster of the iOS status bar, centred on its point. */
+.ws-status-cluster { position: absolute; display: flex; align-items: center; white-space: nowrap; transform: translate(-50%, -50%); }
+/* system-ui, not -apple-system: Chrome then picks SF Pro's display optical size, which the status bar's clock uses. */
+.ws-ios-signal { transform: translateY(var(--ws-bars-y, 0)); }
+.ws-ios-battery { transform: translateY(var(--ws-battery-y, 0)); }
+.ws-ios-time { font-family: system-ui, -apple-system, "SF Pro", sans-serif; font-weight: 600; font-variant-numeric: normal; letter-spacing: 0; line-height: 1; }
 .ws-status-side { display: flex; align-items: center; gap: 4px; }
 
 .ws-status-classic { display: flex; align-items: center; justify-content: space-between; padding: 0 6px; font-size: 12px; }
@@ -144,6 +148,13 @@ body {
 
 .ws-island, .ws-notch, .ws-punch-hole { position: absolute; background: #000; }
 .ws-notch { border-radius: 0 0 20px 20px; }
+/* The notch flares into the screen's top edge with small inward curves. */
+.ws-notch::before, .ws-notch::after { content: ''; position: absolute; top: 0; width: 6px; height: 6px; }
+.ws-notch::before { left: -6px; background: radial-gradient(circle at 0 100%, transparent 5.6px, #000 6px); }
+.ws-notch::after { right: -6px; background: radial-gradient(circle at 100% 100%, transparent 5.6px, #000 6px); }
+.ws-notch-turned { border-radius: 0 20px 20px 0; }
+.ws-notch-turned::before { left: 0; top: -6px; background: radial-gradient(circle at 100% 0, transparent 5.6px, #000 6px); }
+.ws-notch-turned::after { left: 0; right: auto; top: auto; bottom: -6px; background: radial-gradient(circle at 100% 100%, transparent 5.6px, #000 6px); }
 .ws-punch-hole { border-radius: 50%; }
 
 .ws-home-indicator {
