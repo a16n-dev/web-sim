@@ -115,6 +115,8 @@ body {
 
 .ws-screen { position: absolute; overflow: hidden; isolation: isolate; }
 .ws-app-frame { display: block; border: 0; background: transparent; }
+/* A plugin's screen effect that keeps presses from the app (a locked, black screen). */
+.ws-screen-block { position: absolute; inset: 0; z-index: 100; }
 
 .ws-system { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 
@@ -486,6 +488,21 @@ body {
   cursor: pointer;
 }
 .wsp-button:hover { background: var(--ws-hover); }
+.wsp-button-on { background: var(--ws-hover); font-weight: 600; }
+
+.wsp-number { display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.wsp-number .wsp-label { flex: none; }
+.wsp-number .wsp-input { min-width: 0; height: 26px; padding: 0 6px; font-variant-numeric: tabular-nums; font-size: 12px; }
+.wsp-unit { color: var(--ws-muted); font-size: 12px; flex: none; }
+.wsp-row > .wsp-number { flex: 1 1 calc(50% - 3px); }
+
+.wsp-progress { height: 4px; border-radius: 2px; background: var(--ws-hover); overflow: hidden; }
+.wsp-progress-fill { height: 100%; background: #0a84ff; transition: width 0.3s linear; }
+
+.wsp-readout { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 12px; margin: 0; font-size: 11px; }
+.wsp-readout-row { display: flex; justify-content: space-between; gap: 6px; min-width: 0; }
+.wsp-readout-row .wsp-label { font-size: 11px; }
+.wsp-readout dd { margin: 0; font-variant-numeric: tabular-nums; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap; }
 /* Photo picker, system camera and Touch ID */
 .ws-picker { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; overflow: hidden; animation: ws-rise 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .ws-picker-ios { border-radius: 12px 12px 0 0; background: #fff; color: #000; }

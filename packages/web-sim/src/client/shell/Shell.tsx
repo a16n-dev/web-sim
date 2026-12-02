@@ -20,6 +20,7 @@ export function Shell({ host }: { host: HostStore }) {
   const ui = useSyncExternalStore(host.subscribe, host.getUi)
   const pluginVersion = useSyncExternalStore(host.plugins.subscribeAll, () => host.plugins.version)
   const statusItems = useMemo(() => host.plugins.statusBarItems(state), [host, state, pluginVersion])
+  const screenEffect = useMemo(() => host.plugins.screenEffect(state), [host, state, pluginVersion])
   const { device, orientation, appearance } = state
   const readyPlatform = usePlatformReady(device.platform)
   const [generation, setGeneration] = useState(0)
@@ -194,9 +195,10 @@ export function Shell({ host }: { host: HostStore }) {
               height: screen.height,
               borderRadius: layout.screen.radius,
               background: appearance === 'dark' ? '#000' : '#fff',
-              // The app's screen brightness (expo-brightness); 0.5 is the shell's own.
-              filter: ui.brightness === 0.5 ? undefined : `brightness(${ui.brightness < 0.5 ? 0.3 + 1.4 * ui.brightness : 1 + (ui.brightness - 0.5) * 0.3})`,
+              // Plugins dim or blank the screen (the brightness, auto-lock).
+              filter: screenEffect.filter,
             }}
+            onPointerDownCapture={host.plugins.hearsPresses ? host.plugins.press : undefined}
           >
             {readyPlatform === device.platform && (
               <iframe
@@ -209,6 +211,12 @@ export function Shell({ host }: { host: HostStore }) {
                 // The frame's preferred colour scheme follows its element's `color-scheme`, so `useColorScheme` and
                 // `prefers-color-scheme` media queries in the app see the simulated appearance and update live.
                 style={{ width: screen.width, height: screen.height, colorScheme: appearance }}
+                // Presses in the app don't bubble out of its frame, so plugins hear them from inside it.
+                onLoad={(event) => {
+                  if (host.plugins.hearsPresses) {
+                    event.currentTarget.contentWindow?.addEventListener('pointerdown', host.plugins.press, true)
+                  }
+                }}
               />
             )}
             <SystemBars
@@ -229,6 +237,7 @@ export function Shell({ host }: { host: HostStore }) {
               appearance={appearance}
               topInset={device.insets[orientation].top}
             />
+            {screenEffect.blockInput && <div className="ws-screen-block" />}
           </div>
         </div>
         </div>

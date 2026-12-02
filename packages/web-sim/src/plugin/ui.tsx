@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
 /**
  * Controls for plugin panels, so every panel looks like part of the shell.
@@ -127,9 +127,9 @@ export function TextField({
   )
 }
 
-export function Button({ children, onClick, title }: { children: ReactNode; onClick: () => void; title?: string }) {
+export function Button({ children, onClick, title, pressed }: { children: ReactNode; onClick: () => void; title?: string; pressed?: boolean }) {
   return (
-    <button type="button" className="wsp-button" onClick={onClick} title={title}>
+    <button type="button" className={pressed === true ? 'wsp-button wsp-button-on' : 'wsp-button'} onClick={onClick} title={title} aria-pressed={pressed}>
       {children}
     </button>
   )
@@ -137,4 +137,85 @@ export function Button({ children, onClick, title }: { children: ReactNode; onCl
 
 export function Row({ children }: { children: ReactNode }) {
   return <div className="wsp-row">{children}</div>
+}
+
+/**
+ * A number typed in. It commits on Enter or when it loses focus, so a half-typed value ("-", "37.") never reaches the
+ * state; anything that doesn't parse goes back to the current value.
+ */
+export function NumberField({
+  label,
+  value,
+  onChange,
+  unit,
+  digits,
+}: {
+  label: string
+  value: number
+  onChange: (value: number) => void
+  /** Shown after the field. */
+  unit?: string
+  /** Decimal places shown. */
+  digits?: number
+}) {
+  const shown = digits === undefined ? String(value) : value.toFixed(digits)
+  const [text, setText] = useState(shown)
+  const [editing, setEditing] = useState(false)
+  useEffect(() => {
+    if (!editing) {
+      setText(shown)
+    }
+  }, [shown, editing])
+  const commit = () => {
+    setEditing(false)
+    const parsed = Number(text)
+    if (text.trim() !== '' && Number.isFinite(parsed) && parsed !== value) {
+      onChange(parsed)
+    } else {
+      setText(shown)
+    }
+  }
+  return (
+    <label className="wsp-number" title={label}>
+      <span className="wsp-label">{label}</span>
+      <input
+        className="wsp-input"
+        inputMode="decimal"
+        aria-label={label}
+        value={text}
+        onFocus={() => setEditing(true)}
+        onChange={(event) => setText(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') {
+            event.currentTarget.blur()
+          }
+        }}
+      />
+      {unit !== undefined && <span className="wsp-unit">{unit}</span>}
+    </label>
+  )
+}
+
+/** A bar filled from 0 to 1. */
+export function Progress({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="wsp-progress" role="progressbar" aria-label={label} title={label} aria-valuemin={0} aria-valuemax={1} aria-valuenow={value}>
+      <div className="wsp-progress-fill" style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
+    </div>
+  )
+}
+
+/** Live values, label beside value, in a compact grid. */
+export function Readout({ rows }: { rows: [label: string, value: ReactNode][] }) {
+  return (
+    <dl className="wsp-readout">
+      {rows.map(([label, value]) => (
+        <div key={label} className="wsp-readout-row">
+          <dt className="wsp-label">{label}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
 }

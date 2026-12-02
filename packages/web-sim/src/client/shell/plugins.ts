@@ -1,4 +1,4 @@
-import type { PluginContext, PluginState, ShellPlugin, StatusBarItems } from '../../plugin/types.ts'
+import type { PluginContext, PluginState, ScreenEffect, ShellPlugin, StatusBarItems } from '../../plugin/types.ts'
 import type { PluginHost, SimState } from '../../runtime/index.ts'
 
 type Side = 'app' | 'shell'
@@ -56,6 +56,25 @@ export class PluginStore implements PluginHost {
   /** Every plugin's status bar items, merged; a new object only when a plugin's state changes. */
   statusBarItems(sim: SimState): StatusBarItems {
     return Object.assign({}, ...this.plugins.map((plugin) => plugin.statusBar?.(this.states.get(plugin.id)!, sim) ?? {})) as StatusBarItems
+  }
+
+  /** Every plugin's screen effect, combined: filters in plugin order, input blocked if any plugin blocks it. */
+  screenEffect(sim: SimState): ScreenEffect {
+    const effects = this.plugins.map((plugin) => plugin.screen?.(this.states.get(plugin.id)!, sim) ?? {})
+    const filter = effects.map((effect) => effect.filter).filter(Boolean).join(' ')
+    return { filter: filter === '' ? undefined : filter, blockInput: effects.some((effect) => effect.blockInput === true) }
+  }
+
+  /** Whether any plugin listens to presses on the screen. */
+  get hearsPresses(): boolean {
+    return this.plugins.some((plugin) => plugin.onPress !== undefined)
+  }
+
+  /** A press on the device's screen, passed to each plugin's `onPress`. */
+  press = (): void => {
+    for (const plugin of this.plugins) {
+      plugin.onPress?.(this.context(plugin))
+    }
   }
 
   /** Listens to every plugin's state. */
