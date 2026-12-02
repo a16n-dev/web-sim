@@ -48,9 +48,9 @@ export function ResizeHandles({
   }
   return (
     <>
-      <div className="ws-resize ws-resize-x" style={{ left: slot.width + 6, height: slot.height }} onPointerDown={start('x')} title="Drag to resize" />
-      <div className="ws-resize ws-resize-y" style={{ top: slot.height + 6, width: slot.width }} onPointerDown={start('y')} title="Drag to resize" />
-      <div className="ws-resize ws-resize-xy" style={{ left: slot.width + 4, top: slot.height + 4 }} onPointerDown={start('xy')} title="Drag to resize" />
+      <div className="ws-resize ws-resize-x" style={{ left: slot.width + 6, height: slot.height }} onPointerDown={start('x')} data-tooltip="Resize" data-tooltip-side="right" />
+      <div className="ws-resize ws-resize-y" style={{ top: slot.height + 6, width: slot.width }} onPointerDown={start('y')} data-tooltip="Resize" />
+      <div className="ws-resize ws-resize-xy" style={{ left: slot.width + 4, top: slot.height + 4 }} onPointerDown={start('xy')} data-tooltip="Resize" data-tooltip-side="right" />
     </>
   )
 }
@@ -82,7 +82,7 @@ function SizeField({ label, value, onCommit }: { label: string; value: number; o
       className="ws-size-field"
       inputMode="numeric"
       aria-label={label}
-      title={label}
+      data-tooltip={label}
       value={text}
       onChange={(event) => setText(event.target.value)}
       onBlur={commit}

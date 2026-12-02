@@ -40,7 +40,7 @@ export function Slider({
       step={step}
       value={value}
       aria-label={label}
-      title={label}
+      data-tooltip={label}
       onChange={(event) => onChange(Number(event.target.value))}
     />
   )
@@ -97,7 +97,7 @@ export function Select<T extends string>({
   onChange: (value: T) => void
 }) {
   return (
-    <select className="wsp-select" value={value} aria-label={label} title={label} onChange={(event) => onChange(event.target.value as T)}>
+    <select className="wsp-select" value={value} aria-label={label} onChange={(event) => onChange(event.target.value as T)}>
       {options.map((option) => (
         <option key={option.value} value={option.value}>
           {option.label}
@@ -129,7 +129,7 @@ export function TextField({
 
 export function Button({ children, onClick, title, pressed }: { children: ReactNode; onClick: () => void; title?: string; pressed?: boolean }) {
   return (
-    <button type="button" className={pressed === true ? 'wsp-button wsp-button-on' : 'wsp-button'} onClick={onClick} title={title} aria-pressed={pressed}>
+    <button type="button" className={pressed === true ? 'wsp-button wsp-button-on' : 'wsp-button'} onClick={onClick} data-tooltip={title} aria-pressed={pressed}>
       {children}
     </button>
   )
@@ -176,7 +176,7 @@ export function NumberField({
     }
   }
   return (
-    <label className="wsp-number" title={label}>
+    <label className="wsp-number">
       <span className="wsp-label">{label}</span>
       <input
         className="wsp-input"
@@ -200,7 +200,7 @@ export function NumberField({
 /** A bar filled from 0 to 1. */
 export function Progress({ label, value }: { label: string; value: number }) {
   return (
-    <div className="wsp-progress" role="progressbar" aria-label={label} title={label} aria-valuemin={0} aria-valuemax={1} aria-valuenow={value}>
+    <div className="wsp-progress" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={1} aria-valuenow={value}>
       <div className="wsp-progress-fill" style={{ width: `${Math.max(0, Math.min(1, value)) * 100}%` }} />
     </div>
   )

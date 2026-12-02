@@ -55,7 +55,7 @@ function Stars({ value, onChange, size }: { value: number; onChange: (stars: num
       {[1, 2, 3, 4, 5].map((stars) => {
         const label = stars === 1 ? '1 star' : `${stars} stars`
         return (
-          <button key={stars} type="button" title={label} aria-label={label} onClick={() => onChange(stars)}>
+          <button key={stars} type="button" aria-label={label} onClick={() => onChange(stars)}>
             <Star size={size} strokeWidth={1.6} fill={stars <= value ? 'currentColor' : 'none'} />
           </button>
         )
@@ -188,7 +188,7 @@ function IosShare({ dialog, respond }: { dialog: Extract<Dialog, { kind: 'share'
             <span className="ws-share-name">{what.name}</span>
             <span className="ws-share-detail">{what.detail}</span>
           </span>
-          <button type="button" className="ws-share-close" title="Close" aria-label="Close" onClick={() => respond({ button: -1 })}>
+          <button type="button" className="ws-share-close" aria-label="Close" onClick={() => respond({ button: -1 })}>
             <X size={15} strokeWidth={2.6} />
           </button>
         </div>
@@ -240,7 +240,6 @@ function AndroidShare({ dialog, respond }: { dialog: Extract<Dialog, { kind: 'sh
           <button
             type="button"
             className="ws-share-copy"
-            title="Copy"
             aria-label="Copy"
             onClick={() => {
               copy(dialog.url)
@@ -342,7 +341,7 @@ function IosMessage({ dialog, respond }: { dialog: Compose; respond: (result: Di
           </span>
           <span className="ws-compose-ios-field">
             <textarea rows={1} placeholder="Text Message" value={body} onChange={(event) => setBody(event.target.value)} />
-            <button type="button" className="ws-compose-ios-send" title="Send" aria-label="Send" disabled={body.trim() === '' && !dialog.attachments?.length} onClick={() => respond({ button: 1 })}>
+            <button type="button" className="ws-compose-ios-send" aria-label="Send" disabled={body.trim() === '' && !dialog.attachments?.length} onClick={() => respond({ button: 1 })}>
               <ArrowUp size={16} strokeWidth={3} />
             </button>
           </span>
@@ -366,7 +365,7 @@ function IosMail({ dialog, respond }: { dialog: Compose; respond: (result: Dialo
             Cancel
           </button>
           <span className="ws-compose-ios-title">{subject || 'New Message'}</span>
-          <button type="button" className="ws-compose-ios-send ws-compose-ios-send-large" title="Send" aria-label="Send" disabled={dialog.recipients.length === 0} onClick={() => respond({ button: 1 })}>
+          <button type="button" className="ws-compose-ios-send ws-compose-ios-send-large" aria-label="Send" disabled={dialog.recipients.length === 0} onClick={() => respond({ button: 1 })}>
             <ArrowUp size={18} strokeWidth={3} />
           </button>
         </div>
@@ -422,7 +421,7 @@ function AndroidMessage({ dialog, respond }: { dialog: Compose; respond: (result
   return (
     <AndroidScreen>
       <div className="ws-compose-android-bar">
-        <button type="button" className="ws-compose-android-icon" title="Back" aria-label="Back" onClick={() => respond({ button: 0 })}>
+        <button type="button" className="ws-compose-android-icon" aria-label="Back" onClick={() => respond({ button: 0 })}>
           <ArrowLeft size={22} />
         </button>
         <span className="ws-compose-android-title">{dialog.recipients.join(', ')}</span>
@@ -433,7 +432,7 @@ function AndroidMessage({ dialog, respond }: { dialog: Compose; respond: (result
         <span className="ws-compose-android-field">
           <textarea rows={1} placeholder="Text message" value={body} onChange={(event) => setBody(event.target.value)} />
         </span>
-        <button type="button" className="ws-compose-android-send" title="Send" aria-label="Send" disabled={body.trim() === ''} onClick={() => respond({ button: 1 })}>
+        <button type="button" className="ws-compose-android-send" aria-label="Send" disabled={body.trim() === ''} onClick={() => respond({ button: 1 })}>
           <SendHorizontal size={20} />
         </button>
       </div>
@@ -447,11 +446,11 @@ function AndroidMail({ dialog, respond }: { dialog: Compose; respond: (result: D
   return (
     <AndroidScreen>
       <div className="ws-compose-android-bar">
-        <button type="button" className="ws-compose-android-icon" title="Close" aria-label="Close" onClick={() => respond({ button: 0 })}>
+        <button type="button" className="ws-compose-android-icon" aria-label="Close" onClick={() => respond({ button: 0 })}>
           <X size={22} />
         </button>
         <span className="ws-compose-android-title">Compose</span>
-        <button type="button" className="ws-compose-android-icon" title="Send" aria-label="Send" disabled={dialog.recipients.length === 0} onClick={() => respond({ button: 1 })}>
+        <button type="button" className="ws-compose-android-icon" aria-label="Send" disabled={dialog.recipients.length === 0} onClick={() => respond({ button: 1 })}>
           <SendHorizontal size={20} />
         </button>
       </div>

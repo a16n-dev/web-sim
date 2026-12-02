@@ -16,3 +16,6 @@ A React Native simulator in a Chrome tab. See README.md for how it works.
   `web-sim run`, so a scenario can be scripted.
 - Test a plugin with `node scripts/try.mjs`, using `{"control": ...}` steps for the CLI's commands and
   `{"panels": true}` then `{"page": "name"}` to see the panel.
+- Every icon-only control in the shell (toolbar, panels) has a short label as `aria-label` and `data-tooltip`, which
+  the shared tooltip layer (`src/client/shell/tooltips.ts`) shows on hover. Don't use the native `title`. System UI
+  drawn inside the phone's screen gets only `aria-label`: phones have no tooltips.

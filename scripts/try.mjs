@@ -28,6 +28,7 @@ for (const step of JSON.parse(stepsJson)) {
   if (step.tap) { await app().getByText(step.tap, { exact: true }).first().click(); await page.waitForTimeout(500) }
   if (step.drag) { const [x1, y1, x2, y2] = step.drag; await page.mouse.move(x1, y1); await page.mouse.down(); await page.mouse.move(x2, y2, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(400) }
   if (step.dragFrom) { const b = await page.locator(step.dragFrom).first().boundingBox(); const [dx, dy] = step.by; const x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(400) }
+  if (step.hover) { await page.locator(step.hover).first().hover(); await page.waitForTimeout(600) }
   if (step.shell) { await page.getByText(step.shell, { exact: true }).first().click(); await page.waitForTimeout(400) }
   if (step.shot) await page.screenshot({ path: `${SP}/${step.shot}.png`, clip: { x: 350, y: 52, width: 500, height: 948 } })
   if (step.page) await page.screenshot({ path: `${SP}/${step.page}.png` })

@@ -72,23 +72,23 @@ export function SystemCamera({
         <div className="ws-camera-controls">
           {photo === null ? (
             <>
-              <button type="button" className="ws-camera-round" title="Close" aria-label="Close" onClick={cancel}>
+              <button type="button" className="ws-camera-round" aria-label="Close" onClick={cancel}>
                 <X size={22} />
               </button>
-              <button type="button" className="ws-shutter" title="Take photo" aria-label="Take photo" onClick={take} />
-              <button type="button" className="ws-camera-round" title="Switch camera" aria-label="Switch camera" onClick={flip}>
+              <button type="button" className="ws-shutter" aria-label="Take photo" onClick={take} />
+              <button type="button" className="ws-camera-round" aria-label="Switch camera" onClick={flip}>
                 <SwitchCamera size={22} />
               </button>
             </>
           ) : (
             <>
-              <button type="button" className="ws-camera-round" title="Retake" aria-label="Retake" onClick={() => setPhoto(null)}>
+              <button type="button" className="ws-camera-round" aria-label="Retake" onClick={() => setPhoto(null)}>
                 <RotateCcw size={22} />
               </button>
-              <button type="button" className="ws-camera-round ws-camera-done" title="Done" aria-label="Done" onClick={use}>
+              <button type="button" className="ws-camera-round ws-camera-done" aria-label="Done" onClick={use}>
                 <Check size={28} />
               </button>
-              <button type="button" className="ws-camera-round" title="Cancel" aria-label="Cancel" onClick={cancel}>
+              <button type="button" className="ws-camera-round" aria-label="Cancel" onClick={cancel}>
                 <X size={22} />
               </button>
             </>
@@ -101,7 +101,7 @@ export function SystemCamera({
     <div className="ws-camera ws-camera-ios">
       <div className="ws-camera-top">
         {photo === null && (
-          <button type="button" className="ws-camera-flash" title="Flash" aria-label="Flash">
+          <button type="button" className="ws-camera-flash" aria-label="Flash">
             <Zap size={18} />
           </button>
         )}
@@ -115,8 +115,8 @@ export function SystemCamera({
               <button type="button" className="ws-camera-text" onClick={cancel}>
                 Cancel
               </button>
-              <button type="button" className="ws-shutter" title="Take Picture" aria-label="Take Picture" onClick={take} />
-              <button type="button" className="ws-camera-round" title="Switch Camera" aria-label="Switch Camera" onClick={flip}>
+              <button type="button" className="ws-shutter" aria-label="Take Picture" onClick={take} />
+              <button type="button" className="ws-camera-round" aria-label="Switch Camera" onClick={flip}>
                 <SwitchCamera size={22} />
               </button>
             </div>

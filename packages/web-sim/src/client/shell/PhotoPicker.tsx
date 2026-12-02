@@ -123,7 +123,7 @@ export function PhotoPicker({
         <div className="ws-picker ws-picker-android" style={{ top: topInset + 8 }} onClick={(event) => event.stopPropagation()}>
           <div className="ws-m3-sheet-handle" />
           <div className="ws-picker-bar">
-            <button type="button" className="ws-picker-icon" title="Close" aria-label="Close" onClick={cancel}>
+            <button type="button" className="ws-picker-icon" aria-label="Close" onClick={cancel}>
               <X size={22} />
             </button>
             {tabs}

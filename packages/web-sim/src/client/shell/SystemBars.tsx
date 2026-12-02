@@ -138,13 +138,13 @@ function Navigation({
     case 'three-button':
       return (
         <div className={`ws-nav-buttons ws-nav-${orientation}`} style={{ height: orientation === 'portrait' ? device.insets.portrait.bottom : undefined, width: orientation === 'landscape' ? device.insets.landscape.right : undefined }}>
-          <button type="button" className="ws-nav-button" onClick={onBack} title="Back" aria-label="Back">
+          <button type="button" className="ws-nav-button" onClick={onBack} aria-label="Back">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor"><path d="M14 2.5v13L3.5 9z" /></svg>
           </button>
-          <button type="button" className="ws-nav-button" title="Home" aria-label="Home">
+          <button type="button" className="ws-nav-button" aria-label="Home">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="9" r="6.5" /></svg>
           </button>
-          <button type="button" className="ws-nav-button" title="Recents" aria-label="Recents">
+          <button type="button" className="ws-nav-button" aria-label="Recents">
             <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="2"><rect x="3" y="3" width="12" height="12" rx="2" /></svg>
           </button>
         </div>

@@ -200,7 +200,7 @@ export function Shell({ host }: { host: HostStore }) {
           {layout.homeButton !== null && (
             <span
               className="ws-home-button"
-              title="Home"
+              aria-label="Home"
               style={{
                 left: layout.homeButton.x - layout.homeButton.size / 2,
                 top: layout.homeButton.y - layout.homeButton.size / 2,
@@ -342,7 +342,7 @@ function DevicePicker({ devices, value, onChange }: { devices: Device[]; value: 
     ['Android', devices.filter((device) => device.platform === 'android')],
   ]
   return (
-    <select className="ws-select" value={value} onChange={(event) => onChange(event.target.value)} aria-label="Device" title="Device">
+    <select className="ws-select" value={value} onChange={(event) => onChange(event.target.value)} aria-label="Device" data-tooltip="Device">
       {groups
         .filter(([, members]) => members.length > 0)
         .map(([label, members]) => (
@@ -372,7 +372,7 @@ function IconButton({
   children: React.ReactNode
 }) {
   return (
-    <button type="button" className="ws-icon-button" onClick={onClick} title={label} aria-label={label} aria-pressed={pressed} disabled={disabled}>
+    <button type="button" className="ws-icon-button" onClick={onClick} data-tooltip={label} aria-label={label} aria-pressed={pressed} disabled={disabled}>
       {children}
     </button>
   )

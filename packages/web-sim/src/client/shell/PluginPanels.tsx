@@ -52,12 +52,12 @@ function PanelSection({
   return (
     <section className="ws-panel" data-plugin={plugin.id}>
       <header className="ws-panel-head">
-        <button type="button" className="ws-panel-title" onClick={onToggle} aria-expanded={open} title={open ? `Collapse ${plugin.title}` : `Expand ${plugin.title}`}>
+        <button type="button" className="ws-panel-title" onClick={onToggle} aria-expanded={open} data-tooltip={open ? `Collapse ${plugin.title}` : `Expand ${plugin.title}`}>
           <ChevronRight size={14} className={open ? 'ws-panel-chevron ws-panel-chevron-open' : 'ws-panel-chevron'} />
           {Icon !== undefined && <Icon size={14} />}
           <span>{plugin.title}</span>
         </button>
-        <button type="button" className="ws-icon-button ws-panel-reset" onClick={() => store.reset(plugin.id)} title={`Reset ${plugin.title}`} aria-label={`Reset ${plugin.title}`}>
+        <button type="button" className="ws-icon-button ws-panel-reset" onClick={() => store.reset(plugin.id)} data-tooltip={`Reset ${plugin.title}`} aria-label={`Reset ${plugin.title}`}>
           <RotateCcw size={13} />
         </button>
       </header>
