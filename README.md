@@ -80,7 +80,7 @@ Built in:
 
 | Package | Override |
 | --- | --- |
-| `react-native-web` | The platform's system font as the fallback for every font family; presses that show at once and last 130ms; opacity clamped as React Native clamps it; `experimental_backgroundImage`; layout events with a `target` |
+| `react-native-web` | The platform's system font as the fallback for every font family; presses that show at once and last 130ms; opacity clamped as React Native clamps it; `experimental_backgroundImage`; layout events when a view moves as well as resizes, at mount even at zero size, with a `target` |
 | `react-native-safe-area-context` | Insets from the simulated device, updated on rotation |
 | `expo-status-bar` | Drives the drawn status bar (React Native's own `StatusBar` does too, through the `react-native` shim) |
 | `expo-router` | `NativeTabs` drawn as iOS's floating tab bar or Android's Material navigation bar |
