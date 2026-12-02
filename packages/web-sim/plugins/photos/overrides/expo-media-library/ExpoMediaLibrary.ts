@@ -163,7 +163,7 @@ export default {
   async saveToLibraryAsync(localUri: string) {
     // Saving needs only add access, which the photo library permission covers here.
     ensurePermission()
-    const photo = await saveToLibrary(localUri)
+    await saveToLibrary(localUri)
   },
 
   async deleteAssetsAsync(ids: string[]) {

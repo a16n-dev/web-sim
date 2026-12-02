@@ -1,5 +1,5 @@
 import type { Orientation } from '../devices/types.ts'
-import { circle, cloud, glow, grain, hills, linear, loadImage, rng, shadowed, tree, vignette, wood } from './draw.ts'
+import { circle, cloud, grain, hills, linear, loadImage, rng, shadowed, tree, vignette, wood } from './draw.ts'
 
 /**
  * The simulated camera's feed, and the image helpers the camera and the photo modules share. A feed is a drawn

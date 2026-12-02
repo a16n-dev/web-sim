@@ -102,14 +102,8 @@ export default defineShellPlugin<CalendarState>({
                 {open === event.id && (
                   <>
                     <TextField label="Title" placeholder="Title" value={event.title} onChange={(title) => run('update', { id: event.id, title })} />
-                    <Row>
-                      <div style={{ flex: 1 }}>
-                        <TextField label="Starts" type="datetime-local" value={local(event.startDate)} onChange={(start) => run('update', { id: event.id, start })} />
-                      </div>
-                      <div style={{ flex: 1 }}>
-                        <TextField label="Ends" type="datetime-local" value={local(event.endDate)} onChange={(end) => run('update', { id: event.id, end })} />
-                      </div>
-                    </Row>
+                    <TextField label="Starts" type="datetime-local" value={local(event.startDate)} onChange={(start) => run('update', { id: event.id, start })} />
+                    <TextField label="Ends" type="datetime-local" value={local(event.endDate)} onChange={(end) => run('update', { id: event.id, end })} />
                   </>
                 )}
               </ListItem>

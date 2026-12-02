@@ -1,4 +1,4 @@
-import { type ComponentType, type ReactNode, useRef } from 'react'
+import { type ComponentType, type ReactNode, useEffect, useRef } from 'react'
 import type { LogEntry } from '../runtime/index.ts'
 
 /**
@@ -265,8 +265,16 @@ export function ListItem({
   selected?: boolean
   children?: ReactNode
 }) {
+  const item = useRef<HTMLDivElement>(null)
+  const open = children !== undefined && children !== false && children !== null
+  // An item opened in a scrolling list scrolls into view, editor and all.
+  useEffect(() => {
+    if (open) {
+      item.current?.scrollIntoView({ block: 'nearest' })
+    }
+  }, [open])
   return (
-    <div className={selected ? 'wsp-item wsp-item-selected' : 'wsp-item'}>
+    <div ref={item} className={selected ? 'wsp-item wsp-item-selected' : 'wsp-item'}>
       <div className="wsp-item-row">
         <button type="button" className="wsp-item-main" onClick={onPress} disabled={onPress === undefined} aria-expanded={onPress === undefined ? undefined : selected}>
           <span className="wsp-item-title">
@@ -277,7 +285,7 @@ export function ListItem({
         </button>
         {actions !== undefined && <span className="wsp-item-actions">{actions}</span>}
       </div>
-      {children !== undefined && children !== false && <div className="wsp-item-body">{children}</div>}
+      {open && <div className="wsp-item-body">{children}</div>}
     </div>
   )
 }
