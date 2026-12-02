@@ -1,9 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { DEFAULT_DEVICE_ID, DEVICES } from '../devices/catalog.ts'
 import type { Appearance, Device, DeviceHardware, Insets, Orientation, Platform } from '../devices/types.ts'
+import type { EventInput, Level } from '../node/events/shared.ts'
 import type { CameraFacing, CameraFeed, CapturedPhoto } from './media.ts'
 
 export type { Appearance, Cutout, Device, DeviceHardware, Insets, Orientation, Platform } from '../devices/types.ts'
+export type { Actor, EventInput, Level, SimEvent } from '../node/events/shared.ts'
 export * from './clock.ts'
 export * from './media.ts'
 export * from './records.ts'
@@ -151,6 +153,8 @@ export interface SimHost {
   /** Plugins' state and events, which their panels and their overrides share. */
   plugins: PluginHost
   getNavigationBar(): { style: StatusBarStyle; hidden: boolean }
+  /** Adds an event to the simulator's log. `maxString` (default 1 KB) is the longest string kept in `data`. */
+  log(input: EventInput & { maxString?: number }): void
 }
 
 /**
@@ -217,6 +221,7 @@ function fallbackHost(): SimHost {
       listenerCount: () => 0,
     },
     getNavigationBar: () => ({ style: 'auto', hidden: false }),
+    log: () => undefined,
   }
 }
 
@@ -407,7 +412,24 @@ export function plugin<S extends Record<string, unknown>>(id: string, fallback: 
     emit: (event: string, payload?: unknown) => host().emit(id, event, payload, 'app'),
     /** Listens to events the plugin's panel or the CLI sends. */
     on: (event: string, listener: (payload: unknown) => void) => host().on(id, event, listener, 'app'),
+    /** Adds an event to the simulator's log under the plugin's id: `log('request', ...)` logs `network.request`. */
+    log: (kind: string, summary: string, data?: unknown, options?: LogOptions) => log(kind.startsWith(`${id}.`) ? kind : `${id}.${kind}`, summary, data, options),
   }
+}
+
+export type LogOptions = { level?: Level; span?: string; cause?: string; maxString?: number }
+
+/**
+ * Adds an event to the simulator's log, which `web-sim logs` and the shell show. `kind` is dotted and source-first
+ * (`notifications.scheduled`); `summary` is one readable line; `data` is any value, copied as JSON with long strings
+ * cut. Events logged here are the app's (`actor: app`).
+ *
+ * ```ts
+ * log('notifications.scheduled', 'Reminder in 30 s', { identifier, trigger }, { span: identifier })
+ * ```
+ */
+export function log(kind: string, summary: string, data?: unknown, options?: LogOptions): void {
+  getHost().log?.({ kind, summary, data, actor: 'app', ...options })
 }
 
 /** A line in a log a plugin keeps in its state: what the app asked for, or wrote. */

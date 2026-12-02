@@ -23,7 +23,7 @@ function clampOpacity(prop: string, value: string): string {
 export default defineOverrides('react-native-web', [
   {
     versions: '>=0.19 <0.22',
-    note: 'system font, press timing, opacity, layout event target',
+    note: 'system font, press timing, scrolling cancels a press, opacity, layout event target',
     patch: [
       {
         file: /^dist\/(cjs\/)?exports\/StyleSheet\/compiler\/createReactDOMStyle\.js$/,
@@ -57,6 +57,18 @@ export default defineOverrides('react-native-web', [
             .replace(
               'var delayPressEnd = normalizeDelay(this._config.delayPressEnd);',
               'var delayPressEnd = Math.max(normalizeDelay(this._config.delayPressEnd), MIN_PRESS_DURATION_MS - (performance.now() - this._activatedAt));',
+            )
+            // A press the responder system took away (a list scrolling under the finger) is cancelled, as on a
+            // device. react-native-web presses on the browser's click, which still comes when the pointer is let go
+            // over the element it went down on, so a drag that scrolls and comes back would press.
+            .replace('this._selectionTerminated = false;', 'this._selectionTerminated = false;\n      this._terminated = false;')
+            .replace(
+              "if (event.nativeEvent.type === 'selectionchange') {",
+              "this._terminated = true;\n        if (event.nativeEvent.type === 'selectionchange') {",
+            )
+            .replace(
+              'if (this._longPressDispatched || this._selectionTerminated) {',
+              'if (this._longPressDispatched || this._selectionTerminated || this._terminated) {',
             ),
       },
       // A scroll view's `keyboardShouldPersistTaps` goes on its element, for the keyboard plugin's taps

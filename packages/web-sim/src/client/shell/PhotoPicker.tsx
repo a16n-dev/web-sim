@@ -1,4 +1,4 @@
-import { Check, X } from 'lucide-react'
+import { CheckIcon, XIcon } from '@phosphor-icons/react'
 import { useMemo, useState } from 'react'
 import type { Dialog, DialogResult, PickerPhoto, Platform } from '../../runtime/index.ts'
 
@@ -73,7 +73,7 @@ export function PhotoPicker({
             >
               <img src={photo.thumbnail} alt="" draggable={false} />
               {dialog.multiple && (
-                <span className="ws-picker-badge">{index >= 0 ? (dialog.ordered ? index + 1 : <Check size={12} strokeWidth={3.5} />) : null}</span>
+                <span className="ws-picker-badge">{index >= 0 ? (dialog.ordered ? index + 1 : <CheckIcon size={12} weight="bold" />) : null}</span>
               )}
             </button>
           )
@@ -123,7 +123,7 @@ export function PhotoPicker({
           <div className="ws-m3-sheet-handle" />
           <div className="ws-picker-bar">
             <button type="button" className="ws-picker-icon" aria-label="Close" onClick={cancel}>
-              <X size={22} />
+              <XIcon size={22} />
             </button>
             {tabs}
             <span className="ws-picker-icon" />

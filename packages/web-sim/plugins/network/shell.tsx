@@ -1,11 +1,11 @@
-import { Wifi } from 'lucide-react'
+import { WifiHighIcon } from '@phosphor-icons/react'
 import { defineShellPlugin, Field, Segmented, Slider, TextField, Toggle } from 'web-sim/shell'
 import { INITIAL_NETWORK, type NetworkState } from './state.ts'
 
 export default defineShellPlugin<NetworkState>({
   id: 'network',
   title: 'Network',
-  icon: Wifi,
+  icon: WifiHighIcon,
   initialState: INITIAL_NETWORK,
   statusBar: (state) => ({
     connection: state.airplaneMode && state.connection === 'cellular' ? 'none' : state.connection,
@@ -35,6 +35,7 @@ export default defineShellPlugin<NetworkState>({
       <Field label="IP address">
         <TextField label="IP address" value={state.ipAddress} onChange={(ipAddress) => set({ ipAddress })} />
       </Field>
+      <Toggle label="Log bodies" checked={state.captureBodies} onChange={(captureBodies) => set({ captureBodies })} />
     </>
   ),
 })

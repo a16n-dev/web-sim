@@ -1,4 +1,4 @@
-import { Keyboard as KeyboardIcon } from 'lucide-react'
+import { KeyboardIcon } from '@phosphor-icons/react'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Button, defineShellPlugin, Field, type OverlayProps, type PanelProps, type PluginContext, Row, Slider, TextField, Toggle } from 'web-sim/shell'
 import { KeyboardController, sleep } from './controller.ts'

@@ -1,4 +1,4 @@
-import { ShieldCheck } from 'lucide-react'
+import { ShieldCheckIcon } from '@phosphor-icons/react'
 import { app } from 'web-sim/runtime'
 import { defineShellPlugin, ListItem, List, Select } from 'web-sim/shell'
 import { INITIAL_PERMISSIONS, PERMISSIONS, type PermissionsState } from './state.ts'
@@ -12,8 +12,10 @@ const STATUSES = [
 export default defineShellPlugin<PermissionsState>({
   id: 'permissions',
   title: 'Permissions',
-  icon: ShieldCheck,
+  icon: ShieldCheckIcon,
   initialState: INITIAL_PERMISSIONS,
+  // A permission changing is worth seeing in the plain `web-sim logs`.
+  logState: 'info',
   actions: {
     /** Every permission back to not asked, as the toolbar's reset does. */
     reset: (context) => context.set(INITIAL_PERMISSIONS),

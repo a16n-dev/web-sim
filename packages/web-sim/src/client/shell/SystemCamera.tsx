@@ -1,4 +1,4 @@
-import { Check, Fingerprint, RotateCcw, SwitchCamera, X, Zap } from 'lucide-react'
+import { ArrowCounterClockwiseIcon, CameraRotateIcon, CheckIcon, FingerprintIcon, LightningIcon, XIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { DialogResult, Orientation, Platform } from '../../runtime/index.ts'
 import { capturePhoto, drawCameraFrame, type CameraFacing, type CameraFeed as Feed, type CapturedPhoto } from '../../runtime/media.ts'
@@ -75,23 +75,23 @@ export function SystemCamera({
           {photo === null ? (
             <>
               <button type="button" className="ws-camera-round" aria-label="Close" onClick={cancel}>
-                <X size={22} />
+                <XIcon size={22} />
               </button>
               <button type="button" className="ws-shutter" aria-label="Take photo" onClick={take} />
               <button type="button" className="ws-camera-round" aria-label="Switch camera" onClick={flip}>
-                <SwitchCamera size={22} />
+                <CameraRotateIcon size={22} />
               </button>
             </>
           ) : (
             <>
               <button type="button" className="ws-camera-round" aria-label="Retake" onClick={() => setPhoto(null)}>
-                <RotateCcw size={22} />
+                <ArrowCounterClockwiseIcon size={22} />
               </button>
               <button type="button" className="ws-camera-round ws-camera-done" aria-label="Done" onClick={use}>
-                <Check size={28} />
+                <CheckIcon size={28} />
               </button>
               <button type="button" className="ws-camera-round" aria-label="Cancel" onClick={cancel}>
-                <X size={22} />
+                <XIcon size={22} />
               </button>
             </>
           )}
@@ -104,7 +104,7 @@ export function SystemCamera({
       <div className="ws-camera-top">
         {photo === null && (
           <button type="button" className="ws-camera-flash" aria-label="Flash">
-            <Zap size={18} />
+            <LightningIcon size={18} />
           </button>
         )}
       </div>
@@ -119,7 +119,7 @@ export function SystemCamera({
               </button>
               <button type="button" className="ws-shutter" aria-label="Take Picture" onClick={take} />
               <button type="button" className="ws-camera-round" aria-label="Switch Camera" onClick={flip}>
-                <SwitchCamera size={22} />
+                <CameraRotateIcon size={22} />
               </button>
             </div>
           </>
@@ -157,7 +157,7 @@ export function TouchId({
       <div className="ws-ios-alert" role="alertdialog">
         <div className="ws-ios-alert-text">
           <div className="ws-touchid-icon">
-            <Fingerprint size={52} strokeWidth={1.4} />
+            <FingerprintIcon size={52} weight="light" />
           </div>
           <div className="ws-ios-alert-title">Touch ID for “{app}”</div>
           {reason && <div className="ws-ios-alert-message">{reason}</div>}

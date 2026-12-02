@@ -1,4 +1,4 @@
-import { Clock } from 'lucide-react'
+import { ClockIcon } from '@phosphor-icons/react'
 import { useEffect, useReducer } from 'react'
 import {
   clockTime,
@@ -119,7 +119,7 @@ function rateLabel(rate: number): string {
 export default defineShellPlugin<ClockState>({
   id: 'clock',
   title: 'Clock',
-  icon: Clock,
+  icon: ClockIcon,
   initialState: INITIAL_CLOCK,
   actions: {
     /** Sets the time: `{time}` as ms or an ISO string; without an offset, it's read in the phone's time zone. */

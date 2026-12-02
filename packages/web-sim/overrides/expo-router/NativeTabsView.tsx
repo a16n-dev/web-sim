@@ -26,6 +26,11 @@ type Props = {
 /**
  * `NativeTabs` as the simulated platform draws it: iOS's floating tab bar, or Android's Material navigation bar.
  * expo-router's own web view is a tab strip across the top, as a website would have.
+ *
+ * Every tab stays laid out at full size, and the ones not selected are only hidden, as a tab bar controller's
+ * screens are: they keep their frames, onLayout and running animations. With display: none they would have no
+ * layout, and Reanimated's web entering animations, which never end there, pin their views at 0×0 when they time
+ * out, so a screen first shown later (the default template's welcome logo) drew in the wrong place.
  */
 export function NativeTabsView(props: Props) {
   const { tabs, focusedIndex } = props
@@ -38,11 +43,21 @@ export function NativeTabsView(props: Props) {
 
   return (
     <div style={{ position: 'relative', flex: 1, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-      {tabs.map((tab, index) => (
-        <div key={tab.name} style={{ flex: 1, display: index === focusedIndex ? 'flex' : 'none', flexDirection: 'column', minHeight: 0 }}>
-          {tab.contentRenderer()}
-        </div>
-      ))}
+      <div style={{ position: 'relative', flex: 1, minHeight: 0 }}>
+        {tabs.map((tab, index) => {
+          const selected = index === focusedIndex
+          return (
+            <div
+              key={tab.name}
+              aria-hidden={!selected}
+              inert={!selected}
+              style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', visibility: selected ? 'visible' : 'hidden' }}
+            >
+              {tab.contentRenderer()}
+            </div>
+          )
+        })}
+      </div>
       {isIos ? (
         <IosTabBar {...props} current={current} dark={dark} bottom={bottom} sides={{ left, right }} onSelect={select} />
       ) : (

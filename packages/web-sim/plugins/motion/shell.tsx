@@ -1,4 +1,4 @@
-import { Move3d } from 'lucide-react'
+import { DeviceRotateIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import { Button, defineShellPlugin, Field, NumberField, Readout, Row, Slider } from 'web-sim/shell'
 import { accelerometer, altitude, deviceMotion, gyroscope, magnetometer, type Phone, SHAKE_MS, STEPS_PER_SECOND, type Vector } from './sensors.ts'
@@ -24,7 +24,7 @@ const fromSlider = (value: number) => Math.round(10 ** value)
 export default defineShellPlugin<MotionState>({
   id: 'motion',
   title: 'Motion',
-  icon: Move3d,
+  icon: DeviceRotateIcon,
   initialState: INITIAL_MOTION,
   actions: {
     /** A few hundred ms of strong acceleration side to side, as apps' shake-to-undo listens for. */

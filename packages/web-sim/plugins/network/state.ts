@@ -7,6 +7,11 @@ export type NetworkState = {
   /** Added to every request the app makes, in milliseconds. */
   latency: number
   ipAddress: string
+  /**
+   * Whether the event log keeps request and response bodies (text only, the first 64 KB). Off by default: the log is
+   * kept on disk, and a body can hold anything.
+   */
+  captureBodies: boolean
 }
 
 export const INITIAL_NETWORK: NetworkState = {
@@ -15,6 +20,7 @@ export const INITIAL_NETWORK: NetworkState = {
   airplaneMode: false,
   latency: 0,
   ipAddress: '192.168.1.42',
+  captureBodies: false,
 }
 
 /** Whether a request can get out: a connection, not airplane mode, and the internet reachable. */

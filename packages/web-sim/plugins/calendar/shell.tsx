@@ -1,4 +1,4 @@
-import { CalendarDays, Trash2 } from 'lucide-react'
+import { CalendarDotsIcon, TrashIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { phoneNow } from 'web-sim/runtime'
 import { Button, defineShellPlugin, Field, IconButton, List, ListItem, Log, Row, TextField, type PluginContext } from 'web-sim/shell'
@@ -51,7 +51,7 @@ function when(event: EventRecord): string {
 export default defineShellPlugin<CalendarState>({
   id: 'calendar',
   title: 'Calendar',
-  icon: CalendarDays,
+  icon: CalendarDotsIcon,
   initialState: INITIAL_CALENDAR,
   actions: {
     /** Adds an event, by default an hour from the phone's next whole hour in the first calendar that takes changes. */
@@ -98,7 +98,7 @@ export default defineShellPlugin<CalendarState>({
                 detail={when(event)}
                 selected={open === event.id}
                 onPress={() => setOpen(open === event.id ? null : event.id)}
-                actions={<IconButton icon={Trash2} title={`Delete ${event.title || 'event'}`} onClick={() => run('remove', { id: event.id })} />}
+                actions={<IconButton icon={TrashIcon} title={`Delete ${event.title || 'event'}`} onClick={() => run('remove', { id: event.id })} />}
               >
                 {open === event.id && (
                   <>

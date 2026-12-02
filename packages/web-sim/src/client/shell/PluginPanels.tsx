@@ -1,7 +1,8 @@
-import { ChevronRight, RotateCcw } from 'lucide-react'
+import { ArrowCounterClockwiseIcon, CaretRightIcon } from '@phosphor-icons/react'
 import { useState, useSyncExternalStore } from 'react'
 import type { ShellPlugin } from '../../plugin/types.ts'
 import type { SimState } from '../../runtime/index.ts'
+import { USER } from './events.ts'
 import type { PluginStore } from './plugins.ts'
 
 const COLLAPSED_KEY = 'web-sim:panels-collapsed'
@@ -48,17 +49,18 @@ function PanelSection({
   const subscribe = (listener: () => void) => store.subscribe(plugin.id, listener)
   const state = useSyncExternalStore(subscribe, () => store.get(plugin.id)!)
   const { Panel, icon: Icon } = plugin
-  const context = store.context(plugin)
+  // What the panel changes is the user's.
+  const context = store.context(plugin, USER)
   return (
     <section className="ws-panel" data-plugin={plugin.id}>
       <header className="ws-panel-head">
         <button type="button" className="ws-panel-title" onClick={onToggle} aria-expanded={open} data-tooltip={open ? `Collapse ${plugin.title}` : `Expand ${plugin.title}`}>
-          <ChevronRight size={14} className={open ? 'ws-panel-chevron ws-panel-chevron-open' : 'ws-panel-chevron'} />
+          <CaretRightIcon size={14} className={open ? 'ws-panel-chevron ws-panel-chevron-open' : 'ws-panel-chevron'} />
           {Icon !== undefined && <Icon size={14} />}
           <span>{plugin.title}</span>
         </button>
         <button type="button" className="ws-icon-button ws-panel-reset" onClick={() => store.reset(plugin.id)} data-tooltip={`Reset ${plugin.title}`} aria-label={`Reset ${plugin.title}`}>
-          <RotateCcw size={13} />
+          <ArrowCounterClockwiseIcon size={13} />
         </button>
       </header>
       {open && Panel !== undefined && (

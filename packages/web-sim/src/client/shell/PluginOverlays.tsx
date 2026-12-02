@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { ShellPlugin } from '../../plugin/types.ts'
 import type { SimState } from '../../runtime/index.ts'
 import { screenSize } from './geometry.ts'
+import { USER } from './events.ts'
 import type { PluginStore } from './plugins.ts'
 
 /**
@@ -29,7 +30,7 @@ function PluginOverlay({ plugin, store, sim }: { plugin: ShellPlugin; store: Plu
   return (
     <Overlay
       state={state}
-      context={store.context(plugin)}
+      context={store.context(plugin, USER)}
       run={(action, args) => store.run(plugin.id, action, args)}
       sim={sim}
       device={device}

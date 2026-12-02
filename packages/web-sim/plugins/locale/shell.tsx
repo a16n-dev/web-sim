@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Globe, X } from 'lucide-react'
+import { ArrowDownIcon, ArrowUpIcon, GlobeIcon, XIcon } from '@phosphor-icons/react'
 import { defineShellPlugin, Field, IconButton, List, ListItem, Segmented, Select } from 'web-sim/shell'
 import {
   formattingTag,
@@ -50,7 +50,7 @@ function move<T>(list: T[], from: number, to: number): T[] {
 export default defineShellPlugin<LocaleState>({
   id: 'locale',
   title: 'Language & Region',
-  icon: Globe,
+  icon: GlobeIcon,
   initialState: INITIAL_LOCALE,
   Panel: ({ state, set }) => {
     const { languages } = state
@@ -67,14 +67,14 @@ export default defineShellPlugin<LocaleState>({
                 detail={tag}
                 actions={
                   <>
-                    <IconButton icon={ArrowUp} title={`Move ${tag} up`} disabled={index === 0} onClick={() => set({ languages: move(languages, index, index - 1) })} />
+                    <IconButton icon={ArrowUpIcon} title={`Move ${tag} up`} disabled={index === 0} onClick={() => set({ languages: move(languages, index, index - 1) })} />
                     <IconButton
-                      icon={ArrowDown}
+                      icon={ArrowDownIcon}
                       title={`Move ${tag} down`}
                       disabled={index === languages.length - 1}
                       onClick={() => set({ languages: move(languages, index, index + 1) })}
                     />
-                    <IconButton icon={X} title={`Remove ${tag}`} disabled={languages.length === 1} onClick={() => set({ languages: languages.filter((other) => other !== tag) })} />
+                    <IconButton icon={XIcon} title={`Remove ${tag}`} disabled={languages.length === 1} onClick={() => set({ languages: languages.filter((other) => other !== tag) })} />
                   </>
                 }
               />
