@@ -153,6 +153,8 @@ body {
 
 .ws-plugin-overlays { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .ws-system { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
+/* In its default style iOS's status bar follows the content under it, easing between dark and light. */
+.ws-system[data-adaptive] .ws-status { transition: color 0.3s ease; }
 
 .ws-status { position: absolute; top: 0; left: 0; right: 0; }
 .ws-status-time { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }

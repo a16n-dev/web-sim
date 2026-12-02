@@ -82,7 +82,7 @@ Built in:
 | --- | --- |
 | `react-native-web` | The platform's system font as the fallback for every font family; presses that show at once and last 130ms; opacity clamped as React Native clamps it; `experimental_backgroundImage`; layout events when a view moves as well as resizes, at mount even at zero size, with a `target` |
 | `react-native-safe-area-context` | Insets from the simulated device, updated on rotation |
-| `expo-status-bar` | Drives the drawn status bar (React Native's own `StatusBar` does too, through the `react-native` shim) |
+| `expo-status-bar` | Drives the drawn status bar (React Native's own `StatusBar` does too, through the `react-native` shim, and expo-router's native stack `statusBarStyle`). With no style, or React Native's `default`, iOS's bar follows the content under it, as `UIStatusBarStyleDefault` does since iOS 17; `light`, `dark` and expo-status-bar's `auto` (which follows the appearance) hold it |
 | `expo-router` | `NativeTabs` drawn as iOS's floating tab bar or Android's Material navigation bar |
 | `expo-modules-core` | Drops type-only imports esbuild rejects |
 | `expo-splash-screen` | The app's splash screen, held and hidden as the app asks |

@@ -10,6 +10,7 @@ import type {
   SimNotification,
   SimState,
   StatusBarStyle,
+  StatusBarUpdate,
 } from '../../runtime/index.ts'
 import type { Appearance, Device, Orientation } from '../../devices/types.ts'
 import type { ShellPlugin } from '../../plugin/types.ts'
@@ -31,7 +32,8 @@ type Stored = {
   sizes?: Record<string, Size>
 }
 
-export type StatusBarState = { style: StatusBarStyle; hidden: boolean }
+/** What the app last asked of the status bar; the focused screen's `screenStyle`, when set, wins over `style`. */
+export type StatusBarState = { style: StatusBarStyle; hidden: boolean; screenStyle: StatusBarStyle | null }
 
 /** The call a haptic of this kind most likely came from, for callers that don't say. */
 const hapticCall = (kind: HapticKind): HapticCall => ({
@@ -61,7 +63,7 @@ export type SystemUi = {
 export class HostStore implements SimHost {
   private listeners = new Set<() => void>()
   private state: SimState
-  private statusBar: StatusBarState = { style: 'auto', hidden: false }
+  private statusBar: StatusBarState = { style: 'default', hidden: false, screenStyle: null }
   private ui: SystemUi
   private nextId = 1
   private sizes: Record<string, Size>
@@ -112,11 +114,21 @@ export class HostStore implements SimHost {
     return () => this.listeners.delete(listener)
   }
 
-  setStatusBar = (update: { style?: StatusBarStyle; hidden?: boolean }): void => {
-    const next = { style: update.style ?? this.statusBar.style, hidden: update.hidden ?? this.statusBar.hidden }
-    if (next.style !== this.statusBar.style || next.hidden !== this.statusBar.hidden) {
+  setStatusBar = (update: StatusBarUpdate): void => {
+    const next: StatusBarState = {
+      style: update.style ?? this.statusBar.style,
+      hidden: update.hidden ?? this.statusBar.hidden,
+      screenStyle: update.screenStyle === undefined ? this.statusBar.screenStyle : update.screenStyle,
+    }
+    if (next.style !== this.statusBar.style || next.hidden !== this.statusBar.hidden || next.screenStyle !== this.statusBar.screenStyle) {
       this.statusBar = next
-      this.log({ kind: 'ui.statusBar', level: 'debug', summary: `Status bar: ${next.style}${next.hidden ? ', hidden' : ''}`, data: next })
+      const style = next.screenStyle ?? next.style
+      this.log({
+        kind: 'ui.statusBar',
+        level: 'debug',
+        summary: `Status bar: ${style === 'default' ? 'default, follows the content under it' : style}${next.screenStyle !== null ? ' (screen)' : ''}${next.hidden ? ', hidden' : ''}`,
+        data: next,
+      })
       this.emit()
     }
   }
@@ -143,7 +155,7 @@ export class HostStore implements SimHost {
     })
     this.ui.dialogs.forEach((queued) => queued.resolve({ button: -1 }))
     this.ui.notifications.forEach((queued) => queued.resolve(false))
-    this.statusBar = { style: 'auto', hidden: false }
+    this.statusBar = { style: 'default', hidden: false, screenStyle: null }
     this.splashPrevented = false
     this.plugins.startRun()
     this.setUi({

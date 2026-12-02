@@ -15,6 +15,8 @@ export function SystemBars({
   navigationHidden = false,
   homeIndicator,
   statusBarHidden,
+  statusBarRef,
+  statusAdaptive = false,
   items = {},
   time,
   onBack,
@@ -33,6 +35,10 @@ export function SystemBars({
    */
   homeIndicator?: { hidden: boolean; content: 'light' | 'dark' | null; ref?: Ref<HTMLDivElement> }
   statusBarHidden: boolean
+  /** The status bar's element, for reading the content under it. */
+  statusBarRef?: Ref<HTMLDivElement>
+  /** The status bar follows the content under it (iOS's default style), so its colour eases as that changes. */
+  statusAdaptive?: boolean
   /** What plugins put in the status bar: the battery, the connection. */
   items?: StatusBarItems
   /** The phone's time, as the status bar shows it. */
@@ -42,8 +48,13 @@ export function SystemBars({
   const color = content === 'light' ? '#ffffff' : '#000000'
   const showStatusBar = !statusBarHidden && orientation === 'portrait'
   return (
-    <div className="ws-system" style={{ color }}>
-      {showStatusBar && (device.platform === 'ios' ? <IosStatusBar device={device} screen={screen} items={items} time={time} /> : <AndroidStatusBar device={device} items={items} time={time} />)}
+    <div className="ws-system" data-adaptive={statusAdaptive ? '' : undefined} style={{ color }}>
+      {showStatusBar &&
+        (device.platform === 'ios' ? (
+          <IosStatusBar ref={statusBarRef} device={device} screen={screen} items={items} time={time} />
+        ) : (
+          <AndroidStatusBar device={device} items={items} time={time} />
+        ))}
       <Cutout device={device} orientation={orientation} screen={screen} />
       {!navigationHidden && (
         <Navigation
@@ -83,12 +94,24 @@ const IOS_BARS: Record<'island' | 'islandMax' | 'notch', IosBarsLayout> = {
   notch: { timeScale: 0.95, scale: 0.95, time: 132.33, icons: 129.5, gap: 6.4, y: 26, timeY: 0.33, barsY: -0.33, batteryY: 0.5 },
 }
 
-function IosStatusBar({ device, screen, items, time }: { device: Device; screen: { width: number }; items: StatusBarItems; time: string }) {
+function IosStatusBar({
+  ref,
+  device,
+  screen,
+  items,
+  time,
+}: {
+  ref?: Ref<HTMLDivElement>
+  device: Device
+  screen: { width: number }
+  items: StatusBarItems
+  time: string
+}) {
   const { cutout } = device
   if (cutout.kind !== 'island' && cutout.kind !== 'notch') {
     // A device with no cutout has the classic 20-point bar: time in the middle.
     return (
-      <div className="ws-status ws-status-classic" style={{ height: device.statusBarHeight }}>
+      <div ref={ref} className="ws-status ws-status-classic" style={{ height: device.statusBarHeight }}>
         <span className="ws-status-side">
           <Connection items={items} scale={0.72} platform="ios" />
         </span>
@@ -108,7 +131,7 @@ function IosStatusBar({ device, screen, items, time }: { device: Device; screen:
   const left = Math.max(middle - bars.time, 30 * scale)
   const right = Math.min(middle + bars.icons, screen.width - 50 * scale)
   return (
-    <div className="ws-status ws-status-ios" style={{ height: device.statusBarHeight }}>
+    <div ref={ref} className="ws-status ws-status-ios" style={{ height: device.statusBarHeight }}>
       <span className="ws-status-cluster" style={{ left, top: centerY }}>
         <span className="ws-status-time ws-ios-time" style={{ fontSize: 17.8 * bars.timeScale, transform: `translateY(${bars.timeY}px)` }}>{time}</span>
       </span>

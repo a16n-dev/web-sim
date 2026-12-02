@@ -25,6 +25,15 @@ const PANELS_WIDTH = 300
 const LOG_OPEN_KEY = 'web-sim:log-open'
 const LOG_HEIGHT_KEY = 'web-sim:log-height'
 const TOOLBAR_HEIGHT = 52
+/** Where the status bar's content is read, as fractions of the bar: under the time, and under the icons. */
+const STATUS_BAR_POINTS = [
+  [0.12, 0.5],
+  [0.18, 0.5],
+  [0.24, 0.5],
+  [0.76, 0.5],
+  [0.82, 0.5],
+  [0.88, 0.5],
+] as const
 
 export function Shell({ host }: { host: HostStore }) {
   const state = useSyncExternalStore(host.subscribe, host.getState)
@@ -112,7 +121,30 @@ export function Shell({ host }: { host: HostStore }) {
   /** Resizes from a size in the current orientation. */
   const resize = (size: { width: number; height: number }) =>
     host.setScreenSize(orientation === 'portrait' ? size : { width: size.height, height: size.width })
-  const content = statusBar.style === 'auto' ? (appearance === 'dark' ? 'light' : 'dark') : statusBar.style
+  /** The content colour that follows the appearance: light content in dark mode. */
+  const schemeContent = appearance === 'dark' ? 'light' : 'dark'
+  const statusStyle = statusBar.screenStyle ?? statusBar.style
+  // iOS's default style (since iOS 17) picks light or dark from the content under the bar, which is read here.
+  const statusAdaptive = statusStyle === 'default' && device.platform === 'ios'
+  const statusBarRef = useRef<HTMLDivElement>(null)
+  const statusTone = useBackdropTone(
+    statusBarRef,
+    statusAdaptive && !statusBar.hidden && orientation === 'portrait',
+    appearance === 'dark' ? '#000000' : '#ffffff',
+    STATUS_BAR_POINTS,
+  )
+  const content = statusStyle === 'light' || statusStyle === 'dark' ? statusStyle : statusAdaptive ? (statusTone ?? schemeContent) : schemeContent
+  useEffect(() => {
+    if (statusAdaptive && statusTone !== null) {
+      host.events.log({
+        kind: 'ui.statusBar.color',
+        actor: 'system',
+        level: 'debug',
+        summary: `Status bar: ${statusTone === 'dark' ? 'dark, over light content' : 'light, over dark content'}`,
+        data: { content: statusTone },
+      })
+    }
+  }, [host, statusAdaptive, statusTone])
   const homeIndicatorRef = useRef<HTMLDivElement>(null)
   const homeIndicatorHidden = statusItems.homeIndicator?.hidden ?? false
   const homeIndicatorContent = useBackdropTone(
@@ -219,7 +251,9 @@ export function Shell({ host }: { host: HostStore }) {
           orientation={orientation}
           screen={screen}
           content={content}
-          navigationContent={ui.navigationBar.style === 'auto' ? content : ui.navigationBar.style}
+          statusBarRef={statusBarRef}
+          statusAdaptive={statusAdaptive}
+          navigationContent={ui.navigationBar.style === 'light' || ui.navigationBar.style === 'dark' ? ui.navigationBar.style : statusAdaptive ? schemeContent : content}
           navigationHidden={ui.navigationBar.hidden}
           homeIndicator={{ hidden: homeIndicatorHidden, content: homeIndicatorContent, ref: homeIndicatorRef }}
           statusBarHidden={statusBar.hidden}
