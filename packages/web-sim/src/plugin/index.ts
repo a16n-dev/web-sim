@@ -8,6 +8,7 @@ export {
   CodeBlock,
   Copyable,
   Field,
+  FileButton,
   IconButton,
   List,
   ListItem,

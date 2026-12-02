@@ -32,7 +32,7 @@ for (const step of JSON.parse(stepsJson)) {
   if (step.page) await page.screenshot({ path: `${SP}/${step.page}.png` })
   if (step.panels !== undefined) { await page.evaluate((open) => localStorage.setItem('web-sim:panels-open', String(open)), step.panels); await page.reload(); await page.waitForTimeout(2500) }
   if (step.control) { const r = await fetch(`http://localhost:${port}/__web-sim/control`, { method: 'POST', body: JSON.stringify(step.control) }); console.log('control', JSON.stringify(step.control), '=>', JSON.stringify(await r.json())); await page.waitForTimeout(300) }
-  if (step.panel) { await page.evaluate((id) => document.querySelector(`[data-plugin="${id}"]`)?.scrollIntoView({ block: 'start' }), step.panel); await page.waitForTimeout(200) }
+  if (step.panel) { await page.evaluate((id) => { const el = document.querySelector(`[data-plugin="${id}"]`); if (el) el.parentElement.scrollTop = el.offsetTop - el.parentElement.offsetTop }, step.panel); await page.waitForTimeout(200) }
   if (step.shellEval) console.log(step.shellEval, '=>', JSON.stringify(await page.evaluate(step.shellEval)))
   if (step.fill) { await page.getByLabel(step.fill[0], { exact: true }).first().fill(step.fill[1]); await page.waitForTimeout(200) }
   if (step.eval) console.log(step.eval, '=>', JSON.stringify(await app().evaluate(step.eval)))

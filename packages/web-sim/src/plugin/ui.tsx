@@ -1,5 +1,5 @@
 import { Check, ChevronRight, Copy } from 'lucide-react'
-import { type ComponentType, type ReactNode, useState } from 'react'
+import { type ComponentType, type ReactNode, useRef, useState } from 'react'
 
 /**
  * Controls for plugin panels, so every panel looks like part of the shell.
@@ -348,4 +348,42 @@ export function CodeBlock({ children }: { children: string }) {
 /** An image, fitted to the panel's width. */
 export function Thumbnail({ src, label }: { src: string; label: string }) {
   return <img className="wsp-thumbnail" src={src} alt={label} title={label} />
+}
+
+/** A button that opens the computer's file chooser and hands over the files picked. */
+export function FileButton({
+  children,
+  onFiles,
+  accept,
+  multiple = false,
+  title,
+}: {
+  children: ReactNode
+  onFiles: (files: File[]) => void
+  accept?: string
+  multiple?: boolean
+  title?: string
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <Button title={title} onClick={() => input.current?.click()}>
+        {children}
+      </Button>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept={accept}
+        multiple={multiple}
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])]
+          event.target.value = ''
+          if (files.length > 0) {
+            onFiles(files)
+          }
+        }}
+      />
+    </>
+  )
 }

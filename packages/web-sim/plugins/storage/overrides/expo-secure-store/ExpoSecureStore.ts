@@ -1,4 +1,10 @@
-import { app, platform, showDialog } from 'web-sim/runtime'
+import { platform, showDialog } from 'web-sim/runtime'
+import { deleteItem, readItem, writeItem } from '../../secure.ts'
+
+/**
+ * The keychain (iOS) or encrypted shared preferences (Android), over the storage plugin's secure store
+ * (`secure.ts`), which the storage panel shows and edits.
+ */
 
 type Options = {
   keychainService?: string
@@ -6,32 +12,12 @@ type Options = {
   authenticationPrompt?: string
 }
 
-type Item = { value: string; requireAuthentication?: boolean }
-
-/**
- * The keychain (iOS) or encrypted shared preferences (Android), kept in localStorage under
- * `web-sim:secure-store:<app slug>:`, then the keychain service when one is given, then the key.
- */
-function storageKey(key: string, options: Options): string {
-  const service = options.keychainService ? `${options.keychainService}:` : ''
-  return `web-sim:secure-store:${app().slug}:${service}${key}`
-}
-
-function read(key: string, options: Options): Item | null {
-  const raw = localStorage.getItem(storageKey(key, options))
-  if (raw === null) {
-    return null
-  }
-  try {
-    return JSON.parse(raw) as Item
-  } catch {
-    return { value: raw }
-  }
+function read(key: string, options: Options) {
+  return readItem(key, options.keychainService)
 }
 
 function write(value: string, key: string, options: Options): void {
-  const item: Item = options.requireAuthentication ? { value, requireAuthentication: true } : { value }
-  localStorage.setItem(storageKey(key, options), JSON.stringify(item))
+  writeItem(key, value, { service: options.keychainService, requireAuthentication: options.requireAuthentication })
 }
 
 /** The biometric prompt the OS shows for an item that requires authentication. Throws when it does not pass. */
@@ -69,7 +55,7 @@ const ExpoSecureStore = {
   },
 
   async deleteValueWithKeyAsync(key: string, options: Options = {}): Promise<void> {
-    localStorage.removeItem(storageKey(key, options))
+    deleteItem(key, options.keychainService)
   },
 
   /** The synchronous calls cannot wait for a prompt, so they read and write without one. */
