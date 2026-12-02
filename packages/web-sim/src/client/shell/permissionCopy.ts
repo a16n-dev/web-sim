@@ -63,7 +63,18 @@ export function permissionPrompt(
   message?: string,
 ): PermissionPrompt {
   if (platform === 'android') {
-    const location = kind === 'location' || kind === 'location-background'
+    if (kind === 'location-background') {
+      return {
+        title: `Allow ${app} to access this device's location all the time?`,
+        stacked: true,
+        buttons: [
+          { text: 'Allow all the time', result: ALLOW },
+          { text: 'Allow only while using the app', result: DENY },
+          { text: "Don't allow", result: DENY },
+        ],
+      }
+    }
+    const location = kind === 'location'
     return {
       title: `Allow ${app} to ${ANDROID_ASK[kind] ?? 'access this feature'}?`,
       stacked: true,
@@ -82,8 +93,18 @@ export function permissionPrompt(
   const description = message ?? (USAGE_KEYS[kind] ? usageDescriptions[USAGE_KEYS[kind]!] : undefined)
   const quoted = `“${app}”`
   switch (kind) {
-    case 'location':
     case 'location-background':
+      // Asked once the app has location while in use: the upgrade to Always.
+      return {
+        title: `Allow ${quoted} to also use your location even when you are not using the app?`,
+        message: description,
+        stacked: true,
+        buttons: [
+          { text: 'Keep Only While Using', result: DENY },
+          { text: 'Change to Always Allow', result: ALLOW },
+        ],
+      }
+    case 'location':
       return {
         title: `Allow ${quoted} to use your location?`,
         message: description,

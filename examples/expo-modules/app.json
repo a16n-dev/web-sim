@@ -33,13 +33,64 @@
           "imageWidth": 76
         }
       ],
-      "expo-tracking-transparency",
       "expo-localization",
       "expo-secure-store",
       "expo-audio",
       "expo-video",
       "expo-sharing",
-      "expo-mail-composer"
+      "expo-mail-composer",
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Unlock your saved recipes with Face ID."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Take photos of the dishes you cook.",
+          "microphonePermission": "Record sound with your cooking videos."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose photos for your recipes."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Show your food photos in the app.",
+          "savePhotosPermission": "Save recipe cards to your photos."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Find grocery stores near you.",
+          "locationAlwaysAndWhenInUsePermission": "Remind you of your list when you are near a store."
+        }
+      ],
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Share recipes with your friends."
+        }
+      ],
+      [
+        "expo-calendar",
+        {
+          "calendarPermission": "Add meal plans to your calendar.",
+          "remindersPermission": "Add shopping reminders."
+        }
+      ],
+      [
+        "expo-tracking-transparency",
+        {
+          "userTrackingPermission": "Show you recipes from partners you might like."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
