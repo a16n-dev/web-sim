@@ -1,0 +1,76 @@
+{
+  "name": "onlayout-on-move",
+  "status": "fixed",
+  "note": "onLayout fires when a view moves without resizing: the sibling above it grows, or a view is inserted before it (51f4a2d).",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {
+        "flex": 1
+      },
+      "children": [
+        {
+          "id": 2,
+          "kind": "view",
+          "style": {
+            "width": 100,
+            "height": 50
+          },
+          "children": []
+        },
+        {
+          "id": 3,
+          "kind": "view",
+          "style": {
+            "width": 100,
+            "height": 50
+          },
+          "children": []
+        },
+        {
+          "id": 4,
+          "kind": "view",
+          "style": {
+            "flexDirection": "row"
+          },
+          "children": [
+            {
+              "id": 5,
+              "kind": "view",
+              "style": {
+                "width": 40,
+                "height": 40
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    "ops": [
+      {
+        "op": "style",
+        "id": 2,
+        "key": "height",
+        "value": 150
+      },
+      {
+        "op": "insert",
+        "parent": 4,
+        "index": 0,
+        "node": {
+          "id": 6,
+          "kind": "view",
+          "style": {
+            "width": 40,
+            "height": 40
+          },
+          "children": []
+        }
+      }
+    ]
+  }
+}

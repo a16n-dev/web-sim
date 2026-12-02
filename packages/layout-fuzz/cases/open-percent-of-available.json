@@ -1,0 +1,24 @@
+{
+  "name": "open-percent-of-available",
+  "status": "open",
+  "note": "height: 100% in a parent with no height resolves against the space the parent has (the screen) in Yoga; in CSS it is auto, so 0.",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {},
+      "children": [
+        {
+          "id": 6,
+          "kind": "view",
+          "style": {
+            "height": "100%"
+          },
+          "children": []
+        }
+      ]
+    }
+  }
+}

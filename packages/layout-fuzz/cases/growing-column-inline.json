@@ -1,0 +1,59 @@
+{
+  "name": "growing-column-inline",
+  "status": "fixed",
+  "note": "A growing view whose style is an object written in place (an inline style, not a StyleSheet class) is capped to its column too, so the ScrollView inside it scrolls.",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {
+        "flex": 1
+      },
+      "sheet": true,
+      "children": [
+        {
+          "id": 2,
+          "kind": "view",
+          "style": {
+            "flexGrow": 1
+          },
+          "children": [
+            {
+              "id": 3,
+              "kind": "scroll",
+              "style": {},
+              "children": [
+                {
+                  "id": 4,
+                  "kind": "view",
+                  "style": {
+                    "height": 400
+                  },
+                  "children": []
+                },
+                {
+                  "id": 5,
+                  "kind": "view",
+                  "style": {
+                    "height": 400
+                  },
+                  "children": []
+                },
+                {
+                  "id": 6,
+                  "kind": "view",
+                  "style": {
+                    "height": 400
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

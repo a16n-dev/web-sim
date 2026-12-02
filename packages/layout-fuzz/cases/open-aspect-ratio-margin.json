@@ -1,0 +1,25 @@
+{
+  "name": "open-aspect-ratio-margin",
+  "status": "open",
+  "note": "aspectRatio with a margin: Yoga takes the ratio from the width left after the margin (302 x 302); CSS stretches to the column and keeps the margin outside (402 x 402).",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {},
+      "children": [
+        {
+          "id": 2,
+          "kind": "view",
+          "style": {
+            "marginTop": 100,
+            "aspectRatio": 1
+          },
+          "children": []
+        }
+      ]
+    }
+  }
+}

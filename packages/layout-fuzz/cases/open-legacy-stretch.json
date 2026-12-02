@@ -1,0 +1,33 @@
+{
+  "name": "open-legacy-stretch",
+  "status": "open",
+  "note": "Yoga's legacy stretch (YGErrataStretchFlexBasis, on in React Native): a growing view whose parent has no height fills the space the parent has, so the centred column is 874 tall. CSS sizes it to its content, 0.",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {},
+      "children": [
+        {
+          "id": 3,
+          "kind": "view",
+          "style": {
+            "alignSelf": "center"
+          },
+          "children": [
+            {
+              "id": 5,
+              "kind": "view",
+              "style": {
+                "flexGrow": 1
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

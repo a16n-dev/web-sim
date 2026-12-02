@@ -30,6 +30,18 @@ let scheduled = false
  * measure walks every ancestor, and counts the parent's scroll, so a list's content would seem to move as it scrolls.
  */
 function frameOf(node: HTMLElement): Frame {
+  const frame = frameInParent(node)
+  const parent = node.parentElement
+  // A paged list's page sits in a wrapper React Native doesn't have (the ScrollView patch in overrides.ts): its
+  // frame is the page's in the list's content.
+  if (parent !== null && parent.dataset.webSimPage !== undefined) {
+    const page = frameInParent(parent)
+    return { ...frame, x: frame.x + page.x, y: frame.y + page.y }
+  }
+  return frame
+}
+
+function frameInParent(node: HTMLElement): Frame {
   const parent = node.parentElement
   const width = node.offsetWidth
   const height = node.offsetHeight

@@ -22,9 +22,9 @@ function reportFirstRender() {
 async function start() {
   // Loaded here, not imported above: it imports every route, so a route (or anything it imports) that throws as it
   // loads lands in `start`'s catch and shows on the screen, rather than leaving it blank.
-  const { loadEntry, mode, routes, routesDir } = await import('virtual:web-sim/app-config')
-  if (mode === 'router' && routes !== null && routesDir !== null) {
-    const { ExpoRoot } = await import('expo-router')
+  const { loadEntry, loadRouter, mode, routes, routesDir } = await import('virtual:web-sim/app-config')
+  if (mode === 'router' && routes !== null && routesDir !== null && loadRouter !== null) {
+    const { ExpoRoot } = await loadRouter()
     const context = routeContext(routes, routesDir, getState().device.platform)
     createRoot(rootElement).render(
       <CrashReport>

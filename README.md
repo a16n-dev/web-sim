@@ -101,7 +101,7 @@ Built in:
 
 | Package | Override |
 | --- | --- |
-| `react-native-web` | The platform's system font as the fallback for every font family; presses that show at once and last 130ms; opacity clamped as React Native clamps it; `experimental_backgroundImage`; layout events when a view moves as well as resizes, at mount even at zero size, with a `target` |
+| `react-native-web` | The platform's system font as the fallback for every font family; presses that show at once and last 130ms; opacity clamped as React Native clamps it; `flex: 0` as Yoga's, inflexible; `experimental_backgroundImage`; layout events when a view moves as well as resizes, at mount even at zero size, with a `target`, and a paged list's pages measured from the list's content |
 | `react-native-safe-area-context` | Insets from the simulated device, updated on rotation |
 | `expo-status-bar` | Drives the drawn status bar (React Native's own `StatusBar` does too, through the `react-native` shim, and expo-router's native stack `statusBarStyle`). With no style, or React Native's `default`, iOS's bar follows the content under it, as `UIStatusBarStyleDefault` does since iOS 17; `light`, `dark` and expo-status-bar's `auto` (which follows the appearance) hold it |
 | `expo-router` | `NativeTabs` drawn as iOS's floating tab bar or Android's Material navigation bar; its bundled React Navigation sees the device's platform, so stack headers, back buttons and tab bars are the iOS or Android ones |
@@ -304,3 +304,9 @@ native simulator's, using Chromium's Document Picture-in-Picture (a plain popup 
 panels stay in the tab and drive it as before; the window resizes to the device and orientation, and closing it
 brings the phone back. The app reloads on each move, at the screen it was on, since a frame that changes window
 starts over.
+
+## Layout fuzzing
+
+`pnpm fuzz:layout` lays out random view trees with Yoga, as React Native does, and in the simulator in headless
+Chrome, and shrinks each difference to a minimal case. Its saved cases are the layout regression tests:
+`pnpm fuzz:layout --cases-only`. See `packages/layout-fuzz/README.md`, and `docs/layout-fuzz.md` for what it has found.

@@ -1,0 +1,48 @@
+{
+  "name": "paging-page-height",
+  "status": "fixed",
+  "note": "A paged horizontal FlatList stretches its pages to its height, so a page with height 100% is not 0 tall (fad7f10).",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {
+        "flex": 1
+      },
+      "children": [
+        {
+          "id": 2,
+          "kind": "flatlist",
+          "horizontal": true,
+          "paging": true,
+          "style": {
+            "height": 300,
+            "flexGrow": 0
+          },
+          "children": [
+            {
+              "id": 3,
+              "kind": "view",
+              "style": {
+                "width": 402,
+                "height": "100%"
+              },
+              "children": []
+            },
+            {
+              "id": 4,
+              "kind": "view",
+              "style": {
+                "width": 402,
+                "height": "100%"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

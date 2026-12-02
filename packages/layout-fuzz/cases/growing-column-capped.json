@@ -1,0 +1,60 @@
+{
+  "name": "growing-column-capped",
+  "status": "fixed",
+  "note": "A view with flexGrow and no height is never taller than its column, so the ScrollView inside it is bounded and scrolls (1b82ff5).",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {
+        "flex": 1
+      },
+      "sheet": true,
+      "children": [
+        {
+          "id": 2,
+          "kind": "view",
+          "style": {
+            "flexGrow": 1
+          },
+          "sheet": true,
+          "children": [
+            {
+              "id": 3,
+              "kind": "scroll",
+              "style": {},
+              "children": [
+                {
+                  "id": 4,
+                  "kind": "view",
+                  "style": {
+                    "height": 400
+                  },
+                  "children": []
+                },
+                {
+                  "id": 5,
+                  "kind": "view",
+                  "style": {
+                    "height": 400
+                  },
+                  "children": []
+                },
+                {
+                  "id": 6,
+                  "kind": "view",
+                  "style": {
+                    "height": 400
+                  },
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

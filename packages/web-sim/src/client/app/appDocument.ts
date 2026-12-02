@@ -29,7 +29,7 @@ const rnwClass = (property: string, value: string) => `r-${property}-${rnwHash(p
  * isn't a flex item, and with `left` and `right` set it spans the row, as it does in Yoga. Its position may be a class
  * or, from an animated style (Reanimated's), inline.
  */
-const rows = [rnwClass('flexDirection', 'row'), rnwClass('flexDirection', 'row-reverse')].map((name) => `.${name}`).join(', ')
+const rows = [rnwClass('flexDirection', 'row'), rnwClass('flexDirection', 'row-reverse')].map((name) => `.${name}`).concat('[style*="flex-direction: row"]').join(', ')
 const absolute = `.${rnwClass('position', 'absolute')}, [style*="position: absolute"]`
 
 /**
@@ -39,9 +39,22 @@ const absolute = `.${rnwClass('position', 'absolute')}, [style*="position: absol
  * it resolves its 0% basis to its content), and with React Native's `flexShrink: 0` it stays that tall: the
  * ScrollView grows to fit its content and never scrolls. `max-height: 100%` is Yoga's bound. Views with a height or
  * minimum height of their own, and absolutely positioned ones, keep theirs.
+ *
+ * react-native-web turns a `StyleSheet.create` style into classes and a style object written in place into an inline
+ * style, so rows and growing views are matched both ways.
  */
 const notColumns = [...rows.split(', '), `.${rnwClass('overflowY', 'auto')}`, `.${rnwClass('overflowY', 'scroll')}`].map((name) => `:not(${name})`).join('')
-const growing = `[class*="r-flexGrow-"]:not(${absolute}):not([class*="r-height-"]):not([class*="r-minHeight-"]):not([style*="height"])`
+const growing = `:is([class*="r-flexGrow-"], [style*="flex-grow:"]:not([style*="flex-grow: 0;"])):not(${absolute}):not([class*="r-height-"]):not([class*="r-minHeight-"]):not([style*="height"])`
+
+/**
+ * A view with an `aspectRatio` and one of its width or height takes the other from the ratio, as Yoga sizes it. In CSS
+ * a stretched cross size wins over the ratio, so `{ height: 100, aspectRatio: 2 }` in a column would span the column
+ * instead of being 200 wide. `min-content` is the size through the ratio, and isn't stretched.
+ */
+const ratio = `:is([class*="r-aspectRatio-"], [style*="aspect-ratio"])`
+const own = (property: string) => `:is([class*="r-${property}-"], [style^="${property}:"], [style*=" ${property}:"])`
+const ratioWidth = `${ratio}${own('height')}:not(${own('width')})`
+const ratioHeight = `${ratio}${own('width')}:not(${own('height')})`
 
 const style = document.createElement('style')
 style.textContent = `
@@ -61,6 +74,8 @@ input, textarea, [contenteditable='true'], [contenteditable=''] { user-select: t
 input, textarea, button, select { font-family: inherit; }
 :where(${rows}) > :where(:not(${absolute})) { width: fit-content; }
 :where(${notColumns}) > :where(${growing}) { max-height: 100%; }
+:where(${ratioWidth}) { width: min-content; }
+:where(${ratioHeight}) { height: min-content; }
 `
 document.head.append(style)
 installFonts(device.platform)

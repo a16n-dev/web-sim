@@ -6,6 +6,8 @@ declare module 'virtual:web-sim/app-config' {
   export const routesDir: string | null
   export const routes: Record<string, unknown> | null
   export const loadEntry: (() => Promise<{ default?: unknown }>) | null
+  /** expo-router, imported only by an app that uses it: an app without it has nothing to resolve. */
+  export const loadRouter: (() => Promise<typeof import('expo-router')>) | null
 }
 
 declare module 'virtual:web-sim/sim-config' {

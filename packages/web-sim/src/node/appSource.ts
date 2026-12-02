@@ -123,6 +123,7 @@ export function appPage(project: Project, deviceIds: { devices: unknown[]; defau
             '!**/+middleware.*',
           ])}, { eager: true });`,
           `export const loadEntry = null;`,
+          `export const loadRouter = () => import('expo-router');`,
         )
       } else {
         lines.push(
@@ -130,6 +131,7 @@ export function appPage(project: Project, deviceIds: { devices: unknown[]; defau
           `export const routesDir = null;`,
           `export const routes = null;`,
           `export const loadEntry = () => import(${JSON.stringify(project.entry)});`,
+          `export const loadRouter = null;`,
         )
       }
       return lines.join('\n')
