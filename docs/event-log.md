@@ -212,3 +212,14 @@ Built on the `event-log` branch. What differs from the sections above, and what 
 - **`--kinds`** lists the kinds seen, with counts. Plugins cannot declare kinds ahead of time yet.
 - **Ordering.** Queries return events in time order; a tab's batch reaches the server up to 100 ms after the server's own `cli.*` events. Live streams (`-f`, `wait`) are in arrival order.
 - **Not in phase 1:** the drawer and `<Log source>`, the shell backfill, notifications and location semantic events, moving the four `appendLog` plugins over, coalescing.
+
+## Phase 2, part 1: the drawer as built
+
+- **Where:** a scroll button in the toolbar opens the drawer under the stage (`LogDrawer.tsx`). The panel column keeps its full height and the phone scales down to fit above the drawer. The drawer is closed by default. Its open state and height (dragged from its top edge, 120 px to 70% of the window) are remembered.
+- **Data:** the shell reads the server's log, not its own ring, over the same Server-Sent Events stream as `web-sim logs -f` (`logFeed.ts`): the newest 5,000 events, then each one as it is stored. That gives the drawer the server's ids and runs, the CLI's commands and other tabs' events, and history from before the tab loaded, with no separate backfill. When the server restarts, the stream reconnects and events already shown are skipped by id.
+- **Filters:** text (kind, summary and data), lowest level (info by default), this run or all runs, who caused it, and source chips with counts. "Copy as CLI command" gives the matching `web-sim logs` command; pause freezes the list; clear empties the log on the server.
+- **Rows:** drawn only where they show, newest at the bottom, following new rows until you scroll up ("Newest" jumps back). A span's events fold into the row of its first (a request shows its response, a dialog its answer, a command its result), with a count. A request with no response yet says "pending". Launches draw a divider per run. Warnings and errors are tinted; rows not caused by the app say who caused them.
+- **Details:** clicking a row shows every event of its span beside the list, the ones the level filter hides too, with level, actor, run and tab, span, cause, id and the data as JSON, plus a button that copies them as JSON.
+- **Badge:** the toolbar button counts errors in this tab's current run since the drawer was last open.
+- **Runs:** a tab's run count is now kept in `sessionStorage`, so a reloaded shell no longer reuses its last run numbers.
+- **Still to do in phase 2:** `<Log source>` in panels, moving biometrics, contacts, calendar and photos off `appendLog`, notifications and location events.

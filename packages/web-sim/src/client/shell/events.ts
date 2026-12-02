@@ -18,6 +18,7 @@ export type LogInput = EventInput & {
 const RING_SIZE = 5000
 const FLUSH_MS = 100
 const TAB_KEY = 'web-sim:tab'
+const RUN_KEY = 'web-sim:tab-run'
 
 /**
  * The shell's half of the event log: stamps each event with its time, run and tab, keeps the newest few thousand for
@@ -37,6 +38,7 @@ export class EventLog {
 
   constructor() {
     this.tab = tabId()
+    this.run = storedRun()
   }
 
   log = (input: LogInput): ShellEvent => {
@@ -74,8 +76,14 @@ export class EventLog {
     return `${prefix}-${this.tab}-${++this.spans}`
   }
 
+  /** A new run. The count is kept across reloads of the tab, so a reloaded shell's runs never repeat its last ones. */
   startRun(): void {
     this.run += 1
+    try {
+      sessionStorage.setItem(RUN_KEY, String(this.run))
+    } catch {
+      // Storage blocked: runs may repeat after a reload.
+    }
   }
 
   recent(): readonly ShellEvent[] {
@@ -113,6 +121,14 @@ function tabId(): string {
     return id
   } catch {
     return Math.random().toString(36).slice(2, 6)
+  }
+}
+
+function storedRun(): number {
+  try {
+    return Number(sessionStorage.getItem(RUN_KEY) ?? 0) || 0
+  } catch {
+    return 0
   }
 }
 

@@ -13,11 +13,14 @@ import { ResizeHandles, SizeFields } from './Resizer.tsx'
 import { useStatusTime } from './statusTime.ts'
 import { SystemBars } from './SystemBars.tsx'
 import { HapticIndicator, SystemOverlay } from './SystemOverlay.tsx'
+import { LogButton, LogDrawer } from './LogDrawer.tsx'
 
 const PATH_KEY = 'web-sim:app-path'
 const STAGE_PADDING = 48
 const PANELS_KEY = 'web-sim:panels-open'
 const PANELS_WIDTH = 300
+const LOG_OPEN_KEY = 'web-sim:log-open'
+const LOG_HEIGHT_KEY = 'web-sim:log-height'
 const TOOLBAR_HEIGHT = 52
 
 export function Shell({ host }: { host: HostStore }) {
@@ -34,6 +37,21 @@ export function Shell({ host }: { host: HostStore }) {
   const hasPanels = host.plugins.plugins.some((plugin) => plugin.Panel !== undefined)
   const [panelsOpen, setPanelsOpen] = useState(() => readFlag(PANELS_KEY, true))
   const showPanels = hasPanels && panelsOpen
+  const [logOpen, setLogOpen] = useState(() => readFlag(LOG_OPEN_KEY, false))
+  const [logHeight, setLogHeight] = useState(() => readNumber(LOG_HEIGHT_KEY, 260))
+  const toggleLog = () => {
+    setLogOpen(!logOpen)
+    writeFlag(LOG_OPEN_KEY, !logOpen)
+  }
+  const resizeLog = (height: number) => {
+    const clamped = Math.round(Math.min(window.innerHeight * 0.7, Math.max(120, height)))
+    setLogHeight(clamped)
+    try {
+      localStorage.setItem(LOG_HEIGHT_KEY, String(clamped))
+    } catch {
+      // Storage blocked.
+    }
+  }
   const frameRef = useRef<HTMLIFrameElement>(null)
   const deviceRef = useRef<HTMLDivElement>(null)
 
@@ -99,7 +117,7 @@ export function Shell({ host }: { host: HostStore }) {
     layout.frame,
     popout !== null
       ? { view: popout.window, sidebar: 0, toolbar: 0, padding: POPOUT_PADDING }
-      : { view: window, sidebar: showPanels ? PANELS_WIDTH : 0, toolbar: TOOLBAR_HEIGHT, padding: STAGE_PADDING },
+      : { view: window, sidebar: showPanels ? PANELS_WIDTH : 0, toolbar: TOOLBAR_HEIGHT + (logOpen ? logHeight : 0), padding: STAGE_PADDING },
   )
   // While a resize drag lasts the scale holds still, so the edge being dragged stays under the pointer.
   const [heldScale, setHeldScale] = useState<number | null>(null)
@@ -264,6 +282,7 @@ export function Shell({ host }: { host: HostStore }) {
           >
             <PictureInPictureIcon size={16} />
           </IconButton>
+          <LogButton tab={host.events.tab} open={logOpen} onToggle={toggleLog} />
           {hasPanels && (
             <IconButton
               label={panelsOpen ? 'Hide panels' : 'Show panels'}
@@ -289,6 +308,7 @@ export function Shell({ host }: { host: HostStore }) {
         </div>
       </header>
       <div className="ws-body">
+      <div className="ws-stage-column">
       <main className="ws-stage">
         {popout === null ? (
           deviceSlot
@@ -302,6 +322,8 @@ export function Shell({ host }: { host: HostStore }) {
           </div>
         )}
       </main>
+      {logOpen && <LogDrawer tab={host.events.tab} height={logHeight} onResize={resizeLog} onClose={toggleLog} />}
+      </div>
       {showPanels && <PluginPanels store={host.plugins} sim={state} />}
       {popout !== null && createPortal(deviceSlot, popout.container)}
       </div>
@@ -313,6 +335,15 @@ function readFlag(key: string, fallback: boolean): boolean {
   try {
     const value = localStorage.getItem(key)
     return value === null ? fallback : value === 'true'
+  } catch {
+    return fallback
+  }
+}
+
+function readNumber(key: string, fallback: number): number {
+  try {
+    const value = Number(localStorage.getItem(key))
+    return Number.isFinite(value) && value > 0 ? value : fallback
   } catch {
     return fallback
   }

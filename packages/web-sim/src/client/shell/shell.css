@@ -749,6 +749,60 @@ body {
 .ws-tooltip[hidden] { display: none; }
 @keyframes ws-tooltip-in { from { opacity: 0; } }
 
+/* The log drawer under the stage (LogDrawer.tsx) */
+.ws-stage-column { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.ws-stage-column .ws-stage { min-height: 0; }
+.ws-log-button { position: relative; }
+.ws-log-badge { position: absolute; top: 1px; right: 0; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #ff3b30; color: white; font-size: 9px; font-weight: 700; line-height: 14px; text-align: center; pointer-events: none; }
+.ws-log { position: relative; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--ws-toolbar); border-top: 1px solid var(--ws-border); font-size: 12px; }
+.ws-log-edge { position: absolute; top: -3px; left: 0; right: 0; height: 6px; cursor: ns-resize; z-index: 2; touch-action: none; }
+.ws-log-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--ws-border); min-width: 0; }
+.ws-log-search { width: 160px; flex: none; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--ws-border); background: var(--ws-bg); color: var(--ws-text); font: inherit; }
+.ws-log-select { height: 26px; font-size: 12px; }
+.ws-log-sources { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ws-log-chip { flex: none; height: 22px; padding: 0 8px; border-radius: 11px; border: 1px solid var(--ws-border); background: transparent; color: var(--ws-text); font: inherit; font-size: 11px; cursor: pointer; }
+.ws-log-chip:hover { background: var(--ws-hover); }
+.ws-log-chip[aria-pressed="true"] { background: var(--ws-text); color: var(--ws-bg); border-color: transparent; }
+.ws-log-chip-count { opacity: 0.6; font-variant-numeric: tabular-nums; }
+.ws-log-actions { display: flex; gap: 2px; flex: none; }
+.ws-log-icon { width: 26px; height: 26px; color: var(--ws-muted); }
+.ws-log-body { flex: 1; display: flex; min-height: 0; }
+.ws-log-rows-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
+.ws-log-rows { flex: 1; min-width: 0; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+.ws-log-empty { margin: 16px; color: var(--ws-muted); font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-size: 12px; }
+.ws-log-row, .ws-log-launch { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 10px; padding: 0 10px; box-sizing: border-box; white-space: nowrap; }
+.ws-log-row { border: 0; background: transparent; color: var(--ws-text); font: inherit; text-align: left; cursor: pointer; }
+.ws-log-row:hover { background: var(--ws-hover); }
+.ws-log-row[aria-current="true"] { background: rgba(10, 132, 255, 0.16); }
+.ws-log-time { flex: none; color: var(--ws-muted); font-variant-numeric: tabular-nums; }
+.ws-log-kind { flex: none; width: 150px; overflow: hidden; text-overflow: ellipsis; color: var(--ws-muted); }
+.ws-log-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ws-log-pending { color: var(--ws-muted); font-style: italic; }
+.ws-log-count { flex: none; padding: 0 5px; border-radius: 6px; background: var(--ws-hover); color: var(--ws-muted); font-size: 10px; }
+.ws-log-actor { flex: none; padding: 0 5px; border-radius: 6px; font-size: 10px; background: var(--ws-hover); color: var(--ws-muted); }
+.ws-log-actor-cli { background: rgba(175, 82, 222, 0.16); color: #af52de; }
+.ws-log-actor-user { background: rgba(10, 132, 255, 0.14); color: #0a84ff; }
+.ws-log-debug { color: var(--ws-muted); }
+.ws-log-warn { background: rgba(255, 159, 10, 0.1); }
+.ws-log-warn .ws-log-summary { color: #c77700; }
+.ws-log-error { background: rgba(255, 59, 48, 0.1); }
+.ws-log-error .ws-log-summary { color: #e0352b; }
+.ws-log-launch { color: #0a84ff; border-top: 1px solid rgba(10, 132, 255, 0.35); font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif; font-weight: 600; font-size: 11px; }
+.ws-log-launch-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 400; color: var(--ws-muted); }
+.ws-log-jump { position: absolute; right: 14px; bottom: 10px; display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px; border-radius: 12px; border: 1px solid var(--ws-border); background: var(--ws-bg); color: var(--ws-text); font: inherit; font-size: 11px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15); cursor: pointer; }
+.ws-log-detail { width: 40%; max-width: 520px; min-width: 260px; flex: none; display: flex; flex-direction: column; border-left: 1px solid var(--ws-border); min-height: 0; }
+.ws-log-detail-head { display: flex; align-items: center; gap: 4px; padding: 4px 6px 4px 10px; border-bottom: 1px solid var(--ws-border); font-weight: 600; }
+.ws-log-detail-head > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-log-detail-body { flex: 1; overflow-y: auto; padding: 4px 10px 10px; }
+.ws-log-event { padding: 8px 0; border-bottom: 1px solid var(--ws-border); }
+.ws-log-event:last-child { border-bottom: 0; }
+.ws-log-event-head { display: flex; justify-content: space-between; gap: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; }
+.ws-log-event-summary { margin: 4px 0 6px; }
+.ws-log-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 0 0 6px; color: var(--ws-muted); }
+.ws-log-facts dt { margin: 0; }
+.ws-log-facts dd { margin: 0; color: var(--ws-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; overflow-wrap: anywhere; }
+.ws-log-data { margin: 0; padding: 8px; border-radius: 6px; background: var(--ws-hover); font-size: 11px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
+
 /* The phone in its own window (Picture-in-Picture, or a popup), and what the tab shows meanwhile. */
 .ws-popout { height: 100%; display: grid; place-items: center; overflow: hidden; background: var(--ws-stage); }
 .ws-popped-out { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ws-muted); }
