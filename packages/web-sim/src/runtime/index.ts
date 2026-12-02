@@ -54,6 +54,18 @@ export type Dialog =
   | { kind: 'action-sheet'; title?: string; message?: string; buttons: DialogButton[] }
   | { kind: 'permission'; permission: PermissionKind; message?: string }
   | { kind: 'biometric'; reason?: string; cancelLabel?: string }
+  | { kind: 'store-review' }
+  | { kind: 'share'; url: string; title?: string; mimeType?: string }
+  | {
+      kind: 'compose'
+      channel: 'sms' | 'mail'
+      recipients: string[]
+      ccRecipients?: string[]
+      bccRecipients?: string[]
+      subject?: string
+      body?: string
+      attachments?: string[]
+    }
 
 export type DialogResult = { button: number; text?: string }
 
@@ -69,6 +81,31 @@ export type HapticKind =
   | 'error'
 
 export type SimNotification = { id: string; title?: string; subtitle?: string; body?: string; data?: unknown }
+
+/**
+ * expo-notifications' delivery, kept by the shell so scheduled notifications outlive an app reload and keep their
+ * timers. Requests, notifications and responses have expo-notifications' shapes; they cross between the app's window
+ * and the shell's as plain JSON-safe data. Events are the module's own (`onDidReceiveNotification`,
+ * `onHandleNotification`, ...); an app reload drops their listeners.
+ */
+export interface SimNotificationCenter {
+  addListener(event: string, listener: (payload: unknown) => void): () => void
+  listenerCount(event: string): number
+  emit(event: string, payload?: unknown): void
+  /** Delivers now (`trigger: null`), or arms a timer for the parsed trigger. */
+  schedule(request: { identifier: string; content: Record<string, unknown>; trigger: Record<string, unknown> | null }): void
+  /** Cancels one scheduled request, or every one. */
+  cancel(identifier?: string): void
+  scheduled(): unknown[]
+  nextTriggerDate(trigger: Record<string, unknown> | null): number | null
+  /** The `onHandleNotification` listener's answer for a delivery. */
+  handled(id: string, behavior: Record<string, unknown>): void
+  presented(): unknown[]
+  /** Removes one delivered notification from the notification centre, or every one. */
+  dismiss(identifier?: string): void
+  lastResponse(): unknown
+  clearLastResponse(): void
+}
 
 /** What the app's config (`app.json`) says, as far as the simulator draws it. */
 export type AppInfo = {
@@ -110,6 +147,8 @@ export interface SimHost {
   getOrientationLock(): Orientation | null
   /** Android's navigation bar: the colour of its handle or buttons, and whether it shows. */
   setNavigationBar(update: { style?: StatusBarStyle; hidden?: boolean }): void
+  /** Only in the shell: the app opened on its own has no notifications. */
+  notificationCenter?: SimNotificationCenter
 }
 
 declare global {
