@@ -20,6 +20,14 @@ export default function LocalAuthenticationLab() {
             }
           />
           <LabButton id="auth" label="Authenticate" onPress={async () => log(await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock your recipes' }))} />
+          <LabButton
+            id="auth"
+            label="Cancel after 1s"
+            onPress={async () => {
+              setTimeout(() => void LocalAuthentication.cancelAuthenticate(), 1000);
+              log(await LocalAuthentication.authenticateAsync({ promptMessage: 'Pay for groceries' }));
+            }}
+          />
         </>
       )}
     </Lab>

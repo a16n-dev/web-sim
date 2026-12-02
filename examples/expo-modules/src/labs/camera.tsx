@@ -10,6 +10,8 @@ export default function CameraLab() {
   const [open, setOpen] = useState(false);
   const [facing, setFacing] = useState<CameraType>('back');
   const [picture, setPicture] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
+  const [torch, setTorch] = useState(false);
   const ref = useRef<CameraView>(null);
   return (
     <Lab id="camera" title="expo-camera">
@@ -20,6 +22,8 @@ export default function CameraLab() {
           <LabButton id="camera" label="Mic permission" onPress={async () => log(await requestMicrophone())} />
           <LabButton id="camera" label={open ? 'Close' : 'Open'} onPress={() => setOpen(!open)} />
           <LabButton id="camera" label="Flip" onPress={() => setFacing(facing === 'back' ? 'front' : 'back')} />
+          <LabButton id="camera" label={scanning ? 'Stop scanning' : 'Scan QR'} onPress={() => setScanning(!scanning)} />
+          <LabButton id="camera" label={torch ? 'Torch off' : 'Torch on'} onPress={() => setTorch(!torch)} />
           <LabButton
             id="camera"
             label="Take picture"
@@ -36,7 +40,15 @@ export default function CameraLab() {
           {open && (
             <View style={styles.row}>
               <View style={styles.preview}>
-                <CameraView ref={ref} style={StyleSheet.absoluteFill} facing={facing} onCameraReady={() => log('ready')} />
+                <CameraView
+                  ref={ref}
+                  style={StyleSheet.absoluteFill}
+                  facing={facing}
+                  enableTorch={torch}
+                  barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                  onBarcodeScanned={scanning ? ({ type, data, bounds }) => log({ scanned: { type, data, bounds } }) : undefined}
+                  onCameraReady={() => log('ready')}
+                />
               </View>
               {picture && <Image testID="camera-picture" source={{ uri: picture }} style={styles.preview} />}
             </View>
