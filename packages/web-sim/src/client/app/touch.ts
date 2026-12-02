@@ -79,8 +79,11 @@ export function enableDragScroll(document: Document): () => void {
       drag.anchorTop = scroller.scrollTop
       document.getSelection()?.removeAllRanges()
       document.documentElement.style.userSelect = 'none'
+      // The list takes the touch from the press it started as, even at its top or bottom where it can't move (a
+      // phone bounces it), so letting go back over the press doesn't press. react-native-web gives up a press
+      // when a scroll view around it scrolls.
+      scroller.dispatchEvent(new view.Event('scroll'))
     }
-    // Moving the list fires a scroll event, which makes react-native-web cancel the press the drag started as.
     markUserScrolling(view)
     drag.scroller.scrollTop = drag.anchorTop - (event.clientY - drag.anchorY)
     const now = event.timeStamp
@@ -149,16 +152,22 @@ export function enableDragScroll(document: Document): () => void {
   }
 }
 
+/**
+ * The list a vertical drag moves: the nearest one with more to show, or else the nearest scroll view at all, which
+ * on a phone bounces under the finger even when its content fits.
+ */
 function verticalScroller(start: Element): HTMLElement | null {
   const view = start.ownerDocument.defaultView
+  let fits: HTMLElement | null = null
   for (let element: Element | null = start; element !== null && view !== null; element = element.parentElement) {
-    if (element instanceof view.HTMLElement && element.scrollHeight > element.clientHeight) {
-      if (/(auto|scroll)/.test(view.getComputedStyle(element).overflowY)) {
+    if (element instanceof view.HTMLElement && /(auto|scroll)/.test(view.getComputedStyle(element).overflowY)) {
+      if (element.scrollHeight > element.clientHeight) {
         return element
       }
+      fits ??= element
     }
   }
-  return null
+  return fits
 }
 
 /** How long a mark lasts, which covers the scroll events a browser sends just after the last movement. */
