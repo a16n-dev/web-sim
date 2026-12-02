@@ -173,6 +173,8 @@ export function Shell({ host }: { host: HostStore }) {
               height: screen.height,
               borderRadius: layout.screen.radius,
               background: appearance === 'dark' ? '#000' : '#fff',
+              // The app's screen brightness (expo-brightness); 0.5 is the shell's own.
+              filter: ui.brightness === 0.5 ? undefined : `brightness(${ui.brightness < 0.5 ? 0.3 + 1.4 * ui.brightness : 1 + (ui.brightness - 0.5) * 0.3})`,
             }}
           >
             {readyPlatform === device.platform && (

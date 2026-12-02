@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { DEFAULT_DEVICE_ID, DEVICES } from '../devices/catalog.ts'
-import type { Appearance, Device, Insets, Orientation, Platform } from '../devices/types.ts'
+import type { Appearance, Device, DeviceHardware, Insets, Orientation, Platform } from '../devices/types.ts'
 
-export type { Appearance, Cutout, Device, Insets, Orientation, Platform } from '../devices/types.ts'
+export type { Appearance, Cutout, Device, DeviceHardware, Insets, Orientation, Platform } from '../devices/types.ts'
 
 /**
  * The simulator's state, as the device would report it to the app.
@@ -81,6 +81,8 @@ export type AppInfo = {
   splash: { backgroundColor: string; darkBackgroundColor?: string; image?: string; imageWidth: number } | null
   /** iOS usage descriptions, by Info.plist key (`NSCameraUsageDescription`). */
   usageDescriptions: Record<string, string>
+  /** The whole `expo` object of `app.json`, as `expo-constants` gives it in `expoConfig`. */
+  config?: Record<string, any>
 }
 
 /**
@@ -110,6 +112,9 @@ export interface SimHost {
   getOrientationLock(): Orientation | null
   /** Android's navigation bar: the colour of its handle or buttons, and whether it shows. */
   setNavigationBar(update: { style?: StatusBarStyle; hidden?: boolean }): void
+  /** The screen's brightness, 0 to 1, as the app sets it (`expo-brightness`). It lasts until the shell reloads. */
+  getBrightness(): number
+  setBrightness(level: number): void
 }
 
 declare global {
@@ -131,6 +136,7 @@ function fallbackHost(): SimHost {
     appearance: 'light',
   }
   const permissions = new Map<PermissionKind, PermissionStatus>()
+  let brightness = 0.5
   return {
     getState: () => state,
     subscribe: () => () => undefined,
@@ -152,6 +158,10 @@ function fallbackHost(): SimHost {
     setOrientationLock: () => undefined,
     getOrientationLock: () => null,
     setNavigationBar: () => undefined,
+    getBrightness: () => brightness,
+    setBrightness: (level) => {
+      brightness = level
+    },
   }
 }
 
@@ -194,6 +204,37 @@ export function screenSize(state: SimState = getState()): { width: number; heigh
 
 export function insets(state: SimState = getState()): Insets {
   return state.device.insets[state.orientation]
+}
+
+/**
+ * A value every copy of an override shares for the shell's session, such as the battery's level: kept on the host,
+ * made by `create` on first use, gone when the shell reloads.
+ */
+export function sessionValue<T>(key: string, create: () => T): T {
+  const host = getHost() as SimHost & { __webSimSession?: Map<string, unknown> }
+  host.__webSimSession ??= new Map()
+  if (!host.__webSimSession.has(key)) {
+    host.__webSimSession.set(key, create())
+  }
+  return host.__webSimSession.get(key) as T
+}
+
+/**
+ * What the device reports about its hardware, with generic values for a device the catalogue does not describe.
+ */
+export function hardware(device: Device = getState().device): DeviceHardware & { modelName: string } {
+  const ios = device.platform === 'ios'
+  return {
+    brand: ios ? 'Apple' : 'generic',
+    manufacturer: ios ? 'Apple' : 'unknown',
+    osBuildId: ios ? '23A341' : 'AP4A.250205.002',
+    yearClass: 2024,
+    totalMemory: 8 * 1024 ** 3,
+    totalStorage: 128 * 1024 ** 3,
+    cpuArchitectures: [ios ? 'arm64e' : 'arm64-v8a'],
+    ...device.hardware,
+    modelName: device.hardware?.modelName ?? device.label,
+  }
 }
 
 export function setStatusBar(update: { style?: StatusBarStyle; hidden?: boolean }): void {

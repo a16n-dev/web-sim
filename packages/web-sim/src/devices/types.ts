@@ -15,6 +15,37 @@ export type Cutout =
   | { kind: 'punch-hole'; diameter: number; top: number }
   | { kind: 'none' }
 
+/**
+ * What the device reports about itself, as `expo-device` and `expo-constants` give it on that phone. Optional: a
+ * device without it reports its label as the model, and generic values for the rest.
+ */
+export type DeviceHardware = {
+  /** `Build.BRAND` on Android ('google'), 'Apple' on iOS. */
+  brand: string
+  manufacturer: string
+  /** The marketing name: 'iPhone 17 Pro', or Android's `Build.MODEL`. Defaults to the label. */
+  modelName?: string
+  /** iOS's machine identifier ('iPhone18,1'). */
+  modelId?: string
+  /** Android's `Build.DEVICE`, the board's code name ('tokay'). */
+  designName?: string
+  /** Android's `Build.PRODUCT`. */
+  productName?: string
+  /** The OS's user-facing version when `osVersion` is an API level: '15' for Android API 35. */
+  osRelease?: string
+  /** The OS build: '23A341' on iOS, `Build.DISPLAY` on Android. */
+  osBuildId: string
+  /** Android's `Build.FINGERPRINT`. */
+  osBuildFingerprint?: string
+  /** The year the device's hardware is typical of. */
+  yearClass: number
+  /** RAM, in bytes. */
+  totalMemory: number
+  /** Storage, in bytes. */
+  totalStorage: number
+  cpuArchitectures: string[]
+}
+
 export type Device = {
   id: string
   label: string
@@ -33,6 +64,8 @@ export type Device = {
   statusBarHeight: number
   /** How the OS is navigated: the iOS home indicator or home button, or Android's gesture bar or three buttons. */
   navigation: 'home-indicator' | 'home-button' | 'gesture' | 'three-button'
+  /** What the device reports about its hardware and OS build. */
+  hardware?: DeviceHardware
   /** How the drawn frame looks. */
   frame: {
     /** The bezel's width around the screen, in points. */
