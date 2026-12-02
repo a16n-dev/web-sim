@@ -1,6 +1,6 @@
 import { ArrowUUpLeftIcon, DeviceMobileIcon, MoonIcon, PictureInPictureIcon, ShieldSlashIcon, SidebarSimpleIcon, SunIcon } from '@phosphor-icons/react'
 import { OrientationLockIcon, RotateDeviceIcon } from './icons.tsx'
-import { createPortal } from 'react-dom'
+import { createPortal, flushSync } from 'react-dom'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { projectName } from 'virtual:web-sim/sim-config'
 import type { Device, Platform } from '../../devices/types.ts'
@@ -17,6 +17,7 @@ import { SystemBars } from './SystemBars.tsx'
 import { SystemOverlay } from './SystemOverlay.tsx'
 import { LogButton, LogDrawer } from './LogDrawer.tsx'
 import { CookiesButton } from './Cookies.tsx'
+import { ResetButton } from './ResetApp.tsx'
 
 const PATH_KEY = 'web-sim:app-path'
 const STAGE_PADDING = 48
@@ -92,7 +93,25 @@ export function Shell({ host }: { host: HostStore }) {
     setGeneration((value) => value + 1)
   }
 
-  const run = readyPlatform === device.platform ? `${device.id}:${generation}` : null
+  // A relaunch takes the app's frame away while its work runs (a reset clearing the app's data), so nothing the app
+  // does on its way out lands after the clear, and its databases are closed for deleting.
+  const [stopped, setStopped] = useState(false)
+  useEffect(
+    () =>
+      host.onRelaunch(async (work) => {
+        rememberPath()
+        flushSync(() => setStopped(true))
+        try {
+          await work()
+        } finally {
+          setGeneration((value) => value + 1)
+          setStopped(false)
+        }
+      }),
+    [host, rememberPath],
+  )
+
+  const run = readyPlatform === device.platform && !stopped ? `${device.id}:${generation}` : null
   useEffect(() => {
     if (run !== null) {
       host.startRun()
@@ -225,7 +244,7 @@ export function Shell({ host }: { host: HostStore }) {
         }}
         onPointerDownCapture={host.plugins.hearsPresses ? host.plugins.press : undefined}
       >
-        {readyPlatform === device.platform && (
+        {readyPlatform === device.platform && !stopped && (
           <iframe
             key={`${device.id}:${generation}`}
             ref={frameRef}
@@ -351,6 +370,7 @@ export function Shell({ host }: { host: HostStore }) {
           </div>
           {/* The developer's tools, apart from the phone's own controls: what the app's requests left, and the log. */}
           <div className="ws-toolbar-group" role="group" aria-label="Developer tools">
+            <ResetButton host={host} />
             <CookiesButton host={host} />
             <LogButton tab={host.events.tab} open={logOpen} onToggle={toggleLog} />
           </div>

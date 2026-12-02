@@ -1,6 +1,7 @@
 import { CookieIcon, TrashIcon } from '@phosphor-icons/react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { HostStore } from './host.ts'
+import { usePopover } from './popover.ts'
 
 /** The dev server's cookie jar, which its proxy keeps for the app's requests (`src/node/proxy.ts`). */
 const COOKIES_PATH = '/__web-sim/cookies'
@@ -39,25 +40,7 @@ function useCookies(): Cookies | null {
  */
 export function CookiesButton({ host }: { host: HostStore }) {
   const cookies = useCookies()
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-    const onPointer = (event: PointerEvent) => {
-      if (!root.current?.contains(event.target as Node)) {
-        setOpen(false)
-      }
-    }
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setOpen(false)
-    window.addEventListener('pointerdown', onPointer, true)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('pointerdown', onPointer, true)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [open])
+  const { open, setOpen, root } = usePopover()
   if (cookies === null) {
     return null
   }

@@ -87,6 +87,16 @@ body {
 .ws-cookie-count { margin-left: 4px; padding: 0 5px; border-radius: 4px; background: var(--ws-hover); color: var(--ws-muted); font-size: 11px; }
 .ws-cookie-names { color: var(--ws-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ws-cookie-clear { flex: none; width: 26px; height: 26px; color: var(--ws-muted); }
+.ws-reset { width: 280px; }
+.ws-reset-stores { display: flex; flex-direction: column; }
+.ws-reset-store { display: flex; align-items: flex-start; gap: 8px; padding: 6px 4px; border-radius: 6px; cursor: pointer; }
+.ws-reset-store:hover { background: var(--ws-hover); }
+.ws-reset-store input { margin: 2px 0 0; accent-color: #0a84ff; }
+.ws-reset-text { display: flex; flex-direction: column; min-width: 0; }
+.ws-reset-detail { color: var(--ws-muted); font-size: 12px; }
+.ws-reset-note { margin: 6px 4px 8px; color: var(--ws-muted); font-size: 12px; }
+.ws-text-button.ws-danger-button { width: 100%; background: #ff3b30; border-color: transparent; color: #fff; }
+.ws-text-button.ws-danger-button:hover:not(:disabled) { background: #e5352b; }
 .ws-divider { width: 1px; height: 20px; background: var(--ws-border); margin: 0 6px; }
 
 .ws-select {
