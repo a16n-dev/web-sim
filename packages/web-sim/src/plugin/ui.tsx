@@ -114,17 +114,20 @@ export function TextField({
   onChange,
   multiline = false,
   placeholder,
+  type = 'text',
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   multiline?: boolean
   placeholder?: string
+  /** An input type for the value: `datetime-local`, `date`, `email`, `tel`, `number`. */
+  type?: 'text' | 'datetime-local' | 'date' | 'time' | 'email' | 'tel' | 'number' | 'url'
 }) {
   return multiline ? (
     <textarea className="wsp-input wsp-textarea" aria-label={label} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
   ) : (
-    <input className="wsp-input" aria-label={label} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
+    <input className="wsp-input" type={type} aria-label={label} title={label} value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value)} />
   )
 }
 

@@ -1,45 +1,16 @@
 import { CodedError } from 'expo'
-import { getPermission, platform, requestPermission, showDialog, simRecords } from 'web-sim/runtime'
+import { appendLog, getPermission, platform, plugin, requestPermission, showDialog } from 'web-sim/runtime'
+import { contactBook, type ContactRecord, type ContactsState, empty, fullName, INITIAL_CONTACTS, type Item } from '../../contacts.ts'
+
+export type { ContactRecord }
+
+const contacts = () => plugin<ContactsState>('contacts', INITIAL_CONTACTS)
 
 /**
- * `expo-contacts`' native module over a small made-up address book, kept with the app's changes in localStorage.
+ * `expo-contacts`' native module over the contacts panel's address book: a few made-up people, and the changes the
+ * app and the panel make.
  * Reading or changing it needs the contacts permission, as on the device; the system contact picker does not.
  */
-
-type Item = { id: string; label?: string; [key: string]: unknown }
-type ContactDate = { year?: number; month: number; day: number }
-
-export type ContactRecord = {
-  id: string
-  isFavourite: boolean
-  givenName: string | null
-  middleName: string | null
-  familyName: string | null
-  maidenName: string | null
-  nickname: string | null
-  prefix: string | null
-  suffix: string | null
-  phoneticGivenName: string | null
-  phoneticMiddleName: string | null
-  phoneticFamilyName: string | null
-  company: string | null
-  department: string | null
-  jobTitle: string | null
-  phoneticCompanyName: string | null
-  note: string | null
-  image: string | null
-  birthday: ContactDate | null
-  nonGregorianBirthday: unknown
-  emails: Item[]
-  phones: Item[]
-  dates: Item[]
-  extraNames: Item[]
-  addresses: Item[]
-  relations: Item[]
-  urlAddresses: Item[]
-  socialProfiles: Item[]
-  imAddresses: Item[]
-}
 
 const SCALARS = [
   'givenName', 'middleName', 'familyName', 'maidenName', 'nickname', 'prefix', 'suffix', 'phoneticGivenName',
@@ -62,53 +33,12 @@ const LISTS = {
 
 type ListField = (typeof LISTS)[keyof typeof LISTS]
 
-function empty(id: string): ContactRecord {
-  return {
-    id, isFavourite: false, givenName: null, middleName: null, familyName: null, maidenName: null, nickname: null,
-    prefix: null, suffix: null, phoneticGivenName: null, phoneticMiddleName: null, phoneticFamilyName: null,
-    company: null, department: null, jobTitle: null, phoneticCompanyName: null, note: null, image: null,
-    birthday: null, nonGregorianBirthday: null, emails: [], phones: [], dates: [], extraNames: [], addresses: [],
-    relations: [], urlAddresses: [], socialProfiles: [], imAddresses: [],
-  }
-}
-
-type Seed = [given: string, family: string, phone: string, email: string | null, extra?: Partial<ContactRecord>]
-
-const PEOPLE: Seed[] = [
-  ['Ava', 'Chen', '(415) 555-0132', 'ava.chen@example.com', { isFavourite: true, birthday: { year: 1991, month: 4, day: 12 } }],
-  ['Mateo', 'Alvarez', '(408) 555-0187', 'mateo@example.com', { company: 'Alvarez Bakery', jobTitle: 'Owner' }],
-  ['Priya', 'Natarajan', '(650) 555-0144', 'priya.n@example.org', { isFavourite: true }],
-  ['Jonas', 'Becker', '+49 30 5550 1234', null, { nickname: 'Joe' }],
-  ['Sofia', 'Rossi', '(212) 555-0199', 'sofia.rossi@example.com', { birthday: { month: 11, day: 3 } }],
-  ['Kenji', 'Watanabe', '(510) 555-0176', 'kenji@example.net', { company: 'Northwind Foods', department: 'Purchasing', jobTitle: 'Buyer' }],
-  ['Amara', 'Okafor', '(628) 555-0121', 'amara.okafor@example.com', {}],
-  ['Liam', 'Murphy', '(925) 555-0163', null, { note: 'Brings dessert' }],
-]
-
-function builtIn(): ContactRecord[] {
-  const ios = platform() === 'ios'
-  return PEOPLE.map(([givenName, familyName, phone, email, extra], index) => {
-    const id = ios ? `C0FFEE${String(index + 1).padStart(2, '0')}-5A1B-4C3D-9E8F-ADDRE55B00C${index}:ABPerson` : String(index + 1)
-    return {
-      ...empty(id),
-      givenName,
-      familyName,
-      ...extra,
-      phones: [{ id: `${id}-phone`, label: 'mobile', number: phone }],
-      emails: email === null ? [] : [{ id: `${id}-email`, label: index % 3 === 1 ? 'work' : 'home', address: email }],
-    }
-  })
-}
-
-/** The address book, shared with the legacy module. */
+/** The address book, shared with the legacy module. App changes are logged for the panel. */
 export function contactRecords() {
-  return simRecords<ContactRecord>(`expo-contacts:${platform()}`, builtIn)
+  return contactBook(contacts(), platform(), (text) => contacts().set({ log: appendLog(contacts().get().log, text) }))
 }
 
-export function fullName(record: ContactRecord): string {
-  const name = [record.prefix, record.givenName, record.middleName, record.familyName, record.suffix].filter(Boolean).join(' ')
-  return name || record.company || ''
-}
+export { fullName }
 
 export function ensurePermission() {
   if (!getPermission('contacts').granted) {
@@ -143,10 +73,6 @@ function query(options: { limit?: number; offset?: number; sortOrder?: string; n
   return records.slice(offset, options.limit === undefined ? undefined : offset + options.limit)
 }
 
-function changed() {
-  window.dispatchEvent(new CustomEvent('web-sim:contacts-change'))
-}
-
 class Contact {
   id: string
   constructor(id: string) {
@@ -162,12 +88,10 @@ class Contact {
   }
   protected save(change: Partial<ContactRecord>) {
     contactRecords().put({ ...this.record(), ...change, id: this.id })
-    changed()
   }
   async delete() {
     this.record()
     contactRecords().remove(this.id)
-    changed()
   }
   async patch(patch: Partial<ContactRecord>) {
     const change: Partial<ContactRecord> = { ...patch }
@@ -185,7 +109,6 @@ class Contact {
       next[field] = withIds(contact[field])
     }
     contactRecords().put(next)
-    changed()
   }
   async getDetails(fields?: readonly string[]) {
     return details(this.record(), fields)
@@ -229,7 +152,6 @@ class Contact {
       record[field] = withIds(contact[field])
     }
     records.put(record)
-    changed()
     return new this(id)
   }
   static async presentCreateForm() {
@@ -294,9 +216,14 @@ export default {
     if (eventName !== 'contactsDidChange') {
       return { remove: () => undefined }
     }
-    const handler = () => listener()
-    window.addEventListener('web-sim:contacts-change', handler)
-    return { remove: () => window.removeEventListener('web-sim:contacts-change', handler) }
+    // Any change to the address book, from the app or the panel.
+    const remove = contacts().watch((next, previous) => {
+      const os = platform()
+      if (next[os] !== previous[os]) {
+        listener()
+      }
+    })
+    return { remove }
   },
   removeListener() {},
   removeAllListeners() {},
