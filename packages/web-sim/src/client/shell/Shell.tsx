@@ -12,6 +12,7 @@ import { PluginOverlays } from './PluginOverlays.tsx'
 import { PluginPanels } from './PluginPanels.tsx'
 import { ResizeHandles, SizeFields } from './Resizer.tsx'
 import { useStatusTime } from './statusTime.ts'
+import { useBackdropTone } from './backdrop.ts'
 import { SystemBars } from './SystemBars.tsx'
 import { HapticIndicator, SystemOverlay } from './SystemOverlay.tsx'
 import { LogButton, LogDrawer } from './LogDrawer.tsx'
@@ -127,6 +128,25 @@ export function Shell({ host }: { host: HostStore }) {
   const resize = (size: { width: number; height: number }) =>
     host.setScreenSize(orientation === 'portrait' ? size : { width: size.height, height: size.width })
   const content = statusBar.style === 'auto' ? (appearance === 'dark' ? 'light' : 'dark') : statusBar.style
+  const homeIndicatorRef = useRef<HTMLDivElement>(null)
+  const homeIndicatorHidden = statusItems.homeIndicator?.hidden ?? false
+  const homeIndicatorContent = useBackdropTone(
+    homeIndicatorRef,
+    // Read while faded out too, so it comes back in the right colour.
+    device.navigation === 'home-indicator' && !ui.navigationBar.hidden,
+    appearance === 'dark' ? '#000000' : '#ffffff',
+  )
+  useEffect(() => {
+    if (homeIndicatorContent !== null) {
+      host.events.log({
+        kind: 'ui.homeIndicator.color',
+        actor: 'system',
+        level: 'debug',
+        summary: `Home indicator: ${homeIndicatorContent === 'dark' ? 'dark, over light content' : 'light, over dark content'}`,
+        data: { content: homeIndicatorContent },
+      })
+    }
+  }, [host, homeIndicatorContent])
 
   // A transform does not shrink the box it takes in the layout, so this box is the scaled size. It renders in the
   // stage, or in the phone's own window while it is popped out.
@@ -218,6 +238,7 @@ export function Shell({ host }: { host: HostStore }) {
           content={content}
           navigationContent={ui.navigationBar.style === 'auto' ? content : ui.navigationBar.style}
           navigationHidden={ui.navigationBar.hidden}
+          homeIndicator={{ hidden: homeIndicatorHidden, content: homeIndicatorContent, ref: homeIndicatorRef }}
           statusBarHidden={statusBar.hidden}
           items={statusItems}
           time={statusTime}
