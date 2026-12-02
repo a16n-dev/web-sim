@@ -1,4 +1,4 @@
-import { plugin } from 'web-sim/runtime'
+import { getState, plugin } from 'web-sim/runtime'
 import { INITIAL_NETWORK, type NetworkState, online } from './state.ts'
 
 /**
@@ -8,12 +8,87 @@ import { INITIAL_NETWORK, type NetworkState, online } from './state.ts'
  * Each request is logged: `network.request` (debug), then `network.response` (a warning from 400 up) or
  * `network.failed`, all with the request's span. Credentials in headers are always redacted; bodies are kept only
  * with the panel's "Log bodies" (`captureBodies`), text only, the first 64 KB.
+ *
+ * Cross-origin requests go through the dev server's proxy (`src/node/proxy.ts`), as a phone makes them: no CORS, the
+ * headers the app sets, a cookie jar, and `Set-Cookie` readable on the response. The app sees the URL it asked for.
  */
+declare const __WEB_SIM_PROXY__: boolean
 const network = plugin<NetworkState>('network', INITIAL_NETWORK)
 
 function isDevServer(url: string): boolean {
   const target = new URL(url, location.href)
   return target.origin === location.origin && /^\/(@|__|node_modules\/)/.test(target.pathname)
+}
+
+const PROXY_PATH = '/__web-sim/proxy'
+
+/** The proxy's URL for a request, or null for one the browser can make itself (same origin, data:, blob:). */
+function proxyUrl(url: string): string | null {
+  if (!__WEB_SIM_PROXY__) {
+    return null
+  }
+  let target: URL
+  try {
+    target = new URL(url, location.href)
+  } catch {
+    return null
+  }
+  if ((target.protocol !== 'http:' && target.protocol !== 'https:') || target.origin === location.origin) {
+    return null
+  }
+  return `${location.origin}${PROXY_PATH}?url=${encodeURIComponent(target.href)}`
+}
+
+function proxyHeaders(headers: [string, string][]): Record<string, string> {
+  return { 'x-web-sim-headers': JSON.stringify(headers), 'x-web-sim-platform': getState().device.platform }
+}
+
+/** The response headers the app sees: the proxy's own taken out, and `Set-Cookie` back in, as React Native gives it. */
+function appHeaders(proxied: Headers): Headers {
+  const headers = new Headers(proxied)
+  const setCookies = headers.get('x-web-sim-set-cookie')
+  headers.delete('x-web-sim-set-cookie')
+  headers.delete('x-web-sim-url')
+  if (setCookies !== null) {
+    for (const cookie of JSON.parse(setCookies) as string[]) {
+      // A Headers made in JS can hold Set-Cookie; only a network response's can't.
+      headers.append('set-cookie', cookie)
+    }
+  }
+  return headers
+}
+
+/** Gives a proxied response the headers and URL of the request the app made. */
+function dress(response: Response, headers: Headers, url: string): Response {
+  const clone = response.clone.bind(response)
+  Object.defineProperties(response, {
+    headers: { value: headers },
+    url: { value: url },
+    clone: { value: () => dress(clone(), new Headers(headers), url) },
+  })
+  return response
+}
+
+async function proxiedFetch(target: string, input: RequestInfo | URL, init: RequestInit | undefined): Promise<Response> {
+  const request = typeof input === 'object' && !(input instanceof URL) ? input : undefined
+  const method = (init?.method ?? request?.method ?? 'GET').toUpperCase()
+  const headers = [...new Headers(init?.headers ?? request?.headers).entries()]
+  let body = init?.body
+  if (body === undefined && request !== undefined && method !== 'GET' && method !== 'HEAD') {
+    body = await request.arrayBuffer()
+  }
+  const response = await originalFetch(target, {
+    method,
+    headers: proxyHeaders(headers),
+    body,
+    signal: init?.signal ?? request?.signal,
+    ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
+  } as RequestInit)
+  if (response.headers.has('x-web-sim-proxy-error')) {
+    // What React Native's fetch throws when it can't reach the server; the log has the reason.
+    throw Object.assign(new TypeError('Network request failed'), { proxyReason: await response.text() })
+  }
+  return dress(response, appHeaders(response.headers), response.headers.get('x-web-sim-url') ?? new URL(target).searchParams.get('url') ?? '')
 }
 
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -33,16 +108,7 @@ function headerRecord(headers: Iterable<[string, string]>): Record<string, strin
 }
 
 function parseRawHeaders(raw: string): Record<string, string> {
-  return headerRecord(
-    raw
-      .trim()
-      .split(/[\r\n]+/)
-      .filter(Boolean)
-      .map((line) => {
-        const at = line.indexOf(':')
-        return [line.slice(0, at).trim(), line.slice(at + 1).trim()] as [string, string]
-      }),
-  )
+  return headerRecord(parseHeaderLines(raw))
 }
 
 function textual(contentType: string | null | undefined): boolean {
@@ -157,10 +223,12 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   let response: Response
   try {
-    response = await originalFetch(input, init)
+    const target = proxyUrl(url)
+    response = await (target === null ? originalFetch(input, init) : proxiedFetch(target, input, init))
   } catch (error) {
     if (!(error instanceof DOMException && error.name === 'AbortError')) {
-      logFailure(started, error instanceof Error ? error.message : String(error), false)
+      const reason = (error as { proxyReason?: string }).proxyReason ?? (error instanceof Error ? error.message : String(error))
+      logFailure(started, reason, false)
     } else {
       logFailure(started, 'aborted', false)
     }
@@ -185,24 +253,70 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
 const send = XMLHttpRequest.prototype.send
 const open = XMLHttpRequest.prototype.open
 const setRequestHeader = XMLHttpRequest.prototype.setRequestHeader
-const requests = new WeakMap<XMLHttpRequest, { method: string; url: string; headers: [string, string][] }>()
+const getResponseHeader = XMLHttpRequest.prototype.getResponseHeader
+const getAllResponseHeaders = XMLHttpRequest.prototype.getAllResponseHeaders
+const requests = new WeakMap<XMLHttpRequest, { method: string; url: string; headers: [string, string][]; proxied: boolean }>()
 
 XMLHttpRequest.prototype.open = function (this: XMLHttpRequest, ...args: Parameters<XMLHttpRequest['open']>) {
-  requests.set(this, { method: String(args[0]).toUpperCase(), url: String(args[1]), headers: [] })
-  return open.apply(this, args)
+  const url = new URL(String(args[1]), location.href).href
+  const target = proxyUrl(url)
+  requests.set(this, { method: String(args[0]).toUpperCase(), url: String(args[1]), headers: [], proxied: target !== null })
+  if (target === null) {
+    return open.apply(this, args)
+  }
+  const xhr = this
+  // The app reads the response as the server sent it, with Set-Cookie, from the URL it asked for.
+  Object.defineProperties(xhr, {
+    responseURL: { configurable: true, get: () => getResponseHeader.call(xhr, 'x-web-sim-url') ?? url },
+    getAllResponseHeaders: {
+      configurable: true,
+      value: () => {
+        const raw = getAllResponseHeaders.call(xhr)
+        if (raw === '') {
+          return raw
+        }
+        const lines: string[] = []
+        appHeaders(new Headers(parseHeaderLines(raw))).forEach((value, name) => lines.push(`${name}: ${value}`))
+        return `${lines.join('\r\n')}\r\n`
+      },
+    },
+    getResponseHeader: {
+      configurable: true,
+      value: (name: string) => (getAllResponseHeaders.call(xhr) === '' ? null : appHeaders(new Headers(parseHeaderLines(getAllResponseHeaders.call(xhr)))).get(name)),
+    },
+  })
+  return open.call(this, args[0], target, args[2] ?? true, args[3], args[4])
 } as XMLHttpRequest['open']
 
 XMLHttpRequest.prototype.setRequestHeader = function (this: XMLHttpRequest, name: string, value: string) {
-  requests.get(this)?.headers.push([name, value])
-  return setRequestHeader.call(this, name, value)
+  const request = requests.get(this)
+  request?.headers.push([name, value])
+  // A proxied request's headers go to the proxy as one, so the ones a browser forbids (Cookie, User-Agent) get there.
+  return request?.proxied ? undefined : setRequestHeader.call(this, name, value)
+}
+
+function parseHeaderLines(raw: string): [string, string][] {
+  return raw
+    .trim()
+    .split(/[\r\n]+/)
+    .filter(Boolean)
+    .map((line) => {
+      const at = line.indexOf(':')
+      return [line.slice(0, at).trim(), line.slice(at + 1).trim()]
+    })
 }
 
 XMLHttpRequest.prototype.send = function (this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
-  const request = requests.get(this) ?? { method: 'GET', url: '', headers: [] }
+  const request = requests.get(this) ?? { method: 'GET', url: '', headers: [] as [string, string][], proxied: false }
   if (isDevServer(request.url)) {
     return send.call(this, body)
   }
   const started = logRequest(request.method, request.url, headerRecord(request.headers), body)
+  if (request.proxied) {
+    for (const [name, value] of Object.entries(proxyHeaders(request.headers))) {
+      setRequestHeader.call(this, name, value)
+    }
+  }
   let offline = false
   this.addEventListener('loadend', () => {
     if (this.status === 0) {

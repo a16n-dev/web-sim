@@ -12,6 +12,7 @@ import { overridesEsbuild, overridesPlugin } from './overrides/plugin.ts'
 import { OverrideRegistry } from './overrides/registry.ts'
 import { BUILT_IN_OVERRIDES, BUILT_IN_PLUGINS, CLIENT_ENTRY, PACKAGE_ROOT, SHELL_API_ENTRY } from './paths.ts'
 import { controlChannel } from './control.ts'
+import { appProxy } from './proxy.ts'
 import { EventStore, eventsChannel } from './events/store.ts'
 import { type LoadedPlugin, loadPlugins } from './plugins.ts'
 import { PlatformScope } from './platform.ts'
@@ -87,6 +88,7 @@ export async function createSimServer(context: SimContext, port: number, events 
     'process.env.NODE_ENV': JSON.stringify('development'),
     'process.env.EXPO_OS': JSON.stringify('web'),
     'process.env': JSON.stringify({ NODE_ENV: 'development', EXPO_OS: 'web', ...project.env }),
+    __WEB_SIM_PROXY__: JSON.stringify(config.proxy !== false),
   }
 
   const vite: InlineConfig = {
@@ -99,6 +101,7 @@ export async function createSimServer(context: SimContext, port: number, events 
     plugins: [
       appPage(project, { devices, defaultDevice, plugins }),
       controlChannel(events),
+      ...(config.proxy === false ? [] : [appProxy()]),
       eventsChannel(events),
       ...plugins.flatMap((plugin) => plugin.vite ?? []),
       scope.vitePlugin(),
