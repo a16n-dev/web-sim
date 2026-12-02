@@ -206,10 +206,10 @@ export function Progress({ label, value }: { label: string; value: number }) {
   )
 }
 
-/** Live values, label beside value, in a compact grid. */
-export function Readout({ rows }: { rows: [label: string, value: ReactNode][] }) {
+/** Live values, label beside value, in a compact grid of one or two columns. */
+export function Readout({ rows, columns = 1 }: { rows: [label: string, value: ReactNode][]; columns?: 1 | 2 }) {
   return (
-    <dl className="wsp-readout">
+    <dl className={columns === 2 ? 'wsp-readout wsp-readout-2' : 'wsp-readout'}>
       {rows.map(([label, value]) => (
         <div key={label} className="wsp-readout-row">
           <dt className="wsp-label">{label}</dt>

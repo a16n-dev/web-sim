@@ -13,19 +13,36 @@ export default function SensorsLab() {
   const [live, setLive] = useState(false);
   const [reading, setReading] = useState('');
   const [ticks, setTicks] = useState(0);
+  const [shakes, setShakes] = useState(0);
+  const [steps, setSteps] = useState<number | null>(null);
   useEffect(() => {
     if (!live) {
       return;
     }
-    Accelerometer.setUpdateInterval(500);
+    // Fast enough to catch a shake: a reading over 1.8 g starts one, and a second apart counts another.
+    Accelerometer.setUpdateInterval(50);
     let count = 0;
+    let lastShake = 0;
     const subscription = Accelerometer.addListener(({ x, y, z }) => {
       count += 1;
-      setTicks(count);
-      setReading(`x ${round(x)}  y ${round(y)}  z ${round(z)}`);
+      if (count % 10 === 0) {
+        setTicks(count);
+        setReading(`x ${round(x)}  y ${round(y)}  z ${round(z)}`);
+      }
+      if (Math.hypot(x, y, z) > 1.8 && Date.now() - lastShake > 1000) {
+        lastShake = Date.now();
+        setShakes((value) => value + 1);
+      }
     });
     return () => subscription.remove();
   }, [live]);
+  useEffect(() => {
+    if (steps === null) {
+      return;
+    }
+    const subscription = Pedometer.watchStepCount((result) => setSteps(result.steps));
+    return () => subscription.remove();
+  }, [steps === null]);
   const once = <T,>(sensor: { addListener: (listener: (value: T) => void) => { remove: () => void } }) =>
     new Promise<T>((resolve) => {
       const subscription = sensor.addListener((value) => {
@@ -60,6 +77,7 @@ export default function SensorsLab() {
               pressure: round(pressure.pressure), relativeAltitude: pressure.relativeAltitude,
             }));
           }} />
+          <LabButton id="sensors" label={steps === null ? 'Watch steps' : `Steps ${steps}`} onPress={() => setSteps((value) => (value === null ? 0 : null))} />
           <LabButton id="sensors" label="Steps today" onPress={async () => {
             const permission = await Pedometer.requestPermissionsAsync();
             if (!permission.granted) {
@@ -76,7 +94,7 @@ export default function SensorsLab() {
           }} />
           {reading !== '' && (
             <Text testID="sensors-live" style={{ color: theme.text, fontFamily: 'monospace', fontSize: 12, width: '100%' }}>
-              {reading}  ({ticks})
+              {reading}  ({ticks})  shakes {shakes}
             </Text>
           )}
         </>
