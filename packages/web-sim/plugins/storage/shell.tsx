@@ -2,7 +2,6 @@ import { HardDrivesIcon, LockIcon, PlusIcon, TrashIcon } from '@phosphor-icons/r
 import { useState } from 'react'
 import { app, getHost } from 'web-sim/runtime'
 import {
-  Button,
   CodeBlock,
   defineShellPlugin,
   Field,
@@ -40,6 +39,7 @@ import {
   writeFile,
 } from './files.ts'
 import { clearItems, deleteItem, listItems, readItem, writeItem } from './secure.ts'
+import { appKeys, describeReset, localStorageChanged, parseStores, resetApp } from './reset.ts'
 import { INITIAL_STORAGE, type StorageState } from './state.ts'
 
 function bytes(count: number): string {
@@ -118,9 +118,44 @@ export default defineShellPlugin<StorageState>({
   icon: HardDrivesIcon,
   initialState: INITIAL_STORAGE,
   persist: false,
-  // Loads the stored files, so the panel shows them before the app asks for any.
-  setup: () => void store(),
+  logIgnore: ['localStorage'],
+  setup: (context) => {
+    // Loads the stored files, so the panel shows them before the app asks for any.
+    void store()
+    // The app's writes to localStorage, from its frame, reach the shell's window as `storage` events.
+    const onStorage = (event: StorageEvent) => {
+      if (event.storageArea === localStorage && (event.key === null || !/^web-sim[:-]/.test(event.key))) {
+        context.set({ localStorage: context.state().localStorage + 1 })
+      }
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  },
   actions: {
+    /**
+     * Deletes and reinstalls the app, as far as its data goes: stops it, clears its stores, and launches it again.
+     * `{"only": [...]}` picks stores from secureStore, files, localStorage (also asyncStorage), databases, cookies
+     * and permissions; without it, all of them.
+     */
+    reset: async (context, args) => {
+      const stores = parseStores(args)
+      const result = await resetApp(stores)
+      context.log('reset', describeReset(result), { stores, removed: result }, { level: 'info' })
+      return result
+    },
+    /** The app's localStorage (AsyncStorage, MMKV on web), web-sim's own keys left out. */
+    localStorage: () => Object.fromEntries(appKeys(localStorage).map((key) => [key, localStorage.getItem(key)])),
+    /** `{key, value}` */
+    setLocalStorage: (_context, args) => {
+      const { key, value } = args as { key: string; value: string }
+      localStorage.setItem(key, value)
+      localStorageChanged()
+    },
+    /** `{key}` */
+    deleteLocalStorage: (_context, args) => {
+      localStorage.removeItem((args as { key: string }).key)
+      localStorageChanged()
+    },
     secureItems: () => listItems(),
     /** `{key, value, service?, requireAuthentication?}` */
     setSecureItem: (_context, args) => {
@@ -163,7 +198,7 @@ export default defineShellPlugin<StorageState>({
         remove(target)
       }
     },
-    /** Wipes the secure store and the files, as deleting and reinstalling the app does. */
+    /** Wipes the secure store and the files. `reset` clears the rest of the app's data too. */
     clear: () => {
       clearItems()
       clearFiles()
@@ -172,7 +207,12 @@ export default defineShellPlugin<StorageState>({
   Panel: ({ run }) => {
     const [selectedItem, setSelectedItem] = useState<{ key: string; service: string | null } | null>(null)
     const [selectedPath, setSelectedPath] = useState<string | null>(null)
+    const [selectedKey, setSelectedKey] = useState<string | null>(null)
     const dependencies = app().dependencies ?? []
+    const localKeys = appKeys(localStorage)
+    const usesLocalStorage = dependencies.length === 0 || dependencies.includes('@react-native-async-storage/async-storage') || dependencies.includes('react-native-mmkv')
+    const showLocal = usesLocalStorage || localKeys.length > 0
+    const selectedValue = selectedKey === null ? null : localStorage.getItem(selectedKey)
     const showSecure = dependencies.length === 0 || dependencies.includes('expo-secure-store')
     const showFiles = dependencies.length === 0 || dependencies.includes('expo-file-system')
     const items = listItems()
@@ -286,9 +326,39 @@ export default defineShellPlugin<StorageState>({
             {selectedPath !== null && <Preview path={selectedPath} />}
           </Section>
         )}
-        <Row>
-          <Button onClick={() => void run('clear')}>Clear app data</Button>
-        </Row>
+        {showLocal && (
+          <Section title={`AsyncStorage · localStorage · ${localKeys.length}`}>
+            <List empty="No keys">
+              {localKeys.map((key) => (
+                <ListItem
+                  key={key}
+                  mono
+                  title={key}
+                  detail={(localStorage.getItem(key) ?? '').slice(0, 200)}
+                  selected={key === selectedKey}
+                  onClick={() => setSelectedKey(key === selectedKey ? null : key)}
+                  actions={
+                    <IconButton
+                      icon={TrashIcon}
+                      title={`Delete ${key}`}
+                      onClick={() => {
+                        void run('deleteLocalStorage', { key })
+                        if (key === selectedKey) {
+                          setSelectedKey(null)
+                        }
+                      }}
+                    />
+                  }
+                />
+              ))}
+            </List>
+            {selectedKey !== null && selectedValue !== null && (
+              <Field label="Value">
+                <TextField label="Value" multiline value={selectedValue} onChange={(value) => void run('setLocalStorage', { key: selectedKey, value })} />
+              </Field>
+            )}
+          </Section>
+        )}
       </>
     )
   },

@@ -107,6 +107,26 @@ export class HostStore implements SimHost {
 
   getState = (): SimState => this.state
 
+  private relauncher: ((work: () => Promise<void>) => Promise<void>) | null = null
+
+  /** The shell sets how the app is stopped and started again; returns its removal. */
+  onRelaunch(relauncher: (work: () => Promise<void>) => Promise<void>): () => void {
+    this.relauncher = relauncher
+    return () => {
+      if (this.relauncher === relauncher) {
+        this.relauncher = null
+      }
+    }
+  }
+
+  relaunch = async (work: () => Promise<void> = async () => undefined): Promise<void> => {
+    if (this.relauncher === null) {
+      await work()
+      return
+    }
+    await this.relauncher(work)
+  }
+
   getStatusBar = (): StatusBarState => this.statusBar
 
   subscribe = (listener: () => void): (() => void) => {

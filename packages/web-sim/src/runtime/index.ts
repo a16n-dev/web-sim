@@ -185,6 +185,13 @@ export interface SimHost {
   getNavigationBar(): { style: StatusBarStyle; hidden: boolean }
   /** Adds an event to the simulator's log. `maxString` (default 1 KB) is the longest string kept in `data`. */
   log(input: EventInput & { maxString?: number }): void
+  /**
+   * Stops the app (its frame is removed, so its pages unload and its databases close), runs `work` while no app is
+   * running, then launches it fresh. The shell's own; absent from the fallback host.
+   */
+  relaunch?(work?: () => Promise<void>): Promise<void>
+  /** Every permission back to not asked, as the toolbar's button does. The shell's own. */
+  resetPermissions?(): void
 }
 
 /**
