@@ -1,4 +1,4 @@
-import { Bell, Send, Trash2, X, Zap } from 'lucide-react'
+import { BellIcon, LightningIcon, PaperPlaneTiltIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { app } from 'web-sim/runtime'
 import { Button, Copyable, defineShellPlugin, Field, IconButton, List, ListItem, NumberField, Row, Section, Select, TextField } from 'web-sim/shell'
@@ -77,7 +77,7 @@ function parseDraft(draft: Draft): Push | null {
 export default defineShellPlugin<NotificationsState>({
   id: 'notifications',
   title: 'Notifications',
-  icon: Bell,
+  icon: BellIcon,
   initialState: INITIAL_NOTIFICATIONS,
   setup: (context) => {
     center = new NotificationCenter(context)
@@ -140,7 +140,7 @@ export default defineShellPlugin<NotificationsState>({
             </Button>
           </Row>
         </Section>
-        <Section title={`Scheduled · ${state.scheduled.length}`} actions={<IconButton icon={Zap} title="Fire all now" disabled={state.scheduled.length === 0} onClick={() => run('fireAll')} />}>
+        <Section title={`Scheduled · ${state.scheduled.length}`} actions={<IconButton icon={LightningIcon} title="Fire all now" disabled={state.scheduled.length === 0} onClick={() => run('fireAll')} />}>
           <List empty="Nothing scheduled">
             {state.scheduled.map(({ request, next }) => (
               <ListItem
@@ -149,8 +149,8 @@ export default defineShellPlugin<NotificationsState>({
                 detail={`${when(next)} · ${triggerLabel(request.trigger)}`}
                 actions={
                   <>
-                    <IconButton icon={Send} title={`Fire ${request.identifier} now`} onClick={() => run('fire', { identifier: request.identifier })} />
-                    <IconButton icon={X} title={`Cancel ${request.identifier}`} onClick={() => run('cancel', { identifier: request.identifier })} />
+                    <IconButton icon={PaperPlaneTiltIcon} title={`Fire ${request.identifier} now`} onClick={() => run('fire', { identifier: request.identifier })} />
+                    <IconButton icon={XIcon} title={`Cancel ${request.identifier}`} onClick={() => run('cancel', { identifier: request.identifier })} />
                   </>
                 }
               />
@@ -159,7 +159,7 @@ export default defineShellPlugin<NotificationsState>({
         </Section>
         <Section
           title={`Delivered · ${state.delivered.length}`}
-          actions={<IconButton icon={Trash2} title="Clear notification centre" disabled={state.delivered.length === 0} onClick={() => run('dismiss')} />}
+          actions={<IconButton icon={TrashIcon} title="Clear notification centre" disabled={state.delivered.length === 0} onClick={() => run('dismiss')} />}
         >
           <List empty="None">
             {[...state.delivered].reverse().map(({ request, date }) => (
@@ -167,7 +167,7 @@ export default defineShellPlugin<NotificationsState>({
                 key={request.identifier}
                 title={heading(request.content, request.identifier)}
                 detail={`${when(date)}${request.trigger?.type === 'push' ? ' · push' : ''}`}
-                actions={<IconButton icon={X} title={`Dismiss ${request.identifier}`} onClick={() => run('dismiss', { identifier: request.identifier })} />}
+                actions={<IconButton icon={XIcon} title={`Dismiss ${request.identifier}`} onClick={() => run('dismiss', { identifier: request.identifier })} />}
               />
             ))}
           </List>

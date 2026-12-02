@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Copy } from 'lucide-react'
+import { CaretRightIcon, CheckIcon, CopyIcon } from '@phosphor-icons/react'
 import { type ComponentType, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { LogEntry } from '../runtime/index.ts'
 
@@ -508,7 +508,7 @@ export function Tree({
           selected={selected === node.id}
           lead={
             folder ? (
-              <ChevronRight size={12} className={open ? 'wsp-tree-chevron wsp-tree-chevron-open' : 'wsp-tree-chevron'} />
+              <CaretRightIcon size={12} className={open ? 'wsp-tree-chevron wsp-tree-chevron-open' : 'wsp-tree-chevron'} />
             ) : (
               <span className="wsp-tree-leaf" />
             )
@@ -538,7 +538,7 @@ export function Copyable({ label, value }: { label: string; value: string }) {
     <div className="wsp-copyable">
       <span className="wsp-mono wsp-copyable-value">{value}</span>
       <IconButton
-        icon={copied ? Check : Copy}
+        icon={copied ? CheckIcon : CopyIcon}
         title={copied ? 'Copied' : `Copy ${label}`}
         onClick={() => {
           void navigator.clipboard.writeText(value).then(() => {

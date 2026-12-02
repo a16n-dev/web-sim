@@ -1,4 +1,4 @@
-import { ScanFace } from 'lucide-react'
+import { ScanSmileyIcon } from '@phosphor-icons/react'
 import { Button, defineShellPlugin, Field, Log, Row, Segmented, Toggle, type PluginContext } from 'web-sim/shell'
 import { type BiometricsState, deviceSensor, INITIAL_BIOMETRICS, SENSOR_LABELS, sensorOf } from './state.ts'
 
@@ -17,7 +17,7 @@ function answer(context: PluginContext<BiometricsState>, button: number) {
 export default defineShellPlugin<BiometricsState>({
   id: 'biometrics',
   title: 'Biometrics',
-  icon: ScanFace,
+  icon: ScanSmileyIcon,
   initialState: INITIAL_BIOMETRICS,
   actions: {
     match: (context) => answer(context, ANSWERS.match),

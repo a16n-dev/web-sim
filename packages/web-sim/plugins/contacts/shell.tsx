@@ -1,4 +1,4 @@
-import { Contact, Trash2 } from 'lucide-react'
+import { AddressBookIcon, TrashIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Button, defineShellPlugin, Field, IconButton, List, ListItem, Log, Row, TextField, type PluginContext } from 'web-sim/shell'
 import { contactBook, type ContactRecord, type ContactsState, empty, fullName, INITIAL_CONTACTS, primary } from './contacts.ts'
@@ -51,7 +51,7 @@ function Editor({ record, run }: { record: ContactRecord; run: (action: string, 
 export default defineShellPlugin<ContactsState>({
   id: 'contacts',
   title: 'Contacts',
-  icon: Contact,
+  icon: AddressBookIcon,
   initialState: INITIAL_CONTACTS,
   actions: {
     /** Adds a contact; returns its id. */
@@ -90,7 +90,7 @@ export default defineShellPlugin<ContactsState>({
                 detail={primary(record).phone || primary(record).email || undefined}
                 selected={open === record.id}
                 onPress={() => setOpen(open === record.id ? null : record.id)}
-                actions={<IconButton icon={Trash2} title={`Delete ${fullName(record) || 'contact'}`} onClick={() => run('remove', { id: record.id })} />}
+                actions={<IconButton icon={TrashIcon} title={`Delete ${fullName(record) || 'contact'}`} onClick={() => run('remove', { id: record.id })} />}
               >
                 {open === record.id && <Editor record={record} run={run} />}
               </ListItem>

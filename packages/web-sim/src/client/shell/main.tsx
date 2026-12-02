@@ -1,4 +1,5 @@
 import './shell.css'
+import { IconContext } from '@phosphor-icons/react'
 import { createRoot } from 'react-dom/client'
 import { appInfo, defaultDevice, devices, plugins } from 'virtual:web-sim/sim-config'
 import { listenForControl } from './control.ts'
@@ -12,4 +13,10 @@ host.plugins.start()
 listenForControl(host)
 installTooltips(document)
 
-createRoot(document.getElementById('root')!).render(<Shell host={host} />)
+// One icon set and weight for the whole shell (toolbar, panels, system UI drawn in the phone). Plugin panels that
+// use Phosphor icons pick up the same weight.
+createRoot(document.getElementById('root')!).render(
+  <IconContext.Provider value={{ weight: 'bold' }}>
+    <Shell host={host} />
+  </IconContext.Provider>,
+)

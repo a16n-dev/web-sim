@@ -1,4 +1,4 @@
-import { Coffee } from 'lucide-react'
+import { CoffeeIcon } from '@phosphor-icons/react'
 import { Button, defineShellPlugin, Field, Row, Select } from 'web-sim/shell'
 import { INITIAL_KEEP_AWAKE, type KeepAwakeState } from './state.ts'
 
@@ -28,7 +28,7 @@ function screenNow(state: KeepAwakeState, now: number): KeepAwakeState['screen']
 export default defineShellPlugin<KeepAwakeState>({
   id: 'keep-awake',
   title: 'Keep awake',
-  icon: Coffee,
+  icon: CoffeeIcon,
   initialState: INITIAL_KEEP_AWAKE,
   screen: (state) => (state.screen === 'off' ? { filter: 'brightness(0)', blockInput: true } : state.screen === 'dim' ? { filter: 'brightness(0.35)' } : {}),
   onPress: (context) => context.set({ screen: 'on', idleSince: Date.now() }),
