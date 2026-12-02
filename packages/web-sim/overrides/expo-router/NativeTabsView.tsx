@@ -34,7 +34,7 @@ type Props = {
  */
 export function NativeTabsView(props: Props) {
   const { tabs, focusedIndex } = props
-  const { appearance } = useSimState()
+  const { appAppearance: appearance } = useSimState()
   const dark = appearance === 'dark'
   const current = tabs[focusedIndex]?.options ?? {}
   const select = (name: string) => props.onTabChange({ selectedKey: name, provenance: 0, isNativeAction: true })

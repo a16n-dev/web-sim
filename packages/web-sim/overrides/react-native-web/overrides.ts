@@ -23,7 +23,7 @@ function clampOpacity(prop: string, value: string): string {
 export default defineOverrides('react-native-web', [
   {
     versions: '>=0.19 <0.22',
-    note: 'system font, press timing, paged scroll view children, scrolling cancels a press, opacity, layout events when a view moves or mounts at zero size, and their target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
+    note: 'system font, press timing, paged scroll view children, Appearance.setColorScheme, TextInput keyboardAppearance, scrolling cancels a press, opacity, layout events when a view moves or mounts at zero size, and their target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
     files: {
       'dist/exports/RefreshControl/index.js': './RefreshControl.tsx',
       'dist/modules/useElementLayout/index.js': './useElementLayout.ts',
@@ -97,6 +97,33 @@ export default defineOverrides('react-native-web', [
           source.replace(
             'pagingEnabled && styles.pagingEnabledChild]',
             "pagingEnabled && styles.pagingEnabledChild, pagingEnabled && horizontal && { flexDirection: 'row' }]",
+          ),
+      },
+      // A text input's `keyboardAppearance` goes on its element, for the keyboard plugin to draw the keyboard light
+      // or dark (plugins/keyboard/fields.ts). react-native-web drops it.
+      {
+        file: /^dist\/(cjs\/)?exports\/TextInput\/index\.js$/,
+        replace: (source) =>
+          source.replace(
+            'supportedProps.inputMode = _inputMode;',
+            "supportedProps.inputMode = _inputMode;\n  if (props.keyboardAppearance != null) {\n    supportedProps.dataSet = Object.assign({}, supportedProps.dataSet, { keyboardAppearance: props.keyboardAppearance });\n  }",
+          ),
+      },
+      // `Appearance.setColorScheme`, which react-native-web lacks, pins the app's appearance as it does on a device:
+      // `prefers-color-scheme` in the app's frame, and so `getColorScheme` and its listeners, follow it, and so do the
+      // keyboard and the status bar's `auto` (src/client/shell/host.ts).
+      {
+        file: /^dist\/(cjs\/)?exports\/Appearance\/index\.js$/,
+        replace: (source) =>
+          source.replace(
+            'var Appearance = {',
+            `var Appearance = {
+  setColorScheme(scheme) {
+    var host = window.__webSimHost || (window.parent !== window ? window.parent.__webSimHost : undefined);
+    if (host && host.setAppColorScheme) {
+      host.setAppColorScheme(scheme === 'light' || scheme === 'dark' ? scheme : null);
+    }
+  },`,
           ),
       },
       // Past an end on iOS the list is drawn with space before or after its content, which its offset and size

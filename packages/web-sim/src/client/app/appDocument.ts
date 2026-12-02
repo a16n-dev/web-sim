@@ -67,7 +67,7 @@ installFonts(device.platform)
 document.documentElement.dataset.webSimPlatform = device.platform
 
 /**
- * `prefers-color-scheme` answers with the simulated appearance, so react-native-web's `Appearance` and
+ * `prefers-color-scheme` answers with the app's appearance (the device's, unless the app pins one), so react-native-web's `Appearance` and
  * `useColorScheme`, and any library that asks `matchMedia`, see it and hear when it changes. Other queries go to the
  * browser.
  */
@@ -83,7 +83,7 @@ function simulateColorScheme() {
       media: query,
       onchange: null as ((event: MediaQueryListEvent) => void) | null,
       get matches() {
-        return getState().appearance === scheme
+        return getState().appAppearance === scheme
       },
       addListener: (listener: (event: MediaQueryListEvent) => void) => listeners.add(listener),
       removeListener: (listener: (event: MediaQueryListEvent) => void) => listeners.delete(listener),
@@ -104,7 +104,7 @@ function simulateColorScheme() {
     return list as unknown as MediaQueryList
   }
   const applyScheme = () => {
-    document.documentElement.style.colorScheme = getState().appearance
+    document.documentElement.style.colorScheme = getState().appAppearance
   }
   applyScheme()
   subscribe(applyScheme)

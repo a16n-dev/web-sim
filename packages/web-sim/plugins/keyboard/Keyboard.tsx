@@ -40,7 +40,7 @@ const POPUP = { overhang: 11, headHeight: 52, headRise: 58, headCornerRadius: 11
  * The drawn keyboard, at the bottom of the screen. It slides in while the plugin's state says `shown`, and stays
  * drawn until it has slid out. Presses on it never take the focus from the app's field.
  */
-export function KeyboardView({ controller, state, layout, appearance }: { controller: KeyboardController; state: KeyboardState; layout: KeyboardLayout; appearance: Appearance }) {
+export function KeyboardView({ controller, state, layout, appearance }: { controller: KeyboardController; state: KeyboardState; layout: KeyboardLayout; appearance: { device: Appearance; app: Appearance } }) {
   const live = useSyncExternalStore(controller.subscribe, controller.getLive)
   const timing = TIMING[layout.platform]
   const [present, setPresent] = useState(state.shown)
@@ -64,6 +64,9 @@ export function KeyboardView({ controller, state, layout, appearance }: { contro
     return null
   }
   const config = controller.fieldConfig()
+  // iOS draws its keyboard in the app's window, so it takes the app's appearance unless the field pins one. Gboard is
+  // its own app, themed by the device's setting whatever the app or field ask.
+  const scheme = layout.platform === 'ios' ? (config.appearance === 'default' ? appearance.app : config.appearance) : appearance.device
   const visible = state.shown && entered
   const pressedKey = live.pressed === null ? undefined : layout.keys.find((key) => key.id === live.pressed)
   const style = {
@@ -78,7 +81,7 @@ export function KeyboardView({ controller, state, layout, appearance }: { contro
   return (
     <div
       className={`wsk-keyboard wsk-${layout.platform}`}
-      data-scheme={appearance}
+      data-scheme={scheme}
       data-testid="web-sim-keyboard"
       style={style}
       onPointerDown={keep}

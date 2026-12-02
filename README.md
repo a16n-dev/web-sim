@@ -140,6 +140,12 @@ clear is logged as `network.cookies.cleared`. `proxy: false` in `web-sim.config.
 The app's `prefers-color-scheme` answers with the simulated appearance (`src/client/app/appDocument.ts`), so
 `useColorScheme`, `Appearance` and `matchMedia` see it and update live, without a reload.
 
+Unless the app pins one, as a native build would: an Expo app's iOS build always gets `UIUserInterfaceStyle` from
+`ios.userInterfaceStyle`, then `userInterfaceStyle`, else `light`, and Android applies it only with `expo-system-ui`.
+`Appearance.setColorScheme` pins it until the next launch. The pinned appearance is what the app sees, and what
+iOS draws in the app's windows follows it too: the keyboard (unless the field sets `keyboardAppearance`), alerts,
+the splash screen and the status bar's `auto`. Android's keyboard follows the device's setting.
+
 ## Plugins
 
 What a native module reads from the phone (its battery, its connection, where it is, what its camera sees) comes

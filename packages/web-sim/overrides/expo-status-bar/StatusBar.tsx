@@ -8,7 +8,7 @@ type Style = 'auto' | 'inverted' | 'light' | 'dark'
  */
 function resolve(style: Style): 'auto' | 'light' | 'dark' {
   if (style === 'inverted') {
-    return getState().appearance === 'dark' ? 'dark' : 'light'
+    return getState().appAppearance === 'dark' ? 'dark' : 'light'
   }
   return style
 }

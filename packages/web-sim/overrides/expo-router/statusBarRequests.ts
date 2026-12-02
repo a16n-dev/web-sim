@@ -45,7 +45,7 @@ function apply(): void {
  */
 function resolve(style: ScreenStatusBarStyle): StatusBarStyle {
   if (style === 'inverted') {
-    return getState().appearance === 'dark' ? 'dark' : 'light'
+    return getState().appAppearance === 'dark' ? 'dark' : 'light'
   }
   return style
 }

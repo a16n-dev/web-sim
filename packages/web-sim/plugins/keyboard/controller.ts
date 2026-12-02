@@ -12,7 +12,7 @@ const DELETE_REPEAT_DELAY_MS = 500
 const DELETE_REPEAT_INTERVAL_MS = 90
 const PHYSICAL_KEY_FLASH_MS = 90
 
-const DEFAULT_CONFIG: FieldConfig = { keyboardType: 'default', returnKeyType: 'default', autoCapitalize: 'sentences', suggestions: true, multiline: false }
+const DEFAULT_CONFIG: FieldConfig = { keyboardType: 'default', returnKeyType: 'default', autoCapitalize: 'sentences', suggestions: true, multiline: false, appearance: 'default' }
 
 /**
  * The keyboard's behaviour, in the shell: which keys show, what a key does, shift and caps lock, a double space for a

@@ -17,8 +17,18 @@ export * from './timezone.ts'
 export type SimState = {
   device: Device
   orientation: Orientation
+  /** The device's appearance setting, Light or Dark in Settings. System UI outside the app (Android's keyboard) follows it. */
   appearance: Appearance
+  /**
+   * The appearance the app's views get: the device's, unless the app pins one, as `UIUserInterfaceStyle` (Expo's
+   * `userInterfaceStyle`) or `Appearance.setColorScheme` do. What the app draws, and what iOS draws in its windows (the
+   * keyboard, alerts), follows this.
+   */
+  appAppearance: Appearance
 }
+
+/** An app's `userInterfaceStyle`: a pinned appearance, or `automatic` to follow the device. */
+export type UserInterfaceStyle = Appearance | 'automatic'
 
 /**
  * The colour of a system bar's content. `light` is light content, for dark backgrounds. `auto` follows the
@@ -151,6 +161,8 @@ export type AppInfo = {
   googleServices?: { ios?: FirebaseOptions; android?: FirebaseOptions }
   /** The packages the app depends on, from its `package.json`. */
   dependencies?: string[]
+  /** The appearance the app pins by platform, from its Expo config's `userInterfaceStyle`. */
+  userInterfaceStyle?: { ios: UserInterfaceStyle; android: UserInterfaceStyle }
 }
 
 /**
@@ -192,6 +204,8 @@ export interface SimHost {
   relaunch?(work?: () => Promise<void>): Promise<void>
   /** Every permission back to not asked, as the toolbar's button does. The shell's own. */
   resetPermissions?(): void
+  /** `Appearance.setColorScheme`: pins the app's appearance until the next launch; null follows the config again. */
+  setAppColorScheme?(scheme: Appearance | null): void
 }
 
 /**
@@ -228,6 +242,7 @@ function fallbackHost(): SimHost {
     device: DEVICES.find((device) => device.id === DEFAULT_DEVICE_ID)!,
     orientation: 'portrait',
     appearance: 'light',
+    appAppearance: 'light',
   }
   const permissions = new Map<PermissionKind, PermissionStatus>()
   return {

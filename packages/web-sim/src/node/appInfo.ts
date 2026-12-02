@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import type { AppInfo, FirebaseOptions } from '../runtime/index.ts'
+import type { AppInfo, FirebaseOptions, UserInterfaceStyle } from '../runtime/index.ts'
 
 /** Config plugin options that set iOS usage descriptions, by plugin. */
 const PLUGIN_USAGE_KEYS: Record<string, Record<string, string>> = {
@@ -90,6 +90,27 @@ export function readAppInfo(root: string, fallbackName: string): AppInfo {
     config: expo,
     googleServices: readGoogleServices(root, expo),
     dependencies: readDependencies(root),
+    userInterfaceStyle: readUserInterfaceStyle(root, expo),
+  }
+}
+
+const STYLES = new Set(['light', 'dark', 'automatic'])
+const style = (value: unknown): UserInterfaceStyle | undefined => (STYLES.has(value as string) ? (value as UserInterfaceStyle) : undefined)
+
+/**
+ * The appearance the app pins, as a native build of it would. On iOS, Expo's prebuild always writes
+ * `UIUserInterfaceStyle` from `ios.userInterfaceStyle`, then `userInterfaceStyle`, else `light`: an Expo app with
+ * neither stays light in dark mode, keyboard and alerts too. On Android only `expo-system-ui` applies it, and without
+ * a value the app follows the device. An app without `expo` follows the device.
+ */
+function readUserInterfaceStyle(root: string, expo: Record<string, any>): AppInfo['userInterfaceStyle'] {
+  const dependencies = readDependencies(root)
+  const isExpo = dependencies.includes('expo')
+  const shared = style(expo.userInterfaceStyle)
+  const systemUi = dependencies.includes('expo-system-ui')
+  return {
+    ios: isExpo ? (style(expo.ios?.userInterfaceStyle) ?? shared ?? 'light') : 'automatic',
+    android: systemUi ? (style(expo.android?.userInterfaceStyle) ?? shared ?? 'automatic') : 'automatic',
   }
 }
 

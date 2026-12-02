@@ -68,6 +68,8 @@ export class HostStore implements SimHost {
   private nextId = 1
   private sizes: Record<string, Size>
   private splashPrevented = false
+  /** What the app last passed to `Appearance.setColorScheme` this run; null follows its config. */
+  private appColorScheme: Appearance | null = null
 
   readonly devices: Device[]
   readonly app: AppInfo
@@ -91,11 +93,11 @@ export class HostStore implements SimHost {
       devices.find((candidate) => candidate.id === stored?.deviceId) ??
       devices.find((candidate) => candidate.id === defaultDeviceId) ??
       devices[0]
-    this.state = {
+    this.state = this.withAppAppearance({
       device: this.sized(device),
       orientation: stored?.orientation ?? 'portrait',
       appearance: stored?.appearance ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
-    }
+    })
     this.events = new EventLog()
     this.plugins = new PluginStore(plugins, app.slug, () => this.state, (kind, result, origin) => this.answerDialogs(kind, result, origin), this.events)
     // With the permissions plugin, its state is the permissions: its panel and the CLI change them too.
@@ -167,16 +169,21 @@ export class HostStore implements SimHost {
   startRun(): void {
     this.events.startRun()
     const { device, orientation, appearance } = this.state
+    const appStyle = this.app.userInterfaceStyle?.[device.platform] ?? 'automatic'
     this.events.log({
       kind: 'sim.launch',
       actor: 'system',
-      summary: `Launch on ${device.label} (${device.platform}), ${orientation}, ${appearance}`,
-      data: { device: device.id, platform: device.platform, orientation, appearance, width: device.screen.width, height: device.screen.height },
+      summary: `Launch on ${device.label} (${device.platform}), ${orientation}, ${appearance}${appStyle !== 'automatic' && appStyle !== appearance ? ` (the app pins ${appStyle})` : ''}`,
+      data: { device: device.id, platform: device.platform, orientation, appearance, userInterfaceStyle: appStyle, width: device.screen.width, height: device.screen.height },
     })
     this.ui.dialogs.forEach((queued) => queued.resolve({ button: -1 }))
     this.ui.notifications.forEach((queued) => queued.resolve(false))
     this.statusBar = { style: 'default', hidden: false, screenStyle: null }
     this.splashPrevented = false
+    if (this.appColorScheme !== null) {
+      this.appColorScheme = null
+      this.update({})
+    }
     this.plugins.startRun()
     this.setUi({
       dialogs: [],
@@ -376,8 +383,25 @@ export class HostStore implements SimHost {
     this.update({ appearance })
   }
 
+  setAppColorScheme = (scheme: Appearance | null): void => {
+    if (scheme !== this.appColorScheme) {
+      this.appColorScheme = scheme
+      this.log({ kind: 'app.colorScheme', summary: `Appearance.setColorScheme(${scheme === null ? 'unspecified' : scheme})`, data: { scheme } })
+      this.update({})
+    }
+  }
+
+  /**
+   * The state with the appearance the app's views get: what the app set with `Appearance.setColorScheme`, else what
+   * its config pins on this platform, else the device's.
+   */
+  private withAppAppearance(state: Omit<SimState, 'appAppearance'>): SimState {
+    const pinned = this.appColorScheme ?? this.app.userInterfaceStyle?.[state.device.platform] ?? 'automatic'
+    return { ...state, appAppearance: pinned === 'automatic' ? state.appearance : pinned }
+  }
+
   private update(change: Partial<SimState>): void {
-    this.state = { ...this.state, ...change }
+    this.state = this.withAppAppearance({ ...this.state, ...change })
     try {
       const stored: Stored = {
         deviceId: this.state.device.id,
