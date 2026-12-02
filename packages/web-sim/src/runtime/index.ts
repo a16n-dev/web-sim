@@ -104,6 +104,9 @@ export type HapticKind =
   | 'warning'
   | 'error'
 
+/** Which of the app's haptic calls made a haptic: expo-haptics' impact, notification, selection or Android call. */
+export type HapticCall = { method: 'impact' | 'notification' | 'selection' } | { method: 'android'; type: string }
+
 export type SimNotification = { id: string; title?: string; subtitle?: string; body?: string; data?: unknown }
 
 /** What the app's config (`app.json`) says, as far as the simulator draws it. */
@@ -150,7 +153,7 @@ export interface SimHost {
   setStatusBar(update: { style?: StatusBarStyle; hidden?: boolean }): void
   app: AppInfo
   showDialog(dialog: Dialog): Promise<DialogResult>
-  haptic(kind: HapticKind): void
+  haptic(kind: HapticKind, call?: HapticCall): void
   getPermission(kind: PermissionKind): PermissionStatus
   setPermission(kind: PermissionKind, status: PermissionStatus): void
   /** Shows a notification banner. Resolves true when it is tapped, false when it goes away. */
@@ -367,8 +370,8 @@ export function showDialog(dialog: Dialog): Promise<DialogResult> {
   return getHost().showDialog(dialog)
 }
 
-export function haptic(kind: HapticKind): void {
-  getHost().haptic(kind)
+export function haptic(kind: HapticKind, call?: HapticCall): void {
+  getHost().haptic(kind, call)
 }
 
 export function notify(notification: SimNotification): Promise<boolean> {

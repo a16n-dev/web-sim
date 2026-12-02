@@ -420,22 +420,3 @@ function FingerprintIcon() {
     </svg>
   )
 }
-
-/** The device shakes a little for a haptic, and the kind shows beside it. */
-export function HapticIndicator({ ui }: { ui: SystemUi }) {
-  const [shown, setShown] = useState<SystemUi['haptic']>(null)
-  useEffect(() => {
-    if (ui.haptic === null) {
-      return
-    }
-    setShown(ui.haptic)
-    const timer = setTimeout(() => setShown(null), 900)
-    return () => clearTimeout(timer)
-  }, [ui.haptic])
-  return shown === null ? null : (
-    <div key={shown.id} className="ws-haptic">
-      <span className="ws-haptic-dot" />
-      Haptic · {shown.kind}
-    </div>
-  )
-}

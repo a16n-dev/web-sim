@@ -2,6 +2,7 @@ import type {
   AppInfo,
   Dialog,
   DialogResult,
+  HapticCall,
   HapticKind,
   PermissionKind,
   PermissionStatus,
@@ -32,6 +33,11 @@ type Stored = {
 
 export type StatusBarState = { style: StatusBarStyle; hidden: boolean }
 
+/** The call a haptic of this kind most likely came from, for callers that don't say. */
+const hapticCall = (kind: HapticKind): HapticCall => ({
+  method: kind === 'selection' ? 'selection' : kind === 'success' || kind === 'warning' || kind === 'error' ? 'notification' : 'impact',
+})
+
 export type QueuedDialog = { id: number; dialog: Dialog; span: string; resolve: (result: DialogResult) => void }
 
 export type QueuedNotification = SimNotification & { key: number; span: string; resolve: (tapped: boolean) => void }
@@ -42,8 +48,6 @@ export type QueuedNotification = SimNotification & { key: number; span: string; 
 export type SystemUi = {
   dialogs: QueuedDialog[]
   splash: { visible: boolean; fadeMs: number }
-  /** The latest haptic, which the shell shows as a buzz of the device. */
-  haptic: { kind: HapticKind; id: number } | null
   notifications: QueuedNotification[]
   permissions: Partial<Record<PermissionKind, PermissionStatus>>
   orientationLock: Orientation | null
@@ -74,7 +78,6 @@ export class HostStore implements SimHost {
     this.ui = {
       dialogs: [],
       splash: { visible: false, fadeMs: 0 },
-      haptic: null,
       notifications: [],
       permissions: {},
       orientationLock: null,
@@ -201,9 +204,15 @@ export class HostStore implements SimHost {
     return open.length
   }
 
-  haptic = (kind: HapticKind): void => {
-    this.log({ kind: 'ui.haptic', level: 'debug', summary: `Haptic: ${kind}`, data: { kind } })
-    this.setUi({ haptic: { kind, id: this.nextId++ } })
+  /** A haptic shows nowhere on the device: it is an entry in the event log, one kind for each of the app's calls. */
+  haptic = (kind: HapticKind, call: HapticCall = hapticCall(kind)): void => {
+    const field = call.method === 'impact' ? 'style' : 'type'
+    const named = call.method === 'android' ? call.type : kind
+    this.log({
+      kind: `haptics.${call.method}`,
+      summary: call.method === 'selection' ? 'Haptic selection' : `Haptic ${call.method}: ${named}`,
+      data: call.method === 'selection' ? {} : call.method === 'android' ? { type: call.type, as: kind } : { [field]: kind },
+    })
   }
 
   getPermission = (kind: PermissionKind): PermissionStatus => this.ui.permissions[kind] ?? 'undetermined'
