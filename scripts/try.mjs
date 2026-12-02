@@ -5,7 +5,7 @@
  *
  * Steps, in order: {"wait": ms}, {"app": "#testID"} presses in the app, {"shell": "text"} presses system UI the
  * shell draws (alert buttons, permission prompts), {"shot": "name"} saves <out dir>/name.png, {"eval": "js"}
- * prints an expression evaluated in the app's frame, {"page": "name"} saves the whole window (with the panels),
+ * prints an expression evaluated in the app's frame, {"page": "name"} saves the whole window (with the panels; {"panels": true} opens every section),
  * {"control": {...}} posts a command to the control channel and prints the reply (see src/node/control.ts),
  * {"panel": "id"} scrolls a plugin's panel to the top of the side panel, {"shellEval": "js"} prints an expression
  * evaluated in the shell's window, {"fill": ["label", "text"]} types into a panel field.
@@ -37,7 +37,7 @@ for (const step of JSON.parse(stepsJson)) {
   if (step.shell) { await page.getByText(step.shell, { exact: true }).first().click(); await page.waitForTimeout(400) }
   if (step.shot) await page.screenshot({ path: `${SP}/${step.shot}.png`, clip: { x: 350, y: 52, width: 500, height: 948 } })
   if (step.page) await page.screenshot({ path: `${SP}/${step.page}.png` })
-  if (step.panels !== undefined) { await page.evaluate((open) => localStorage.setItem('web-sim:panels-open', String(open)), step.panels); await page.reload(); await page.waitForTimeout(2500) }
+  if (step.panels !== undefined) { await page.evaluate((open) => localStorage.setItem('web-sim:panels-open', String(open)), step.panels); await page.reload(); await page.waitForTimeout(2500); const closed = page.locator('.ws-panel-title[aria-expanded="false"]'); while (await closed.count() > 0) await closed.first().click() }
   if (step.control) { const r = await fetch(`http://localhost:${port}/__web-sim/control`, { method: 'POST', body: JSON.stringify(step.control) }); console.log('control', JSON.stringify(step.control), '=>', JSON.stringify(await r.json())); await page.waitForTimeout(300) }
   if (step.panel) { await page.evaluate((id) => { const el = document.querySelector(`[data-plugin="${id}"]`); if (el) el.parentElement.scrollTop = el.offsetTop - el.parentElement.offsetTop }, step.panel); await page.waitForTimeout(200) }
   if (step.shellEval) console.log(step.shellEval, '=>', JSON.stringify(await page.evaluate(step.shellEval)))

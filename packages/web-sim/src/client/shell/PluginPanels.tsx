@@ -5,21 +5,22 @@ import type { SimState } from '../../runtime/index.ts'
 import { USER } from './events.ts'
 import type { PluginStore } from './plugins.ts'
 
-const COLLAPSED_KEY = 'web-sim:panels-collapsed'
+// Sections start collapsed; this keeps the ones the user opened.
+const EXPANDED_KEY = 'web-sim:panels-expanded'
 
 /**
  * The side panel: a section per plugin that has a panel and applies to the device's platform.
  */
 export function PluginPanels({ store, sim }: { store: PluginStore; sim: SimState }) {
-  const [collapsed, setCollapsed] = useState<string[]>(() => readCollapsed())
+  const [expanded, setExpanded] = useState<string[]>(() => readExpanded())
   const shown = store.plugins.filter(
     (plugin) => plugin.Panel !== undefined && (plugin.platforms === undefined || plugin.platforms.includes(sim.device.platform)),
   )
   const toggle = (id: string) => {
-    const next = collapsed.includes(id) ? collapsed.filter((other) => other !== id) : [...collapsed, id]
-    setCollapsed(next)
+    const next = expanded.includes(id) ? expanded.filter((other) => other !== id) : [...expanded, id]
+    setExpanded(next)
     try {
-      localStorage.setItem(COLLAPSED_KEY, JSON.stringify(next))
+      localStorage.setItem(EXPANDED_KEY, JSON.stringify(next))
     } catch {
       // Storage blocked.
     }
@@ -27,7 +28,7 @@ export function PluginPanels({ store, sim }: { store: PluginStore; sim: SimState
   return (
     <aside className="ws-panels" aria-label="Plugins">
       {shown.map((plugin) => (
-        <PanelSection key={plugin.id} plugin={plugin} store={store} sim={sim} open={!collapsed.includes(plugin.id)} onToggle={() => toggle(plugin.id)} />
+        <PanelSection key={plugin.id} plugin={plugin} store={store} sim={sim} open={expanded.includes(plugin.id)} onToggle={() => toggle(plugin.id)} />
       ))}
     </aside>
   )
@@ -72,9 +73,9 @@ function PanelSection({
   )
 }
 
-function readCollapsed(): string[] {
+function readExpanded(): string[] {
   try {
-    return JSON.parse(localStorage.getItem(COLLAPSED_KEY) ?? '[]') as string[]
+    return JSON.parse(localStorage.getItem(EXPANDED_KEY) ?? '[]') as string[]
   } catch {
     return []
   }
