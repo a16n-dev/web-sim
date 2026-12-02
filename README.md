@@ -70,7 +70,7 @@ A rule can:
   the simulator's state. Keep no state in a replacement module: it can load twice (in Vite's pre-bundle, and as
   source). Shared state belongs on the shell, through `web-sim/runtime`.
 - **Where they come from:** the project's `web-sim/overrides/` (or `overridesDir`), then `overrides` and `stub` in
-  `web-sim.config.ts`, then the built-in ones in `packages/web-sim/overrides/`. Project and config rules are tried
+  `web-sim.config.ts`, then plugins' overrides, then the built-in ones in `packages/web-sim/overrides/`. Project and config rules are tried
   first.
 - Overrides are applied as Vite pre-bundles dependencies (`src/node/overrides/plugin.ts`). The pre-bundle is keyed
   by a hash of every override file, and the dev server restarts when one changes, so an edit takes effect on the next
@@ -85,6 +85,37 @@ Built in:
 | `expo-status-bar` | Drives the drawn status bar (React Native's own `StatusBar` does too, through the `react-native` shim) |
 | `expo-router` | `NativeTabs` drawn as iOS's floating tab bar or Android's Material navigation bar |
 | `expo-modules-core` | Drops type-only imports esbuild rejects |
+| `expo-splash-screen` | The app's splash screen, held and hidden as the app asks |
+| `expo-haptics` | Each haptic buzzes the drawn device |
+| `expo-local-authentication` | Enrolled Face ID, Touch ID (home-button iPhones) or fingerprint; Face ID asks its permission first; the system prompt's result as the module reports it |
+| `expo-camera` | A drawn camera feed in place of `getUserMedia`, black until the permission is granted; pictures are the current frame; camera and microphone permissions |
+| `expo-image-picker` | The system photo picker over drawn sample photos, and the system camera; the crop step of `allowsEditing` |
+| `expo-media-library` | The photo library permission, and the picker's photos and albums through the current and legacy APIs |
+| `expo-location` | The platform simulator's position (Apple Park, Google HQ), geocoding from a small table, foreground and background permissions |
+| `expo-contacts` | The contacts permission and a small made-up address book, through the current and legacy APIs |
+| `expo-calendar` | Calendar and reminders permissions, and calendars with events around today, through the current and legacy APIs |
+| `expo-tracking-transparency` | iOS's tracking prompt; granted without one on Android |
+| `expo-notifications` | Local notifications on timers (immediate, interval, date, daily/weekly/monthly/yearly, calendar), shown as banners per `setNotificationHandler`; received and response listeners, last response, presented and dismissed notifications, badge, categories, Android channels; the OS permission prompt; made-up APNs/FCM and `ExponentPushToken[...]` tokens |
+| `expo-store-review` | The App Store rating prompt, or Google Play's in-app review sheet |
+| `expo-screen-orientation` | Locks rotate and hold the simulated device; orientation and lock reported from it; rotating in the shell fires the change listeners |
+| `expo-navigation-bar` | Android: style and visibility drive the drawn navigation bar, with the visibility listener. iOS: nothing, as on the device |
+| `expo-system-ui` | The root view's background colour, drawn behind the app and read back in hex |
+| `expo-sharing` | The iOS share sheet or the Android sharesheet, with generic targets |
+| `expo-sms` | A prefilled message compose sheet; `sent`/`cancelled` on iOS, `unknown` on Android |
+| `expo-mail-composer` | A prefilled mail compose sheet, with drafts on iOS, instead of a `mailto:` link |
+| `expo-clipboard` | The browser's clipboard, with the change listener and iOS's URL methods |
+| `expo-device` | The simulated phone's brand, model, model ID, OS, build, memory, year class and CPU, from the device catalogue |
+| `expo-constants` | `expoConfig` and `manifest` from app.json; the device's status bar height, `platform` block, name and user agent |
+| `expo-application` | The platform's bundle ID or package, version and build from app.json; Android ID, vendor ID and install time kept per app |
+| `expo-localization` | Locales from the browser's languages, with the region's currency, measurement system, temperature unit, 24-hour clock and first weekday |
+| `expo-brightness` | Brightness kept for the session and shown by dimming the screen; Android's window and system levels |
+| `expo-sensors` | Accelerometer, gyroscope, magnetometer, device motion, barometer and light sensor of a phone held at rest, following rotation; a pedometer history |
+| `expo-symbols` | `SymbolView` drawn from Material Symbols, with common SF Symbol names mapped; weight, scale, hierarchical, palette and animations |
+| `expo-glass-effect` | Liquid glass drawn with backdrop blur on iOS 26; a plain view on Android |
+| `expo-secure-store` | A keychain in localStorage per app; items that require authentication ask for Face ID or a fingerprint |
+| `expo-file-system` | A working file system (File/Directory/Paths and the legacy API) in memory, kept in IndexedDB |
+
+Plugins' overrides are listed with their plugins, below.
 
 ### `react-native` itself
 
@@ -97,6 +128,54 @@ which adds the device's `Platform`, `PixelRatio` and Android `StatusBar.currentH
 
 The app's `prefers-color-scheme` answers with the simulated appearance (`src/client/app/appDocument.ts`), so
 `useColorScheme`, `Appearance` and `matchMedia` see it and update live, without a reload.
+
+## Plugins
+
+What a native module reads from the phone (its battery, its connection, where it is, what its camera sees) comes
+from a **plugin**, not from the browser. A plugin keeps that state in the shell, shows it in a panel beside the
+device, and lets the CLI change it, so a scenario (a low battery, offline, a walk across town) is set up by hand or
+by a script, and reproduces.
+
+```
+packages/web-sim/plugins/battery/
+  plugin.ts         definePlugin: name, packages, overrides, shell, app
+  state.ts          the state's type and initial value, shared by both halves
+  shell.tsx         defineShellPlugin: initialState, Panel, actions, statusBar
+  overrides/expo-battery/{overrides.ts, ExpoBattery.ts}
+```
+
+- **`plugin.ts`** (Node) says what the plugin is made of. `packages` decides when it's active: its panel shows only
+  when the app has one of them installed. `app` is a module run in the app's window before the app, for what no
+  package override reaches (the network plugin wraps `fetch` there).
+- **`shell.tsx`** (the shell) default-exports `defineShellPlugin` from `web-sim/shell`: the `initialState` (plain
+  JSON, kept per app in localStorage), the `Panel` (built from `web-sim/shell`'s `Field`, `Slider`, `Toggle`,
+  `Segmented`, `Select`, `TextField`, `Button`, `Row`), named `actions` the panel and CLI run, and `statusBar` items
+  (battery, connection, airplane mode).
+- **Overrides** read and change the same state through `plugin(id, fallback)` from `web-sim/runtime`: `get()`,
+  `set(patch)`, `watch((next, previous) => ...)` for listeners, `use()` in components, and `emit` / `on` for events
+  that aren't state (a shake, a scanned barcode). An override's relative imports find files beside it first, so it
+  can import the plugin's `state.ts`.
+- **The CLI** drives the open simulator tab through the dev server:
+
+  ```sh
+  web-sim plugins                                  # loaded plugins, their actions and state
+  web-sim state network
+  web-sim set battery level=0.15 power=charging    # values parse as JSON when they can
+  web-sim set sim device=pixel-9 appearance=dark   # 'sim' is the simulator itself
+  web-sim run battery animate '{"to":0.05,"seconds":5}'
+  ```
+
+  It posts to `/__web-sim/control`, which relays over Vite's websocket to the tab (`src/node/control.ts`,
+  `src/client/shell/control.ts`). Tests can post there directly.
+- **Your own plugins** go in `web-sim.config.ts`: `plugins: [definePlugin({...})]`, paths relative to the config.
+  One named like a built-in replaces it; `disablePlugins: ['battery']` leaves one out.
+
+Built in:
+
+| Plugin | Panel | Drives |
+| --- | --- | --- |
+| `battery` | Level, unplugged / charging / full, Low Power Mode, Android battery optimisation | `expo-battery` and its listeners; the status bar's battery. Action `animate {to, seconds}` |
+| `network` | Wi-Fi / cellular / none, internet reachable, airplane mode, latency, IP address | `expo-network` and its listener; the status bar; the app's `fetch` and XHR fail offline and wait out the latency. Actions `offline`, `online` |
 
 ## Configuration
 
