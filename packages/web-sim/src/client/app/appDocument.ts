@@ -6,7 +6,8 @@ import { ANDROID_FONTS, installFonts } from './fonts.ts'
  * The app's document is the device's screen: the frame is exactly the screen's size, so the window, the visual
  * viewport and `Dimensions` all report it. Text without a font family, or with one that has no glyph, falls back to
  * the platform's system font, as it does on the device (the react-native-web override points its font stack at
- * `--web-sim-system-font`).
+ * `--web-sim-system-font`). As on a phone, text can't be selected outside text fields (React Native's `selectable`
+ * sets it back per Text), there are no focus rings, and a long press shows no callout.
  */
 const { device } = getState()
 
@@ -34,7 +35,16 @@ html, body, #root { width: 100%; height: 100%; margin: 0; padding: 0; overflow: 
 body { font-family: var(--web-sim-system-font); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 #root { display: flex; flex-direction: column; }
 ::-webkit-scrollbar { display: none; }
-* { scrollbar-width: none; }
+* {
+  scrollbar-width: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+*:focus, *:focus-visible { outline: none !important; }
+input, textarea, [contenteditable='true'], [contenteditable=''] { user-select: text; -webkit-user-select: text; }
+input, textarea, button, select { font-family: inherit; }
 :where(${rows}) > :where(*) { width: fit-content; }
 `
 document.head.append(style)

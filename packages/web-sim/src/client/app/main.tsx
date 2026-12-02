@@ -1,3 +1,4 @@
+import './appFocus.ts'
 import './appDocument.ts'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
