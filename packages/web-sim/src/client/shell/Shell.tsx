@@ -36,7 +36,7 @@ export function Shell({ host }: { host: HostStore }) {
   const readyPlatform = usePlatformReady(device.platform)
   const [generation, setGeneration] = useState(0)
   const hasPanels = host.plugins.plugins.some((plugin) => plugin.Panel !== undefined)
-  const [panelsOpen, setPanelsOpen] = useState(() => readFlag(PANELS_KEY, true))
+  const [panelsOpen, setPanelsOpen] = useState(() => readFlag(PANELS_KEY, false))
   const showPanels = hasPanels && panelsOpen
   const [logOpen, setLogOpen] = useState(() => readFlag(LOG_OPEN_KEY, false))
   const [logHeight, setLogHeight] = useState(() => readNumber(LOG_HEIGHT_KEY, 260))
