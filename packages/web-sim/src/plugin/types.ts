@@ -35,11 +35,13 @@ export type PluginContext<S extends PluginState> = {
   log(kind: string, summary: string, data?: unknown, options?: Pick<EventInput, 'level' | 'span'> & { maxString?: number }): void
 }
 
-/** What plugins draw in the status bar. Later plugins' items win. */
+/** What plugins draw in the system bars: the status bar's items, the home indicator. Later plugins' items win. */
 export type StatusBarItems = {
   battery?: { level: number; charging: boolean; lowPower?: boolean }
   connection?: 'wifi' | 'cellular' | 'none'
   airplaneMode?: boolean
+  /** iOS's home indicator: hidden when the app has it auto-hidden and it has faded out, or when forced off. */
+  homeIndicator?: { hidden: boolean }
 }
 
 /** How a plugin changes the drawn screen. Every plugin's effects combine: filters in order, any one blocking input. */

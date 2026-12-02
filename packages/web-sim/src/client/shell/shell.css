@@ -166,7 +166,10 @@ body {
   height: 5px;
   border-radius: 3px;
   transform: translateX(-50%);
+  /* iOS eases the indicator's colour as the content under it changes, and fades it out when it auto-hides. */
+  transition: background-color 0.3s ease, opacity 0.35s ease;
 }
+.ws-home-indicator[data-hidden] { opacity: 0; }
 
 .ws-gesture-bar {
   position: absolute;

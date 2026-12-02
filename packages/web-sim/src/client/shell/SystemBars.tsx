@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, Ref } from 'react'
 import type { Device, Orientation } from '../../devices/types.ts'
 import type { StatusBarItems } from '../../plugin/types.ts'
 
@@ -13,6 +13,7 @@ export function SystemBars({
   content,
   navigationContent = content,
   navigationHidden = false,
+  homeIndicator,
   statusBarHidden,
   items = {},
   time,
@@ -26,6 +27,11 @@ export function SystemBars({
   /** Android lets the app colour the navigation bar apart from the status bar. */
   navigationContent?: 'light' | 'dark'
   navigationHidden?: boolean
+  /**
+   * iOS's home indicator: hidden (it fades out) while auto-hidden, its colour from the content under it, and the
+   * element, for reading that content.
+   */
+  homeIndicator?: { hidden: boolean; content: 'light' | 'dark' | null; ref?: Ref<HTMLDivElement> }
   statusBarHidden: boolean
   /** What plugins put in the status bar: the battery, the connection. */
   items?: StatusBarItems
@@ -44,6 +50,7 @@ export function SystemBars({
           device={device}
           orientation={orientation}
           color={navigationContent === 'light' ? '#ffffff' : '#000000'}
+          homeIndicator={homeIndicator}
           onBack={onBack}
         />
       )}
@@ -156,16 +163,27 @@ function Navigation({
   device,
   orientation,
   color,
+  homeIndicator,
   onBack,
 }: {
   device: Device
   orientation: Orientation
   color: string
+  homeIndicator?: { hidden: boolean; content: 'light' | 'dark' | null; ref?: Ref<HTMLDivElement> }
   onBack: () => void
 }) {
   switch (device.navigation) {
-    case 'home-indicator':
-      return <div className="ws-home-indicator" style={{ background: color, width: orientation === 'portrait' ? 139 : 200 }} />
+    case 'home-indicator': {
+      const content = homeIndicator?.content
+      return (
+        <div
+          ref={homeIndicator?.ref}
+          className="ws-home-indicator"
+          data-hidden={homeIndicator?.hidden ? '' : undefined}
+          style={{ background: content == null ? color : content === 'light' ? '#ffffff' : '#000000', width: orientation === 'portrait' ? 139 : 200 }}
+        />
+      )
+    }
     case 'gesture':
       return <div className="ws-gesture-bar" style={{ background: color }} />
     case 'three-button':
