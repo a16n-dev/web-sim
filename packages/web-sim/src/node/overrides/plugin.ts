@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { type Loader, type Plugin as EsbuildPlugin, transform } from 'esbuild'
 import type { Plugin } from 'vite'
@@ -22,6 +22,11 @@ export function overridesEsbuild(registry: OverrideRegistry): EsbuildPlugin {
         path: importer,
         namespace: 'web-sim-original',
       }))
+      // A replacement's relative imports find files beside it first (a plugin's shared modules), then the package's.
+      build.onResolve({ filter: /^\.\.?\// }, ({ path: source, pluginData }) => {
+        const own = typeof pluginData?.overrideFile === 'string' ? resolveBeside(pluginData.overrideFile, source) : null
+        return own === null ? undefined : { path: own }
+      })
       build.onLoad({ filter: /.*/, namespace: 'web-sim-original' }, ({ path: file }) => ({
         contents: readFileSync(file, 'utf8'),
         loader: loaderFor(file),
@@ -44,6 +49,7 @@ function loadOverride(file: string, override: FileOverride) {
         // Compiled as if it sat where the file it replaces sits.
         resolveDir: path.dirname(file),
         watchFiles: [override.file],
+        pluginData: { overrideFile: override.file },
       }
     case 'stub':
       // CommonJS, so importers may take any name from it.
@@ -71,6 +77,12 @@ export function overridesPlugin(registry: OverrideRegistry): Plugin {
       if (source === ORIGINAL && importer !== undefined) {
         return ORIGINAL_PREFIX + importer.split('?')[0]
       }
+      if (/^\.\.?\//.test(source) && importer !== undefined) {
+        const override = registry.overrideForFile(importer.split('?')[0])
+        if (override?.kind === 'replace') {
+          return resolveBeside(override.file, source)
+        }
+      }
       return null
     },
     async load(id) {
@@ -94,6 +106,20 @@ export function overridesPlugin(registry: OverrideRegistry): Plugin {
       }
     },
   }
+}
+
+const SOURCE_EXTENSIONS = ['', '.ts', '.tsx', '.js', '.jsx', '.mjs', '/index.ts', '/index.tsx', '/index.js']
+
+/** `source` relative to the replacement file `file`, when a file is there. */
+function resolveBeside(file: string, source: string): string | null {
+  const base = path.resolve(path.dirname(file), source)
+  for (const extension of SOURCE_EXTENSIONS) {
+    const candidate = base + extension
+    if (existsSync(candidate) && statSync(candidate).isFile()) {
+      return candidate
+    }
+  }
+  return null
 }
 
 async function compile(source: string, file: string): Promise<string> {

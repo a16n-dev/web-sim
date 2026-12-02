@@ -561,3 +561,4 @@ body {
 .ws-picker-ios .ws-picker-cell:not(.ws-picker-selected) .ws-picker-badge { display: none; }
 .ws-camera-review { display: flex; justify-content: space-between; }
 .ws-ios-alert-buttons-stacked .ws-ios-alert-button { flex: none; }
+.ws-status-generation { font-weight: 600; letter-spacing: -0.3px; }

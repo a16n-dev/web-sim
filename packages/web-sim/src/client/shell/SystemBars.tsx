@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { Device, Orientation } from '../../devices/types.ts'
+import type { StatusBarItems } from '../../plugin/types.ts'
 
 /**
  * The system UI the OS draws over every app: the status bar, the cutout, and the home indicator or navigation bar.
@@ -13,6 +14,7 @@ export function SystemBars({
   navigationContent = content,
   navigationHidden = false,
   statusBarHidden,
+  items = {},
   onBack,
 }: {
   device: Device
@@ -24,13 +26,15 @@ export function SystemBars({
   navigationContent?: 'light' | 'dark'
   navigationHidden?: boolean
   statusBarHidden: boolean
+  /** What plugins put in the status bar: the battery, the connection. */
+  items?: StatusBarItems
   onBack: () => void
 }) {
   const color = content === 'light' ? '#ffffff' : '#000000'
   const showStatusBar = !statusBarHidden && orientation === 'portrait'
   return (
     <div className="ws-system" style={{ color }}>
-      {showStatusBar && (device.platform === 'ios' ? <IosStatusBar device={device} screen={screen} /> : <AndroidStatusBar device={device} />)}
+      {showStatusBar && (device.platform === 'ios' ? <IosStatusBar device={device} screen={screen} items={items} /> : <AndroidStatusBar device={device} items={items} />)}
       <Cutout device={device} orientation={orientation} screen={screen} />
       {!navigationHidden && (
         <Navigation
@@ -44,19 +48,18 @@ export function SystemBars({
   )
 }
 
-function IosStatusBar({ device, screen }: { device: Device; screen: { width: number } }) {
+function IosStatusBar({ device, screen, items }: { device: Device; screen: { width: number }; items: StatusBarItems }) {
   const island = device.cutout.kind === 'island' ? device.cutout : null
   if (island === null) {
     // A device with no cutout has the classic 20-point bar: time in the middle.
     return (
       <div className="ws-status ws-status-classic" style={{ height: device.statusBarHeight }}>
         <span className="ws-status-side">
-          <Signal size={10} />
-          <Wifi size={10} />
+          <Connection items={items} size={10} platform="ios" />
         </span>
         <span className="ws-status-time">9:41</span>
         <span className="ws-status-side ws-status-right">
-          <Battery size={10} />
+          <Battery size={10} battery={items.battery} />
         </span>
       </div>
     )
@@ -70,24 +73,22 @@ function IosStatusBar({ device, screen }: { device: Device; screen: { width: num
         <span className="ws-status-time ws-ios-time">9:41</span>
       </span>
       <span className="ws-status-ear" style={{ ...ears, right: 0, paddingRight: 16, gap: 6 }}>
-        <Signal size={12} />
-        <Wifi size={12} />
-        <Battery size={12} />
+        <Connection items={items} size={12} platform="ios" />
+        <Battery size={12} battery={items.battery} />
       </span>
     </div>
   )
 }
 
-function AndroidStatusBar({ device }: { device: Device }) {
+function AndroidStatusBar({ device, items }: { device: Device; items: StatusBarItems }) {
   const centerY = device.cutout.kind === 'punch-hole' ? device.cutout.top + device.cutout.diameter / 2 : device.statusBarHeight / 2
   return (
     <div className="ws-status ws-status-android" style={{ height: device.statusBarHeight }}>
       <span className="ws-android-row" style={{ top: centerY - 10 }}>
         <span className="ws-status-time ws-android-time">9:41</span>
         <span className="ws-status-side" style={{ gap: 4 }}>
-          <Wifi size={13} />
-          <Signal size={13} />
-          <Battery size={13} vertical />
+          <Connection items={items} size={13} platform="android" />
+          <Battery size={13} vertical battery={items.battery} />
         </span>
       </span>
     </div>
@@ -153,9 +154,39 @@ function Navigation({
   }
 }
 
-function Signal({ size }: { size: number }) {
+/**
+ * Signal bars and Wi-Fi, as the connection is: airplane mode replaces the bars; cellular shows its generation
+ * where Wi-Fi would be; no connection dims the bars.
+ */
+function Connection({ items, size, platform }: { items: StatusBarItems; size: number; platform: 'ios' | 'android' }) {
+  const connection = items.connection ?? 'wifi'
+  const bars = items.airplaneMode ? <Airplane size={size} /> : <Signal size={size} dim={connection === 'none'} />
+  const second =
+    connection === 'wifi' ? <Wifi size={size} /> : connection === 'cellular' && !items.airplaneMode ? <span className="ws-status-generation" style={{ fontSize: size * 0.95 }}>5G</span> : null
+  return platform === 'ios' ? (
+    <>
+      {bars}
+      {second}
+    </>
+  ) : (
+    <>
+      {second}
+      {bars}
+    </>
+  )
+}
+
+function Airplane({ size }: { size: number }) {
   return (
-    <svg width={size * 1.5} height={size} viewBox="0 0 18 12" fill="currentColor" aria-hidden>
+    <svg width={size * 1.2} height={size * 1.2} viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M21 16v-2l-8-5V3.5a1.5 1.5 0 0 0-3 0V9l-8 5v2l8-2.5V19l-2 1.5V22l3.5-1 3.5 1v-1.5L13 19v-5.5z" />
+    </svg>
+  )
+}
+
+function Signal({ size, dim = false }: { size: number; dim?: boolean }) {
+  return (
+    <svg width={size * 1.5} height={size} viewBox="0 0 18 12" fill="currentColor" aria-hidden opacity={dim ? 0.35 : 1}>
       <rect x="0" y="8" width="3" height="4" rx="0.8" />
       <rect x="5" y="5.5" width="3" height="6.5" rx="0.8" />
       <rect x="10" y="3" width="3" height="9" rx="0.8" />
@@ -174,20 +205,31 @@ function Wifi({ size }: { size: number }) {
   )
 }
 
-function Battery({ size, vertical = false }: { size: number; vertical?: boolean }) {
+/**
+ * The battery: its level as the fill, red when low, yellow in Low Power Mode, green with a bolt while charging (iOS);
+ * Android fills its upright cell and adds a bolt.
+ */
+function Battery({ size, vertical = false, battery }: { size: number; vertical?: boolean; battery?: StatusBarItems['battery'] }) {
+  const level = Math.min(1, Math.max(0, battery?.level ?? 1))
+  const charging = battery?.charging ?? false
   if (vertical) {
+    const fill = 11.5 * level
     return (
-      <svg width={size * 0.6} height={size} viewBox="0 0 8 13" fill="currentColor" aria-hidden>
-        <rect x="2.5" y="0" width="3" height="1.5" rx="0.5" />
-        <rect x="0" y="1.5" width="8" height="11.5" rx="1.5" />
+      <svg width={size * 0.6} height={size} viewBox="0 0 8 13" aria-hidden>
+        <rect x="2.5" y="0" width="3" height="1.5" rx="0.5" fill="currentColor" opacity={level >= 1 ? 1 : 0.35} />
+        <rect x="0" y="1.5" width="8" height="11.5" rx="1.5" fill="currentColor" opacity="0.35" />
+        <rect x="0" y={13 - fill} width="8" height={fill} rx="1.5" fill={level <= 0.15 && !charging ? '#ff3b30' : 'currentColor'} />
+        {charging && <path d="M4.6 3.5 2 8h2l-.6 3.5L6 7H4z" fill={level > 0.5 ? '#000' : '#fff'} style={{ mixBlendMode: 'difference' }} />}
       </svg>
     )
   }
+  const color = charging ? '#34c759' : battery?.lowPower ? '#ffcc00' : level <= 0.2 ? '#ff3b30' : 'currentColor'
   return (
     <svg width={size * 2.2} height={size} viewBox="0 0 27 13" aria-hidden>
       <rect x="0.5" y="0.5" width="23" height="12" rx="3.8" fill="none" stroke="currentColor" opacity="0.4" />
-      <rect x="2" y="2" width="20" height="9" rx="2.5" fill="currentColor" />
+      <rect x="2" y="2" width={Math.max(1.5, 20 * level)} height="9" rx="2.5" fill={color} />
       <path d="M25 4.5v4a2 2 0 0 0 0-4Z" fill="currentColor" opacity="0.4" />
+      {charging && <path d="M13.2 2.2 9 7.4h3l-.8 3.4 4.3-5.3h-3z" fill="currentColor" stroke="var(--ws-status-cut, transparent)" strokeWidth="0.6" />}
     </svg>
   )
 }

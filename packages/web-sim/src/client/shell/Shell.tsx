@@ -1,5 +1,5 @@
 import { Moon, PanelRight, RotateCcw, RotateCw, ShieldOff, Smartphone, Sun, Undo2 } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { projectName } from 'virtual:web-sim/sim-config'
 import type { Device, Platform } from '../../devices/types.ts'
 import { pressBack } from '../../runtime/index.ts'
@@ -18,6 +18,8 @@ export function Shell({ host }: { host: HostStore }) {
   const state = useSyncExternalStore(host.subscribe, host.getState)
   const statusBar = useSyncExternalStore(host.subscribe, host.getStatusBar)
   const ui = useSyncExternalStore(host.subscribe, host.getUi)
+  const pluginVersion = useSyncExternalStore(host.plugins.subscribeAll, () => host.plugins.version)
+  const statusItems = useMemo(() => host.plugins.statusBarItems(state), [host, state, pluginVersion])
   const { device, orientation, appearance } = state
   const readyPlatform = usePlatformReady(device.platform)
   const [generation, setGeneration] = useState(0)
@@ -217,6 +219,7 @@ export function Shell({ host }: { host: HostStore }) {
               navigationContent={ui.navigationBar.style === 'auto' ? content : ui.navigationBar.style}
               navigationHidden={ui.navigationBar.hidden}
               statusBarHidden={statusBar.hidden}
+              items={statusItems}
               onBack={back}
             />
             <SystemOverlay

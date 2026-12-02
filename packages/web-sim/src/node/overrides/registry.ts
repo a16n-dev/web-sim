@@ -65,6 +65,15 @@ export class OverrideRegistry {
     return registry
   }
 
+  /** Counts a folder's files in the hash: a plugin's modules its overrides import. */
+  addHashedDir(dir: string): void {
+    for (const file of walk(dir)) {
+      if (!this.files.includes(file)) {
+        this.files.push(file)
+      }
+    }
+  }
+
   private add(definition: PackageOverrides, origin: OverrideOrigin, definedIn: string) {
     for (const rule of definition.rules) {
       if (semver.validRange(rule.versions) === null) {

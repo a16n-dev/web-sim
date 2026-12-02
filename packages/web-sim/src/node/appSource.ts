@@ -104,7 +104,10 @@ export function appPage(project: Project, deviceIds: { devices: unknown[]; defau
       if (id !== `\0${APP_CONFIG}`) {
         return null
       }
-      const lines: string[] = []
+      // Plugins' app modules run first: imports evaluate before the app starts.
+      const lines: string[] = deviceIds.plugins
+        .filter((plugin) => plugin.active && plugin.appFile !== null)
+        .map((plugin) => `import ${JSON.stringify(`/@fs${plugin.appFile}`)};`)
       if (project.routesDir !== null) {
         const dir = project.routesDir
         lines.push(

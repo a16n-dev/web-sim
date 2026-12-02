@@ -25,6 +25,11 @@ export type WebSimPlugin = {
   overrides?: string
   /** A module that default-exports `defineShellPlugin(...)` from `web-sim/shell`. */
   shell?: string
+  /**
+   * A module run in the app's window before the app, for what no package override reaches: `fetch`, timers, globals.
+   * It talks to the shell through `plugin(id)` from `web-sim/runtime`.
+   */
+  app?: string
   /** More Vite plugins, for what overrides cannot do. */
   vite?: VitePlugin[]
 }
@@ -39,6 +44,7 @@ export type LoadedPlugin = WebSimPlugin & {
   active: boolean
   overridesDir: string | null
   shellFile: string | null
+  appFile: string | null
   /** The plugin's own folder, watched for changes. Null for plugins defined inline in the config. */
   dir: string | null
 }
@@ -66,6 +72,7 @@ export async function loadPlugins(options: {
       active: plugin.packages === undefined || plugin.packages.length === 0 || plugin.packages.some((name) => findPackage(name, projectRoot) !== null),
       overridesDir: resolve(plugin.overrides),
       shellFile: resolve(plugin.shell),
+      appFile: resolve(plugin.app),
       dir,
     })
   }

@@ -1,4 +1,4 @@
-import type { PluginContext, PluginState, ShellPlugin } from '../../plugin/types.ts'
+import type { PluginContext, PluginState, ShellPlugin, StatusBarItems } from '../../plugin/types.ts'
 import type { PluginHost, SimState } from '../../runtime/index.ts'
 
 type Side = 'app' | 'shell'
@@ -49,8 +49,23 @@ export class PluginStore implements PluginHost {
     if (this.plugin(id)?.persist !== false) {
       write(this.key(id), next)
     }
+    this.version += 1
     this.listeners.get(id)?.forEach((listener) => listener())
   }
+
+  /** Every plugin's status bar items, merged; a new object only when a plugin's state changes. */
+  statusBarItems(sim: SimState): StatusBarItems {
+    return Object.assign({}, ...this.plugins.map((plugin) => plugin.statusBar?.(this.states.get(plugin.id)!, sim) ?? {})) as StatusBarItems
+  }
+
+  /** Listens to every plugin's state. */
+  subscribeAll = (listener: () => void): (() => void) => {
+    const removals = this.plugins.map((plugin) => this.subscribe(plugin.id, listener))
+    return () => removals.forEach((remove) => remove())
+  }
+
+  /** Bumped on every change to any plugin's state, for `useSyncExternalStore`. */
+  version = 0
 
   reset(id: string): void {
     const plugin = this.plugin(id)

@@ -18,6 +18,13 @@ export type PluginContext<S extends PluginState> = {
   sim(): SimState
 }
 
+/** What plugins draw in the status bar. Later plugins' items win. */
+export type StatusBarItems = {
+  battery?: { level: number; charging: boolean; lowPower?: boolean }
+  connection?: 'wifi' | 'cellular' | 'none'
+  airplaneMode?: boolean
+}
+
 export type PanelProps<S extends PluginState> = {
   state: S
   set(patch: Partial<S>): void
@@ -45,6 +52,8 @@ export type ShellPlugin<S extends PluginState = PluginState> = {
   Panel?: ComponentType<PanelProps<S>>
   /** Named operations, run by the panel and by `web-sim run <plugin> <action> [json]`. */
   actions?: Record<string, (context: PluginContext<S>, args: unknown) => unknown>
+  /** What the status bar shows for this plugin's state. */
+  statusBar?: (state: S, sim: SimState) => StatusBarItems
   /** Runs once when the shell starts, for timers and listeners. Returns its cleanup. */
   setup?: (context: PluginContext<S>) => void | (() => void)
 }
