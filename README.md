@@ -91,7 +91,6 @@ Built in:
 | `expo-camera` | A drawn camera feed in place of `getUserMedia`, black until the permission is granted; pictures are the current frame; camera and microphone permissions |
 | `expo-image-picker` | The system photo picker over drawn sample photos, and the system camera; the crop step of `allowsEditing` |
 | `expo-media-library` | The photo library permission, and the picker's photos and albums through the current and legacy APIs |
-| `expo-location` | The platform simulator's position (Apple Park, Google HQ), geocoding from a small table, foreground and background permissions |
 | `expo-contacts` | The contacts permission and a small made-up address book, through the current and legacy APIs |
 | `expo-calendar` | Calendar and reminders permissions, and calendars with events around today, through the current and legacy APIs |
 | `expo-tracking-transparency` | iOS's tracking prompt; granted without one on Android |
@@ -108,8 +107,6 @@ Built in:
 | `expo-constants` | `expoConfig` and `manifest` from app.json; the device's status bar height, `platform` block, name and user agent |
 | `expo-application` | The platform's bundle ID or package, version and build from app.json; Android ID, vendor ID and install time kept per app |
 | `expo-localization` | Locales from the browser's languages, with the region's currency, measurement system, temperature unit, 24-hour clock and first weekday |
-| `expo-brightness` | Brightness kept for the session and shown by dimming the screen; Android's window and system levels |
-| `expo-sensors` | Accelerometer, gyroscope, magnetometer, device motion, barometer and light sensor of a phone held at rest, following rotation; a pedometer history |
 | `expo-symbols` | `SymbolView` drawn from Material Symbols, with common SF Symbol names mapped; weight, scale, hierarchical, palette and animations |
 | `expo-glass-effect` | Liquid glass drawn with backdrop blur on iOS 26; a plain view on Android |
 | `expo-secure-store` | A keychain in localStorage per app; items that require authentication ask for Face ID or a fingerprint |
@@ -149,8 +146,10 @@ packages/web-sim/plugins/battery/
   package override reaches (the network plugin wraps `fetch` there).
 - **`shell.tsx`** (the shell) default-exports `defineShellPlugin` from `web-sim/shell`: the `initialState` (plain
   JSON, kept per app in localStorage), the `Panel` (built from `web-sim/shell`'s `Field`, `Slider`, `Toggle`,
-  `Segmented`, `Select`, `TextField`, `Button`, `Row`), named `actions` the panel and CLI run, and `statusBar` items
-  (battery, connection, airplane mode).
+  `Segmented`, `Select`, `TextField`, `NumberField`, `Button`, `Row`, `Progress`, `Readout`), named `actions` the
+  panel and CLI run, `statusBar` items (battery, connection, airplane mode), `screen` effects (a CSS filter on the
+  drawn screen, or blocking its input, as brightness and auto-lock do), `onPress` for presses on the screen, and
+  `setup` for timers.
 - **Overrides** read and change the same state through `plugin(id, fallback)` from `web-sim/runtime`: `get()`,
   `set(patch)`, `watch((next, previous) => ...)` for listeners, `use()` in components, and `emit` / `on` for events
   that aren't state (a shake, a scanned barcode). An override's relative imports find files beside it first, so it
@@ -176,6 +175,10 @@ Built in:
 | --- | --- | --- |
 | `battery` | Level, unplugged / charging / full, Low Power Mode, Android battery optimisation | `expo-battery` and its listeners; the status bar's battery. Action `animate {to, seconds}` |
 | `network` | Wi-Fi / cellular / none, internet reachable, airplane mode, latency, IP address | `expo-network` and its listener; the status bar; the app's `fetch` and XHR fail offline and wait out the latency. Actions `offline`, `online` |
+| `brightness` | System level, Android automatic / manual, the level the app set, the screen's level | `expo-brightness` and its listener; dims the drawn screen; the app's Android window brightness lasts until it restarts or restores it. Action `restore` |
+| `keep-awake` | Whether the app keeps the screen awake and its tags, auto-lock (never to 5 min), screen on / dimmed / off | `expo-keep-awake` without the browser's Wake Lock; with no tag held, the screen dims at the timeout then goes black until a press. Actions `wake`, `lock` |
+| `location` | Location services, preset places (Apple Park, Googleplex, six cities), latitude, longitude, accuracy, altitude, heading, speed, a route player (walk, city drive, freeway) with progress | `expo-location`'s fixes, `watchPositionAsync` (`distanceInterval`, Android `timeInterval`), `watchHeadingAsync`, services disabled errors, geocoding from the presets. Actions `goTo {latitude, longitude, speed?}`, `route {points, speed, loop?} \| {preset}`, `pause`, `resume`, `stop` |
+| `motion` | Pitch, roll and heading (with the shell's rotation), shake, walk, steps today, pressure and altitude, light (Android), live readings | `expo-sensors`: accelerometer, gyroscope, magnetometer, device motion, barometer, light sensor, pedometer and its watch. Actions `shake`, `walk {seconds}`, `stop`, `steps {count}` |
 
 ## Configuration
 
