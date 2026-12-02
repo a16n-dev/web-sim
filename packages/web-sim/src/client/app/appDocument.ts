@@ -1,9 +1,5 @@
 import { getState, subscribe } from '../../runtime/index.ts'
-
-const FONT_STACKS = {
-  ios: '-apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", system-ui, "Helvetica Neue", "Apple Color Emoji", sans-serif',
-  android: 'Roboto, "Google Sans", system-ui, "Noto Color Emoji", sans-serif',
-}
+import { ANDROID_FONTS, installFonts } from './fonts.ts'
 
 /**
  * The app's document is the device's screen: the frame is exactly the screen's size, so the window, the visual
@@ -16,13 +12,12 @@ const { device } = getState()
 if (device.platform === 'android') {
   const fonts = document.createElement('link')
   fonts.rel = 'stylesheet'
-  fonts.href = 'https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap'
+  fonts.href = ANDROID_FONTS
   document.head.append(fonts)
 }
 
 const style = document.createElement('style')
 style.textContent = `
-:root { --web-sim-system-font: ${FONT_STACKS[device.platform]}; }
 html, body, #root { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
 body { font-family: var(--web-sim-system-font); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 #root { display: flex; flex-direction: column; }
@@ -30,6 +25,7 @@ body { font-family: var(--web-sim-system-font); -webkit-font-smoothing: antialia
 * { scrollbar-width: none; }
 `
 document.head.append(style)
+installFonts(device.platform)
 document.documentElement.dataset.webSimPlatform = device.platform
 
 /**

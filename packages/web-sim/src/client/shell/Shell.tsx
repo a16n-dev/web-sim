@@ -94,6 +94,8 @@ export function Shell({ host }: { host: HostStore }) {
         </div>
       </header>
       <main className="ws-stage">
+        {/* A transform does not shrink the box it takes in the layout, so this box is the scaled size. */}
+        <div className="ws-device-slot" style={{ width: layout.frame.width * scale, height: layout.frame.height * scale }}>
         <div
           className="ws-device"
           style={{
@@ -160,6 +162,7 @@ export function Shell({ host }: { host: HostStore }) {
               onBack={back}
             />
           </div>
+        </div>
         </div>
       </main>
     </div>

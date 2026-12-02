@@ -46,7 +46,9 @@ export class OverrideRegistry {
         if (path.basename(file) !== DEFINITION_FILE) {
           continue
         }
-        const module = (await import(pathToFileURL(file).href)) as { default?: PackageOverrides | PackageOverrides[] }
+        // A query per load, because the dev server reloads overrides in the same process and Node caches modules
+        // by URL: without it, a restart after an edit would hash the new file but run the old one.
+        const module = (await import(`${pathToFileURL(file).href}?v=${Date.now()}`)) as { default?: PackageOverrides | PackageOverrides[] }
         const definitions = Array.isArray(module.default) ? module.default : [module.default]
         for (const definition of definitions) {
           if (definition === undefined || typeof definition.package !== 'string') {

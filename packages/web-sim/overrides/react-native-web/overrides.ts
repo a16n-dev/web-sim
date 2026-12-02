@@ -1,11 +1,14 @@
 import { defineOverrides } from '../../src/node/overrides/define.ts'
 
 /**
- * Text in a font family without a glyph falls back to the system font on a device. A browser falls back to its
- * default font, so every family gets the simulated platform's system font after it, through a CSS variable the app
- * document sets per platform.
+ * Font families resolve as on the simulated platform: `System`, Android's `normal`, `sans-serif-medium` and
+ * `monospace`, iOS's `ui-rounded`, and the system font as the fallback for any family without a glyph, where a
+ * browser would fall back to Times. The app document defines `__webSimFontFamily` per platform
+ * (`src/client/app/fonts.ts`).
  */
-const SYSTEM_FONT = "'var(--web-sim-system-font)'"
+const FONT_FAMILY = `} else if (prop === 'fontFamily') {
+      resolvedStyle[prop] = typeof window !== 'undefined' && window.__webSimFontFamily ? window.__webSimFontFamily(value) : value;
+    } else if (prop === 'textDecorationLine') {`
 
 /**
  * React Native clamps opacity to between 0 and 1. The browser drops a value outside that range, or NaN, and draws
@@ -26,11 +29,8 @@ export default defineOverrides('react-native-web', [
         file: /^dist\/(cjs\/)?exports\/StyleSheet\/compiler\/createReactDOMStyle\.js$/,
         replace: (source) =>
           source
-            .replace(/var SYSTEM_FONT_STACK = '[^']*';/, `var SYSTEM_FONT_STACK = ${SYSTEM_FONT};`)
-            .replace(
-              /(MONOSPACE_FONT_STACK;\s*\}\s*else\s*\{\s*resolvedStyle\[prop\] = )value;/,
-              "$1value.indexOf(',') > -1 || value.indexOf('var(') > -1 ? value : value + ',' + SYSTEM_FONT_STACK;",
-            )
+            .replace("var SYSTEM_FONT_STACK = '", "var SYSTEM_FONT_STACK = 'var(--web-sim-system-font),")
+            .replace(/\} else if \(prop === 'fontFamily'\) \{[\s\S]*?\} else if \(prop === 'textDecorationLine'\) \{/, FONT_FAMILY)
             .replace('var value = style[prop];', `var value = style[prop];\n${clampOpacity('prop', 'value')}`)
             .replace('(style[prop], prop)', '(value, prop)'),
       },
