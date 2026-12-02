@@ -128,7 +128,7 @@ export default function ExponentCamera({ facing = 'back', zoom = 0, mirror = fal
     const timer = setInterval(() => {
       const current = camera().get()
       if (current.autoScan && current[facing] === 'qr') {
-        report({ data: current.code, type: current.codeType })
+        report({ data: current.code, type: 'qr' })
       }
     }, 1000)
     return () => {

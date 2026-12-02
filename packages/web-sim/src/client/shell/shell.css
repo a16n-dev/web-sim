@@ -552,7 +552,7 @@ body {
 }
 .wsp-thumbnail:hover .wsp-thumbnail-remove, .wsp-thumbnail-remove:focus-visible { opacity: 1; }
 
-.wsp-list { display: flex; flex-direction: column; margin: 0 -6px; }
+.wsp-list { display: flex; flex-direction: column; margin: 0 -6px; max-height: 340px; overflow-y: auto; }
 .wsp-item { border-radius: 8px; }
 .wsp-item-selected { background: var(--ws-hover); }
 .wsp-item-row { display: flex; align-items: center; gap: 2px; padding-right: 4px; }
