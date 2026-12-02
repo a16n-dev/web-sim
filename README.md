@@ -87,14 +87,7 @@ Built in:
 | `expo-modules-core` | Drops type-only imports esbuild rejects |
 | `expo-splash-screen` | The app's splash screen, held and hidden as the app asks |
 | `expo-haptics` | Each haptic buzzes the drawn device |
-| `expo-local-authentication` | Enrolled Face ID, Touch ID (home-button iPhones) or fingerprint; Face ID asks its permission first; the system prompt's result as the module reports it |
-| `expo-camera` | A drawn camera feed in place of `getUserMedia`, black until the permission is granted; pictures are the current frame; camera and microphone permissions |
-| `expo-image-picker` | The system photo picker over drawn sample photos, and the system camera; the crop step of `allowsEditing` |
-| `expo-media-library` | The photo library permission, and the picker's photos and albums through the current and legacy APIs |
-| `expo-contacts` | The contacts permission and a small made-up address book, through the current and legacy APIs |
-| `expo-calendar` | Calendar and reminders permissions, and calendars with events around today, through the current and legacy APIs |
 | `expo-tracking-transparency` | iOS's tracking prompt; granted without one on Android |
-| `expo-notifications` | Local notifications on timers (immediate, interval, date, daily/weekly/monthly/yearly, calendar), shown as banners per `setNotificationHandler`; received and response listeners, last response, presented and dismissed notifications, badge, categories, Android channels; the OS permission prompt; made-up APNs/FCM and `ExponentPushToken[...]` tokens |
 | `expo-store-review` | The App Store rating prompt, or Google Play's in-app review sheet |
 | `expo-screen-orientation` | Locks rotate and hold the simulated device; orientation and lock reported from it; rotating in the shell fires the change listeners |
 | `expo-navigation-bar` | Android: style and visibility drive the drawn navigation bar, with the visibility listener. iOS: nothing, as on the device |
@@ -102,15 +95,11 @@ Built in:
 | `expo-sharing` | The iOS share sheet or the Android sharesheet, with generic targets |
 | `expo-sms` | A prefilled message compose sheet; `sent`/`cancelled` on iOS, `unknown` on Android |
 | `expo-mail-composer` | A prefilled mail compose sheet, with drafts on iOS, instead of a `mailto:` link |
-| `expo-clipboard` | The browser's clipboard, with the change listener and iOS's URL methods |
 | `expo-device` | The simulated phone's brand, model, model ID, OS, build, memory, year class and CPU, from the device catalogue |
 | `expo-constants` | `expoConfig` and `manifest` from app.json; the device's status bar height, `platform` block, name and user agent |
 | `expo-application` | The platform's bundle ID or package, version and build from app.json; Android ID, vendor ID and install time kept per app |
-| `expo-localization` | Locales from the browser's languages, with the region's currency, measurement system, temperature unit, 24-hour clock and first weekday |
 | `expo-symbols` | `SymbolView` drawn from Material Symbols, with common SF Symbol names mapped; weight, scale, hierarchical, palette and animations |
 | `expo-glass-effect` | Liquid glass drawn with backdrop blur on iOS 26; a plain view on Android |
-| `expo-secure-store` | A keychain in localStorage per app; items that require authentication ask for Face ID or a fingerprint |
-| `expo-file-system` | A working file system (File/Directory/Paths and the legacy API) in memory, kept in IndexedDB |
 
 Plugins' overrides are listed with their plugins, below.
 
@@ -146,7 +135,7 @@ packages/web-sim/plugins/battery/
   package override reaches (the network plugin wraps `fetch` there).
 - **`shell.tsx`** (the shell) default-exports `defineShellPlugin` from `web-sim/shell`: the `initialState` (plain
   JSON, kept per app in localStorage), the `Panel` (built from `web-sim/shell`'s `Field`, `Slider`, `Toggle`,
-  `Segmented`, `Select`, `TextField`, `NumberField`, `Button`, `Row`, `Progress`, `Readout`), named `actions` the
+  `Segmented`, `Select`, `TextField`, `NumberField`, `Button`, `IconButton`, `FileButton`, `Row`, `Section`, `List`, `ListItem`, `Tree`, `Thumbnails`, `ImagePreview`, `Copyable`, `CodeBlock`, `Log`, `Progress`, `Readout`), named `actions` the
   panel and CLI run, `statusBar` items (battery, connection, airplane mode), `screen` effects (a CSS filter on the
   drawn screen, or blocking its input, as brightness and auto-lock do), `onPress` for presses on the screen, and
   `setup` for timers.
@@ -179,6 +168,16 @@ Built in:
 | `keep-awake` | Whether the app keeps the screen awake and its tags, auto-lock (never to 5 min), screen on / dimmed / off | `expo-keep-awake` without the browser's Wake Lock; with no tag held, the screen dims at the timeout then goes black until a press. Actions `wake`, `lock` |
 | `location` | Location services, preset places (Apple Park, Googleplex, six cities), latitude, longitude, accuracy, altitude, heading, speed, a route player (walk, city drive, freeway) with progress | `expo-location`'s fixes, `watchPositionAsync` (`distanceInterval`, Android `timeInterval`), `watchHeadingAsync`, services disabled errors, geocoding from the presets. Actions `goTo {latitude, longitude, speed?}`, `route {points, speed, loop?} \| {preset}`, `pause`, `resume`, `stop` |
 | `motion` | Pitch, roll and heading (with the shell's rotation), shake, walk, steps today, pressure and altitude, light (Android), live readings | `expo-sensors`: accelerometer, gyroscope, magnetometer, device motion, barometer, light sensor, pedometer and its watch. Actions `shake`, `walk {seconds}`, `stop`, `steps {count}` |
+| `biometrics` | Enrolled, Face ID / Touch ID / fingerprint, next scan ask / match / fail, the open prompt, recent requests | `expo-local-authentication`; Face ID asks its permission first. Actions `match`, `fail`, `cancel` |
+| `camera` | Back and front feeds (drawn scenes or an image), the barcode in view and its type, auto-scan, torch and flash | `expo-camera`'s preview, pictures and scanner, without `getUserMedia`; the image picker's camera. Action `scan {data?, type?}` |
+| `photos` | The library's photos and albums, added from the computer; what the app saves | `expo-image-picker`'s system picker and `expo-media-library`. Actions `add`, `remove`, `add-album`, `remove-album` |
+| `contacts` | The address book, edited in place | `expo-contacts`, current and legacy APIs; the app's changes show in the panel. Actions `add`, `update`, `remove` |
+| `calendar` | Calendars and events around today | `expo-calendar`, calendars, events and reminders. Actions `add`, `update`, `remove` |
+| `notifications` | Scheduled and delivered notifications, the badge, push tokens, a remote push composer | `expo-notifications`: timers, banners per `setNotificationHandler`, listeners, categories, Android channels. Actions `push {title, body, data?, badge?}`, `fire`, `fireAll`, `cancel`, `dismiss`, `clearBadge` |
+| `clipboard` | The phone's pasteboard (text, HTML, image, URL), iOS's paste prompt | `expo-clipboard` and its listener, never the computer's clipboard unless asked. Actions `copy {text}`, `clear`, `pasteFromComputer`, `copyToComputer` |
+| `locale` | Languages, region, time zone, 12 / 24-hour clock, measurement system, temperature unit, first weekday | `expo-localization`, `useLocales` and `useCalendars`; the app's `Date` and `Intl` follow the time zone and language |
+| `storage` | The keychain's items and the app's files, browsed and edited | `expo-secure-store` and `expo-file-system` (File/Directory and legacy). Actions `setSecureItem`, `deleteSecureItem`, `writeFile`, `readFile`, `deleteFile`, `clear` |
+| `permissions` | Each permission the app's packages ask for: not asked / granted / denied | Every module's permission checks and prompts. Actions `reset`, `grantAll` |
 
 ## Configuration
 
