@@ -147,6 +147,7 @@ export interface SimHost {
   getOrientationLock(): Orientation | null
   /** Android's navigation bar: the colour of its handle or buttons, and whether it shows. */
   setNavigationBar(update: { style?: StatusBarStyle; hidden?: boolean }): void
+  getNavigationBar(): { style: StatusBarStyle; hidden: boolean }
   /** Only in the shell: the app opened on its own has no notifications. */
   notificationCenter?: SimNotificationCenter
 }
@@ -191,6 +192,7 @@ function fallbackHost(): SimHost {
     setOrientationLock: () => undefined,
     getOrientationLock: () => null,
     setNavigationBar: () => undefined,
+    getNavigationBar: () => ({ style: 'auto', hidden: false }),
   }
 }
 

@@ -139,6 +139,8 @@ export class HostStore implements SimHost {
     this.setUi({ navigationBar: { ...this.ui.navigationBar, ...update } })
   }
 
+  getNavigationBar = (): { style: StatusBarStyle; hidden: boolean } => this.ui.navigationBar
+
   showDialog = (dialog: Dialog): Promise<DialogResult> =>
     new Promise((resolve) => {
       const queued: QueuedDialog = { id: this.nextId++, dialog, resolve }
