@@ -1,4 +1,4 @@
-import { SunMedium } from 'lucide-react'
+import { SunDimIcon } from '@phosphor-icons/react'
 import { Button, defineShellPlugin, Field, Row, Segmented, Slider } from 'web-sim/shell'
 import { type BrightnessState, INITIAL_BRIGHTNESS, screenLevel } from './state.ts'
 
@@ -7,7 +7,7 @@ const percent = (level: number) => `${Math.round(level * 100)}%`
 export default defineShellPlugin<BrightnessState>({
   id: 'brightness',
   title: 'Brightness',
-  icon: SunMedium,
+  icon: SunDimIcon,
   initialState: INITIAL_BRIGHTNESS,
   // The drawn screen at half brightness is the shell's own; lower darkens it, higher lifts it a little.
   screen: (state, sim) => {

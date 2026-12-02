@@ -1,4 +1,4 @@
-import { HardDrive, Lock, Plus, Trash2 } from 'lucide-react'
+import { HardDrivesIcon, LockIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { app, getHost } from 'web-sim/runtime'
 import {
@@ -115,7 +115,7 @@ function Preview({ path }: { path: string }) {
 export default defineShellPlugin<StorageState>({
   id: 'storage',
   title: 'Storage',
-  icon: HardDrive,
+  icon: HardDrivesIcon,
   initialState: INITIAL_STORAGE,
   persist: false,
   // Loads the stored files, so the panel shows them before the app asks for any.
@@ -200,7 +200,7 @@ export default defineShellPlugin<StorageState>({
             title={`Secure store · ${items.length}`}
             actions={
               <IconButton
-                icon={Plus}
+                icon={PlusIcon}
                 title="Add item"
                 onClick={() => {
                   let key = 'new_item'
@@ -222,12 +222,12 @@ export default defineShellPlugin<StorageState>({
                     mono
                     title={item.service ? `${item.service} · ${item.key}` : item.key}
                     detail={item.value === '' ? '""' : item.value}
-                    lead={item.requireAuthentication ? <Lock size={11} /> : undefined}
+                    lead={item.requireAuthentication ? <LockIcon size={11} /> : undefined}
                     selected={editing !== null && `${editing.service ?? ''}:${editing.key}` === id}
                     onClick={() => setSelectedItem({ key: item.key, service: item.service })}
                     actions={
                       <IconButton
-                        icon={Trash2}
+                        icon={TrashIcon}
                         title={`Delete ${item.key}`}
                         onClick={() => {
                           deleteItem(item.key, item.service)
@@ -266,7 +266,7 @@ export default defineShellPlugin<StorageState>({
               actions={(target) =>
                 isSystemDirectory(target.id) ? undefined : (
                   <IconButton
-                    icon={Trash2}
+                    icon={TrashIcon}
                     title={`Delete ${target.label}`}
                     onClick={() => {
                       remove(target.id)

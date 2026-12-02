@@ -1,4 +1,4 @@
-import { ClipboardList, Trash2 } from 'lucide-react'
+import { ClipboardTextIcon, TrashIcon } from '@phosphor-icons/react'
 import { Button, CodeBlock, defineShellPlugin, Field, IconButton, type PluginContext, Row, TextField, ImagePreview, Toggle } from 'web-sim/shell'
 import { type ClipboardContent, type ClipboardState, contentTypes, imageSize, INITIAL_CLIPBOARD, write } from './state.ts'
 
@@ -72,7 +72,7 @@ function copy(context: PluginContext<ClipboardState>, content: Partial<Clipboard
 export default defineShellPlugin<ClipboardState>({
   id: 'clipboard',
   title: 'Clipboard',
-  icon: ClipboardList,
+  icon: ClipboardTextIcon,
   initialState: INITIAL_CLIPBOARD,
   actions: {
     /** `{text?, html?, url?, image?: {data, width, height}}`: what the user copies in another app. */
@@ -106,7 +106,7 @@ export default defineShellPlugin<ClipboardState>({
           <Field label="Image" value={`${state.image.width} × ${state.image.height}`}>
             <Row>
               <ImagePreview src={state.image.data} label="Clipboard image" />
-              <IconButton icon={Trash2} title="Remove image" onClick={() => replace({ text: state.text })} />
+              <IconButton icon={TrashIcon} title="Remove image" onClick={() => replace({ text: state.text })} />
             </Row>
           </Field>
         )}

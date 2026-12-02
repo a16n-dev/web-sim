@@ -1,22 +1,4 @@
-import {
-  ArrowLeft,
-  ArrowUp,
-  Bluetooth,
-  Copy,
-  File,
-  Folder,
-  Link,
-  Mail,
-  MessageCircle,
-  Paperclip,
-  Plus,
-  Printer,
-  RadioTower,
-  SendHorizontal,
-  Star,
-  StickyNote,
-  X,
-} from 'lucide-react'
+import { ArrowLeftIcon, ArrowUpIcon, BluetoothIcon, BroadcastIcon, ChatCircleIcon, CopyIcon, EnvelopeIcon, FileIcon, FolderIcon, LinkIcon, NoteIcon, PaperPlaneRightIcon, PaperclipIcon, PlusIcon, PrinterIcon, StarIcon, XIcon } from '@phosphor-icons/react'
 import { type ReactNode, useState } from 'react'
 import { app as appInfo, insets, useSimState, type Dialog, type DialogResult, type Platform } from '../../runtime/index.ts'
 
@@ -56,7 +38,7 @@ function Stars({ value, onChange, size }: { value: number; onChange: (stars: num
         const label = stars === 1 ? '1 star' : `${stars} stars`
         return (
           <button key={stars} type="button" aria-label={label} onClick={() => onChange(stars)}>
-            <Star size={size} strokeWidth={1.6} fill={stars <= value ? 'currentColor' : 'none'} />
+            <StarIcon size={size} weight={stars <= value ? 'fill' : 'regular'} />
           </button>
         )
       })}
@@ -135,26 +117,26 @@ function PlayReview({ respond }: { respond: (result: DialogResult) => void }) {
 type Target = { label: string; icon: ReactNode; color: string }
 
 const IOS_TARGETS: Target[] = [
-  { label: 'Nearby', icon: <RadioTower size={28} />, color: '#2f9bff' },
-  { label: 'Messages', icon: <MessageCircle size={28} />, color: '#34c759' },
-  { label: 'Mail', icon: <Mail size={28} />, color: '#1a8cff' },
-  { label: 'Notes', icon: <StickyNote size={28} />, color: '#f5c400' },
-  { label: 'Files', icon: <Folder size={28} />, color: '#1e7cf2' },
+  { label: 'Nearby', icon: <BroadcastIcon size={28} />, color: '#2f9bff' },
+  { label: 'Messages', icon: <ChatCircleIcon size={28} />, color: '#34c759' },
+  { label: 'Mail', icon: <EnvelopeIcon size={28} />, color: '#1a8cff' },
+  { label: 'Notes', icon: <NoteIcon size={28} />, color: '#f5c400' },
+  { label: 'Files', icon: <FolderIcon size={28} />, color: '#1e7cf2' },
 ]
 
 const IOS_ACTIONS: Target[] = [
-  { label: 'Copy', icon: <Copy size={20} />, color: '' },
-  { label: 'Save to Files', icon: <Folder size={20} />, color: '' },
-  { label: 'Print', icon: <Printer size={20} />, color: '' },
+  { label: 'Copy', icon: <CopyIcon size={20} />, color: '' },
+  { label: 'Save to Files', icon: <FolderIcon size={20} />, color: '' },
+  { label: 'Print', icon: <PrinterIcon size={20} />, color: '' },
 ]
 
 const ANDROID_TARGETS: Target[] = [
-  { label: 'Messages', icon: <MessageCircle size={24} />, color: '#1a73e8' },
-  { label: 'Email', icon: <Mail size={24} />, color: '#d93025' },
-  { label: 'Files', icon: <Folder size={24} />, color: '#188038' },
-  { label: 'Nearby', icon: <RadioTower size={24} />, color: '#5f6368' },
-  { label: 'Bluetooth', icon: <Bluetooth size={24} />, color: '#1967d2' },
-  { label: 'Notes', icon: <StickyNote size={24} />, color: '#f9ab00' },
+  { label: 'Messages', icon: <ChatCircleIcon size={24} />, color: '#1a73e8' },
+  { label: 'Email', icon: <EnvelopeIcon size={24} />, color: '#d93025' },
+  { label: 'Files', icon: <FolderIcon size={24} />, color: '#188038' },
+  { label: 'Nearby', icon: <BroadcastIcon size={24} />, color: '#5f6368' },
+  { label: 'Bluetooth', icon: <BluetoothIcon size={24} />, color: '#1967d2' },
+  { label: 'Notes', icon: <NoteIcon size={24} />, color: '#f9ab00' },
 ]
 
 /** What is shared, as the sheet's header names it: a file's name, or a link's host. */
@@ -183,13 +165,13 @@ function IosShare({ dialog, respond }: { dialog: Extract<Dialog, { kind: 'share'
     <div className="ws-scrim ws-scrim-bottom" onClick={() => respond({ button: -1 })}>
       <div className="ws-share-ios" onClick={(event) => event.stopPropagation()}>
         <div className="ws-share-ios-header">
-          <span className="ws-share-thumb">{what.link ? <Link size={20} /> : <File size={20} />}</span>
+          <span className="ws-share-thumb">{what.link ? <LinkIcon size={20} /> : <FileIcon size={20} />}</span>
           <span className="ws-share-what">
             <span className="ws-share-name">{what.name}</span>
             <span className="ws-share-detail">{what.detail}</span>
           </span>
           <button type="button" className="ws-share-close" aria-label="Close" onClick={() => respond({ button: -1 })}>
-            <X size={15} strokeWidth={2.6} />
+            <XIcon size={15} weight="bold" />
           </button>
         </div>
         <div className="ws-share-ios-targets">
@@ -232,7 +214,7 @@ function AndroidShare({ dialog, respond }: { dialog: Extract<Dialog, { kind: 'sh
         <div className="ws-m3-sheet-handle" />
         {dialog.title && <div className="ws-share-android-title">{dialog.title}</div>}
         <div className="ws-share-android-preview">
-          <span className="ws-share-thumb">{what.link ? <Link size={20} /> : <File size={20} />}</span>
+          <span className="ws-share-thumb">{what.link ? <LinkIcon size={20} /> : <FileIcon size={20} />}</span>
           <span className="ws-share-what">
             <span className="ws-share-name">{what.name}</span>
             <span className="ws-share-detail">{what.detail}</span>
@@ -246,7 +228,7 @@ function AndroidShare({ dialog, respond }: { dialog: Extract<Dialog, { kind: 'sh
               respond({ button: ANDROID_TARGETS.length })
             }}
           >
-            <Copy size={18} />
+            <CopyIcon size={18} />
           </button>
         </div>
         <div className="ws-share-android-apps">
@@ -290,7 +272,7 @@ function Attachments({ list }: { list?: string[] }) {
     <div className="ws-compose-attachments">
       {list.map((uri, index) => (
         <span key={index} className="ws-compose-attachment">
-          <Paperclip size={13} />
+          <PaperclipIcon size={13} />
           {fileName(uri)}
         </span>
       ))}
@@ -337,12 +319,12 @@ function IosMessage({ dialog, respond }: { dialog: Compose; respond: (result: Di
         <Attachments list={dialog.attachments} />
         <div className="ws-compose-ios-bar">
           <span className="ws-compose-ios-plus">
-            <Plus size={18} />
+            <PlusIcon size={18} />
           </span>
           <span className="ws-compose-ios-field">
             <textarea rows={1} placeholder="Text Message" value={body} onChange={(event) => setBody(event.target.value)} />
             <button type="button" className="ws-compose-ios-send" aria-label="Send" disabled={body.trim() === '' && !dialog.attachments?.length} onClick={() => respond({ button: 1 })}>
-              <ArrowUp size={16} strokeWidth={3} />
+              <ArrowUpIcon size={16} weight="bold" />
             </button>
           </span>
         </div>
@@ -366,7 +348,7 @@ function IosMail({ dialog, respond }: { dialog: Compose; respond: (result: Dialo
           </button>
           <span className="ws-compose-ios-title">{subject || 'New Message'}</span>
           <button type="button" className="ws-compose-ios-send ws-compose-ios-send-large" aria-label="Send" disabled={dialog.recipients.length === 0} onClick={() => respond({ button: 1 })}>
-            <ArrowUp size={18} strokeWidth={3} />
+            <ArrowUpIcon size={18} weight="bold" />
           </button>
         </div>
         <div className="ws-compose-row">
@@ -422,7 +404,7 @@ function AndroidMessage({ dialog, respond }: { dialog: Compose; respond: (result
     <AndroidScreen>
       <div className="ws-compose-android-bar">
         <button type="button" className="ws-compose-android-icon" aria-label="Back" onClick={() => respond({ button: 0 })}>
-          <ArrowLeft size={22} />
+          <ArrowLeftIcon size={22} />
         </button>
         <span className="ws-compose-android-title">{dialog.recipients.join(', ')}</span>
       </div>
@@ -433,7 +415,7 @@ function AndroidMessage({ dialog, respond }: { dialog: Compose; respond: (result
           <textarea rows={1} placeholder="Text message" value={body} onChange={(event) => setBody(event.target.value)} />
         </span>
         <button type="button" className="ws-compose-android-send" aria-label="Send" disabled={body.trim() === ''} onClick={() => respond({ button: 1 })}>
-          <SendHorizontal size={20} />
+          <PaperPlaneRightIcon size={20} />
         </button>
       </div>
     </AndroidScreen>
@@ -447,11 +429,11 @@ function AndroidMail({ dialog, respond }: { dialog: Compose; respond: (result: D
     <AndroidScreen>
       <div className="ws-compose-android-bar">
         <button type="button" className="ws-compose-android-icon" aria-label="Close" onClick={() => respond({ button: 0 })}>
-          <X size={22} />
+          <XIcon size={22} />
         </button>
         <span className="ws-compose-android-title">Compose</span>
         <button type="button" className="ws-compose-android-icon" aria-label="Send" disabled={dialog.recipients.length === 0} onClick={() => respond({ button: 1 })}>
-          <SendHorizontal size={20} />
+          <PaperPlaneRightIcon size={20} />
         </button>
       </div>
       <div className="ws-compose-row">

@@ -1,4 +1,4 @@
-import { Moon, PanelRight, RotateCcw, RotateCw, ShieldOff, Smartphone, Sun, Undo2 } from 'lucide-react'
+import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, ArrowUUpLeftIcon, DeviceMobileIcon, MoonIcon, ShieldSlashIcon, SidebarSimpleIcon, SunIcon } from '@phosphor-icons/react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { projectName } from 'virtual:web-sim/sim-config'
 import type { Device, Platform } from '../../devices/types.ts'
@@ -102,7 +102,7 @@ export function Shell({ host }: { host: HostStore }) {
     <div className="ws-shell">
       <header className="ws-toolbar">
         <div className="ws-toolbar-title">
-          <Smartphone size={15} />
+          <DeviceMobileIcon size={15} />
           <span>{projectName}</span>
         </div>
         <div className="ws-toolbar-controls">
@@ -119,21 +119,21 @@ export function Shell({ host }: { host: HostStore }) {
             disabled={ui.orientationLock !== null}
             onClick={() => host.setOrientation(orientation === 'portrait' ? 'landscape' : 'portrait')}
           >
-            {orientation === 'portrait' ? <RotateCcw size={16} /> : <RotateCw size={16} />}
+            {orientation === 'portrait' ? <ArrowCounterClockwiseIcon size={16} /> : <ArrowClockwiseIcon size={16} />}
           </IconButton>
           <IconButton
             label={appearance === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
             onClick={() => host.setAppearance(appearance === 'dark' ? 'light' : 'dark')}
           >
-            {appearance === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
+            {appearance === 'dark' ? <MoonIcon size={16} /> : <SunIcon size={16} />}
           </IconButton>
           {device.platform === 'android' && (
             <IconButton label="Back" onClick={back}>
-              <Undo2 size={16} />
+              <ArrowUUpLeftIcon size={16} />
             </IconButton>
           )}
           <IconButton label="Reset permissions" onClick={() => host.resetPermissions()}>
-            <ShieldOff size={16} />
+            <ShieldSlashIcon size={16} />
           </IconButton>
           <IconButton label="Reload app" onClick={reload}>
             <ReloadIcon />
@@ -147,7 +147,7 @@ export function Shell({ host }: { host: HostStore }) {
                 writeFlag(PANELS_KEY, !panelsOpen)
               }}
             >
-              <PanelRight size={16} />
+              <SidebarSimpleIcon size={16} mirrored />
             </IconButton>
           )}
         </div>

@@ -1,4 +1,4 @@
-import { MapPin } from 'lucide-react'
+import { MapPinIcon } from '@phosphor-icons/react'
 import { Button, defineShellPlugin, Field, NumberField, type PluginContext, Progress, Row, Select, Toggle } from 'web-sim/shell'
 import { along, type Coordinates, distance, offset, pathLength } from './geo.ts'
 import { PLACES, simulatorPlace } from './places.ts'
@@ -67,7 +67,7 @@ function nearestPlace(position: Coordinates) {
 export default defineShellPlugin<LocationState>({
   id: 'location',
   title: 'Location',
-  icon: MapPin,
+  icon: MapPinIcon,
   initialState: INITIAL_LOCATION,
   actions: {
     /** Moves to a point: at once, or at `speed` m/s in a straight line. */

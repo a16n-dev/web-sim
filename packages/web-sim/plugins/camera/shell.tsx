@@ -1,4 +1,4 @@
-import { Camera } from 'lucide-react'
+import { CameraIcon } from '@phosphor-icons/react'
 import { useEffect, useRef } from 'react'
 import { CAMERA_SCENES, downscaleImage, drawCameraFrame, type CameraFacing, type CameraFeed } from 'web-sim/runtime'
 import { Button, defineShellPlugin, Field, FileButton, readDataUrl, Row, Select, TextField, Toggle } from 'web-sim/shell'
@@ -58,7 +58,7 @@ function FeedField({ facing, state, set }: { facing: CameraFacing; state: Camera
 export default defineShellPlugin<CameraState>({
   id: 'camera',
   title: 'Camera',
-  icon: Camera,
+  icon: CameraIcon,
   initialState: INITIAL_CAMERA,
   actions: {
     /**

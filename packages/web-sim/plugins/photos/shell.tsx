@@ -1,4 +1,4 @@
-import { Images, Trash2 } from 'lucide-react'
+import { ImagesIcon, TrashIcon } from '@phosphor-icons/react'
 import { useEffect, useState } from 'react'
 import {
   Button,
@@ -46,7 +46,7 @@ function useThumbnails(state: PhotosState): Map<number, string> {
 export default defineShellPlugin<PhotosState>({
   id: 'photos',
   title: 'Photos',
-  icon: Images,
+  icon: ImagesIcon,
   initialState: INITIAL_PHOTOS,
   actions: {
     /** Adds an image (a data URL) to the library, and to one of the user's albums by its number. */
@@ -136,7 +136,7 @@ export default defineShellPlugin<PhotosState>({
                 detail={candidate.photos.filter((n) => state.photos.some((photo) => photo.n === n)).length}
                 selected={candidate.n === albumN}
                 onPress={() => setAlbumN(candidate.n === albumN ? null : candidate.n)}
-                actions={<IconButton icon={Trash2} title={`Delete ${candidate.title}`} onClick={() => run('remove-album', { n: candidate.n })} />}
+                actions={<IconButton icon={TrashIcon} title={`Delete ${candidate.title}`} onClick={() => run('remove-album', { n: candidate.n })} />}
               />
             ))}
           </List>

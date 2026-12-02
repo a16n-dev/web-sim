@@ -1,4 +1,4 @@
-import { BatteryMedium } from 'lucide-react'
+import { BatteryMediumIcon } from '@phosphor-icons/react'
 import { defineShellPlugin, Field, Segmented, Slider, Toggle } from 'web-sim/shell'
 import { type BatteryState, INITIAL_BATTERY } from './state.ts'
 
@@ -7,7 +7,7 @@ type Animation = { to: number; seconds?: number }
 export default defineShellPlugin<BatteryState>({
   id: 'battery',
   title: 'Battery',
-  icon: BatteryMedium,
+  icon: BatteryMediumIcon,
   initialState: INITIAL_BATTERY,
   statusBar: (state) => ({
     battery: { level: state.level, charging: state.power !== 'unplugged', lowPower: state.lowPowerMode },
