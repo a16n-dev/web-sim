@@ -122,7 +122,7 @@ export function SystemCamera({
             </div>
           </>
         ) : (
-          <div className="ws-camera-row">
+          <div className="ws-camera-row ws-camera-review">
             <button type="button" className="ws-camera-text" onClick={() => setPhoto(null)}>
               Retake
             </button>

@@ -535,7 +535,7 @@ function forest(ctx: CanvasRenderingContext2D, w: number, h: number, random: () 
   colors.forEach((color, layer) => {
     const count = 6 + layer * 3
     for (let i = 0; i < count; i++) {
-      pine(ctx, w * (i / count + random() * 0.08), h * (0.55 + layer * 0.1), h * (0.25 + layer * 0.08 + random() * 0.1), color)
+      pine(ctx, w * (i / count + random() * 0.08), h * (0.6 + layer * 0.09), h * (0.16 + layer * 0.06 + random() * 0.08), color)
     }
   })
   ctx.fillStyle = '#1d2e1c'
@@ -764,10 +764,16 @@ function glow(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, co
 }
 
 function cloud(ctx: CanvasRenderingContext2D, x: number, y: number, size: number) {
+  const puffs = [
+    [0, 0, 1, 0.32],
+    [0.35, -0.18, 0.5, 0.32],
+    [-0.3, -0.1, 0.45, 0.28],
+  ]
   ctx.beginPath()
-  ctx.ellipse(x, y, size, size * 0.32, 0, 0, Math.PI * 2)
-  ctx.ellipse(x + size * 0.35, y - size * 0.18, size * 0.5, size * 0.32, 0, 0, Math.PI * 2)
-  ctx.ellipse(x - size * 0.3, y - size * 0.1, size * 0.45, size * 0.28, 0, 0, Math.PI * 2)
+  for (const [dx, dy, rx, ry] of puffs) {
+    ctx.moveTo(x + dx * size + rx * size, y + dy * size)
+    ctx.ellipse(x + dx * size, y + dy * size, rx * size, ry * size, 0, 0, Math.PI * 2)
+  }
   ctx.fill()
 }
 

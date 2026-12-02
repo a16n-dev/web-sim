@@ -1,7 +1,10 @@
 import type { ComponentType } from 'react';
 
+import CameraLab from './camera';
 import HapticsLab from './haptics';
+import ImagePickerLab from './image-picker';
+import LocalAuthenticationLab from './local-authentication';
 import SystemLab from './system';
 
 /** Every module lab, in the order the Labs tab lists them. */
-export const LABS: ComponentType[] = [SystemLab, HapticsLab];
+export const LABS: ComponentType[] = [SystemLab, HapticsLab, LocalAuthenticationLab, CameraLab, ImagePickerLab];
