@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { type ComponentType, type ReactNode, useRef } from 'react'
+import type { LogEntry } from '../runtime/index.ts'
 
 /**
  * Controls for plugin panels, so every panel looks like part of the shell.
@@ -127,9 +128,9 @@ export function TextField({
   )
 }
 
-export function Button({ children, onClick, title }: { children: ReactNode; onClick: () => void; title?: string }) {
+export function Button({ children, onClick, title, disabled = false }: { children: ReactNode; onClick: () => void; title?: string; disabled?: boolean }) {
   return (
-    <button type="button" className="wsp-button" onClick={onClick} title={title}>
+    <button type="button" className="wsp-button" onClick={onClick} title={title} disabled={disabled}>
       {children}
     </button>
   )
@@ -137,4 +138,165 @@ export function Button({ children, onClick, title }: { children: ReactNode; onCl
 
 export function Row({ children }: { children: ReactNode }) {
   return <div className="wsp-row">{children}</div>
+}
+
+/** A small button with only an icon; `title` is its tooltip and its accessible name. */
+export function IconButton({
+  icon: Icon,
+  title,
+  onClick,
+  disabled = false,
+}: {
+  icon: ComponentType<{ size?: number }>
+  title: string
+  onClick: () => void
+  disabled?: boolean
+}) {
+  return (
+    <button type="button" className="wsp-icon-button" title={title} aria-label={title} disabled={disabled} onClick={onClick}>
+      <Icon size={14} />
+    </button>
+  )
+}
+
+/** A button that opens the file chooser. */
+export function FileButton({
+  children,
+  accept,
+  multiple = false,
+  onFiles,
+  title,
+}: {
+  children: ReactNode
+  accept?: string
+  multiple?: boolean
+  onFiles: (files: File[]) => void
+  title?: string
+}) {
+  const input = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <button type="button" className="wsp-button" title={title} onClick={() => input.current?.click()}>
+        {children}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        hidden
+        accept={accept}
+        multiple={multiple}
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])]
+          event.target.value = ''
+          if (files.length > 0) {
+            onFiles(files)
+          }
+        }}
+      />
+    </>
+  )
+}
+
+/** A file's contents as a data URL. */
+export function readDataUrl(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(String(reader.result))
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(file)
+  })
+}
+
+export type Thumbnail = { id: string; src: string | null; label: string; badge?: string }
+
+/** A grid of square images, each with an optional corner badge and a remove button. */
+export function Thumbnails({
+  items,
+  onRemove,
+  removeLabel = 'Remove',
+  empty = 'None',
+}: {
+  items: Thumbnail[]
+  onRemove?: (id: string) => void
+  removeLabel?: string
+  empty?: string
+}) {
+  if (items.length === 0) {
+    return <div className="wsp-empty">{empty}</div>
+  }
+  return (
+    <div className="wsp-thumbnails">
+      {items.map((item) => (
+        <div key={item.id} className="wsp-thumbnail" title={item.label}>
+          {item.src !== null && <img src={item.src} alt={item.label} draggable={false} />}
+          {item.badge !== undefined && <span className="wsp-thumbnail-badge">{item.badge}</span>}
+          {onRemove !== undefined && (
+            <button type="button" className="wsp-thumbnail-remove" title={`${removeLabel} ${item.label}`} aria-label={`${removeLabel} ${item.label}`} onClick={() => onRemove(item.id)}>
+              ×
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * A row in a list: a title and a detail line, actions at the end, and what `children` holds (an editor) below it.
+ * Pressing the row calls `onPress`.
+ */
+export function ListItem({
+  title,
+  detail,
+  badge,
+  actions,
+  onPress,
+  selected = false,
+  children,
+}: {
+  title: ReactNode
+  detail?: ReactNode
+  badge?: string
+  actions?: ReactNode
+  onPress?: () => void
+  selected?: boolean
+  children?: ReactNode
+}) {
+  return (
+    <div className={selected ? 'wsp-item wsp-item-selected' : 'wsp-item'}>
+      <div className="wsp-item-row">
+        <button type="button" className="wsp-item-main" onClick={onPress} disabled={onPress === undefined} aria-expanded={onPress === undefined ? undefined : selected}>
+          <span className="wsp-item-title">
+            {title}
+            {badge !== undefined && <span className="wsp-badge">{badge}</span>}
+          </span>
+          {detail !== undefined && <span className="wsp-item-detail">{detail}</span>}
+        </button>
+        {actions !== undefined && <span className="wsp-item-actions">{actions}</span>}
+      </div>
+      {children !== undefined && children !== false && <div className="wsp-item-body">{children}</div>}
+    </div>
+  )
+}
+
+export function List({ children, empty = 'None' }: { children: ReactNode; empty?: string }) {
+  const hasItems = Array.isArray(children) ? children.flat().some((child) => child !== null && child !== false && child !== undefined) : children !== null && children !== false && children !== undefined
+  return <div className="wsp-list">{hasItems ? children : <div className="wsp-empty">{empty}</div>}</div>
+}
+
+/** What happened, newest first, with the time of each. */
+export function Log({ entries, empty = 'None' }: { entries: LogEntry[]; empty?: string }) {
+  if (entries.length === 0) {
+    return <div className="wsp-empty">{empty}</div>
+  }
+  return (
+    <ol className="wsp-log">
+      {[...entries].reverse().map((entry, index) => (
+        <li key={`${entry.time}-${index}`}>
+          <time>{new Date(entry.time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</time>
+          <span>{entry.text}</span>
+        </li>
+      ))}
+    </ol>
+  )
 }

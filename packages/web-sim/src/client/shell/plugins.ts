@@ -1,5 +1,5 @@
 import type { PluginContext, PluginState, ShellPlugin, StatusBarItems } from '../../plugin/types.ts'
-import type { PluginHost, SimState } from '../../runtime/index.ts'
+import type { Dialog, DialogResult, PluginHost, SimState } from '../../runtime/index.ts'
 
 type Side = 'app' | 'shell'
 
@@ -14,11 +14,13 @@ export class PluginStore implements PluginHost {
   private eventListeners = new Map<string, Set<(payload: unknown) => void>>()
   private readonly slug: string
   private readonly sim: () => SimState
+  private readonly answerDialog: (kind: Dialog['kind'], result: DialogResult) => number
 
-  constructor(plugins: ShellPlugin[], slug: string, sim: () => SimState) {
+  constructor(plugins: ShellPlugin[], slug: string, sim: () => SimState, answerDialog: (kind: Dialog['kind'], result: DialogResult) => number) {
     this.plugins = plugins
     this.slug = slug
     this.sim = sim
+    this.answerDialog = answerDialog
     for (const plugin of plugins) {
       const stored = plugin.persist === false ? null : read(this.key(plugin.id))
       // Stored state over the initial state, so fields a newer plugin adds get their defaults.
@@ -108,9 +110,11 @@ export class PluginStore implements PluginHost {
     return {
       state: () => this.states.get(plugin.id) as S,
       set: (patch) => this.set(plugin.id, patch),
+      subscribe: (listener) => this.subscribe(plugin.id, listener),
       emit: (event, payload) => this.emit(plugin.id, event, payload, 'shell'),
       on: (event, listener) => this.on(plugin.id, event, listener, 'shell'),
       sim: this.sim,
+      answerDialog: this.answerDialog,
     }
   }
 

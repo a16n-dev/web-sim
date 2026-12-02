@@ -1,9 +1,10 @@
 import { CodedError } from 'expo'
-import { type Ref, useEffect, useImperativeHandle, useRef, useState, useSyncExternalStore } from 'react'
+import { type Ref, useEffect, useImperativeHandle, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { StyleSheet, View } from 'react-native'
 // @ts-expect-error react-native-web's element factory has no types.
 import createElement from 'react-native-web/dist/exports/createElement'
-import { capturePhoto, dataUrlInfo, drawCameraFrame, getHost, getState, subscribe } from 'web-sim/runtime'
+import { capturePhoto, dataUrlInfo, drawCameraFrame, getHost, getState, plugin, subscribe } from 'web-sim/runtime'
+import { type CameraState, feedOf, INITIAL_CAMERA, type Scan } from '../../state.ts'
 
 type Facing = 'front' | 'back'
 
@@ -16,12 +17,25 @@ type PictureOptions = {
   onPictureSaved?: (picture: unknown) => void
 }
 
+type BarcodeEvent = {
+  type: string
+  data: string
+  raw: string
+  cornerPoints: { x: number; y: number }[]
+  bounds: { origin: { x: number; y: number }; size: { width: number; height: number } }
+}
+
 type Props = {
   facing?: Facing
   zoom?: number
   mirror?: boolean
   animateShutter?: boolean
   active?: boolean
+  enableTorch?: boolean
+  flashMode?: 'off' | 'on' | 'auto'
+  barcodeScannerEnabled?: boolean
+  barcodeScannerSettings?: { barcodeTypes?: string[] }
+  onBarcodeScanned?: (event: { nativeEvent: BarcodeEvent }) => void
   pointerEvents?: string
   style?: unknown
   children?: unknown
@@ -34,9 +48,35 @@ const PICTURE_SIZES = ['640x480', '1280x720', '1920x1080', '3024x4032']
 
 const Canvas = (props: Record<string, unknown>) => createElement('canvas', props)
 
+const camera = () => plugin<CameraState>('camera', INITIAL_CAMERA)
+
 /**
- * The camera preview on the simulated phone: a drawn scene in place of `getUserMedia`, black until the camera
- * permission is granted, as the device shows it. Pictures are the current frame.
+ * A barcode in the middle of the preview, in the module's event shape. The corner points come in each platform's
+ * order: iOS from the bottom left, Android from the top left.
+ */
+function barcodeEvent(scan: Scan, width: number, height: number): BarcodeEvent {
+  const size = Math.min(width, height) * 0.4
+  const x = (width - size) / 2
+  const y = (height - size) / 2
+  const [tl, tr, br, bl] = [
+    { x, y },
+    { x: x + size, y },
+    { x: x + size, y: y + size },
+    { x, y: y + size },
+  ]
+  return {
+    type: scan.type,
+    data: scan.data,
+    raw: scan.data,
+    cornerPoints: getState().device.platform === 'ios' ? [bl, br, tl, tr] : [tl, tr, br, bl],
+    bounds: { origin: { x, y }, size: { width: size, height: size } },
+  }
+}
+
+/**
+ * The camera preview on the simulated phone: the camera panel's feed in place of `getUserMedia`, black until the
+ * camera permission is granted, as the device shows it. Pictures are the current frame. The torch, flash and
+ * scanner the app sets show in the panel; barcodes the panel scans reach `onBarcodeScanned`.
  */
 export default function ExponentCamera({ facing = 'back', zoom = 0, mirror = false, animateShutter = true, active = true, ref, ...props }: Props) {
   const canvas = useRef<HTMLCanvasElement | null>(null)
@@ -44,6 +84,58 @@ export default function ExponentCamera({ facing = 'back', zoom = 0, mirror = fal
   const [shutter, setShutter] = useState(0)
   const granted = useSyncExternalStore(subscribe, () => getHost().getPermission('camera') === 'granted')
   const running = granted && active && !paused
+  const state = camera().use()
+  const image = facing === 'back' ? state.backImage : state.frontImage
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const feed = useMemo(() => feedOf(state, facing), [state[facing], image, state.code, facing])
+  const torch = running && (props.enableTorch ?? false)
+  const scanning = running && (props.barcodeScannerEnabled ?? false)
+  const scanned = useRef(props.onBarcodeScanned)
+  scanned.current = props.onBarcodeScanned
+  const barcodeTypes = props.barcodeScannerSettings?.barcodeTypes
+
+  // What the app's camera is doing, for the panel. Cleared when the preview goes, or the app's page with it.
+  useEffect(() => {
+    camera().set({ preview: running ? facing : null, scanning, torch, flash: props.flashMode ?? 'off' })
+  }, [running, facing, scanning, torch, props.flashMode])
+  useEffect(() => {
+    const clear = () => camera().set({ preview: null, scanning: false, torch: false })
+    window.addEventListener('pagehide', clear)
+    return () => {
+      window.removeEventListener('pagehide', clear)
+      clear()
+    }
+  }, [])
+
+  // Barcodes: the panel's scans, and the QR scene's code while it is in view.
+  useEffect(() => {
+    if (!scanning) {
+      return
+    }
+    const report = (scan: Scan): boolean => {
+      if (barcodeTypes !== undefined && barcodeTypes.length > 0 && !barcodeTypes.includes(scan.type)) {
+        return false
+      }
+      const element = canvas.current
+      scanned.current?.({ nativeEvent: barcodeEvent(scan, element?.clientWidth ?? 0, element?.clientHeight ?? 0) })
+      return true
+    }
+    const off = camera().on('scan', (payload) => {
+      if (report(payload as Scan)) {
+        camera().emit('scanned', payload)
+      }
+    })
+    const timer = setInterval(() => {
+      const current = camera().get()
+      if (current.autoScan && current[facing] === 'qr') {
+        report({ data: current.code, type: current.codeType })
+      }
+    }, 1000)
+    return () => {
+      off()
+      clearInterval(timer)
+    }
+  }, [scanning, facing, barcodeTypes?.join(',')])
 
   const { onCameraReady } = props
   useEffect(() => {
@@ -78,13 +170,13 @@ export default function ExponentCamera({ facing = 'back', zoom = 0, mirror = fal
           element.width = width
           element.height = height
         }
-        drawCameraFrame(element.getContext('2d')!, width, height, performance.now() / 1000, facing, zoom)
+        drawCameraFrame(element.getContext('2d')!, width, height, performance.now() / 1000, feed, { zoom, torch })
       }
       frame = requestAnimationFrame(draw)
     }
     draw()
     return () => cancelAnimationFrame(frame)
-  }, [granted, running, facing, zoom])
+  }, [granted, running, feed, zoom, torch])
 
   useImperativeHandle(
     ref,
@@ -100,7 +192,7 @@ export default function ExponentCamera({ facing = 'back', zoom = 0, mirror = fal
           setShutter((count) => count + 1)
         }
         const { device, orientation } = getState()
-        const photo = capturePhoto({ facing, orientation, mirror, quality: options.quality ?? 1, zoom })
+        const photo = capturePhoto({ facing, feed: feedOf(camera().get(), facing), orientation, mirror, quality: options.quality ?? 1, zoom, torch })
         const picture = {
           uri: photo.uri,
           width: photo.width,
@@ -140,7 +232,7 @@ export default function ExponentCamera({ facing = 'back', zoom = 0, mirror = fal
         return facing === 'back' ? ['Back Camera', 'Back Ultra Wide Camera'] : ['Front Camera']
       },
     }),
-    [granted, facing, mirror, zoom, animateShutter, props.onPictureSaved],
+    [granted, facing, mirror, zoom, torch, animateShutter, props.onPictureSaved],
   )
 
   return (

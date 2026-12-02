@@ -1,4 +1,4 @@
-import { defineOverrides } from '../../src/node/overrides/define.ts'
+import { defineOverrides } from '../../../../src/node/overrides/define.ts'
 
 export default defineOverrides('expo-contacts', [
   {

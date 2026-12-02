@@ -5,14 +5,15 @@ import {
   dataUrlInfo,
   getPermission,
   getState,
-  type LibraryPhoto,
-  libraryPhoto,
   type PermissionResponse,
-  photoDataUrl,
   platform,
+  plugin,
   requestPermission,
   showDialog,
 } from 'web-sim/runtime'
+import { type CameraState, feedsOf, INITIAL_CAMERA } from '../../../camera/state.ts'
+import { type LibraryPhoto, libraryAlbums, libraryPhoto, libraryPhotos, photoDataUrl } from '../../appLibrary.ts'
+import { photoThumbnail } from '../../library.ts'
 
 type MediaType = 'images' | 'videos' | 'livePhotos'
 
@@ -91,25 +92,27 @@ function asset(photo: CapturedPhoto, options: Options, source: { library?: Libra
 }
 
 /**
- * The image picker on the simulated phone. The library opens the system photo picker over the simulator's photos,
- * which needs no permission, as on iOS 14+ and Android's photo picker. The camera opens the system camera, which
- * needs the camera permission first, as the module requires.
+ * The image picker on the simulated phone. The library opens the system photo picker over the photos panel's library,
+ * which needs no permission, as on iOS 14+ and Android's photo picker. The camera opens the system camera on the
+ * camera panel's feeds, which needs the camera permission first, as the module requires.
  */
 export default {
   async launchImageLibraryAsync(options: Options = {}) {
     const multiple = options.allowsMultipleSelection ?? false
+    const library = libraryPhotos()
     const result = await showDialog({
       kind: 'photo-picker',
       multiple,
       limit: multiple ? (options.selectionLimit ?? 0) : 1,
       ordered: options.orderedSelection,
       mediaTypes: mediaTypes(options.mediaTypes),
+      photos: await Promise.all(library.map(async (photo) => ({ id: photo.id, filename: photo.filename, favorite: photo.favorite, thumbnail: await photoThumbnail(photo) }))),
+      albums: libraryAlbums().map(({ id, title, assetIds }) => ({ id, title, assetIds })),
     })
     if (result.button !== 1 || !result.selected?.length) {
       return { canceled: true, assets: null }
     }
-    const os = platform()
-    const photos = result.selected.map((id) => libraryPhoto(os, id)).filter((photo) => photo !== null)
+    const photos = result.selected.map((id) => libraryPhoto(id)).filter((photo) => photo !== null)
     const assets = await Promise.all(
       photos.map(async (library) => {
         const photo = await edited(await photoDataUrl(library, { quality: options.quality ?? 1 }), options)
@@ -125,7 +128,8 @@ export default {
         ? new CodedError('ERR_MISSING_CAMERA_PERMISSIONS', 'Missing camera or camera roll permission')
         : new CodedError('ERR_USER_REJECTED_PERMISSIONS', 'User rejected permissions')
     }
-    const result = await showDialog({ kind: 'camera', facing: options.cameraType ?? 'back' })
+    const camera = plugin<CameraState>('camera', INITIAL_CAMERA).get()
+    const result = await showDialog({ kind: 'camera', facing: options.cameraType ?? 'back', feeds: feedsOf(camera) })
     if (result.button !== 1 || result.photo === undefined) {
       return { canceled: true, assets: null }
     }

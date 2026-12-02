@@ -92,7 +92,7 @@ export class HostStore implements SimHost {
       orientation: stored?.orientation ?? 'portrait',
       appearance: stored?.appearance ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     }
-    this.plugins = new PluginStore(plugins, app.slug, () => this.state)
+    this.plugins = new PluginStore(plugins, app.slug, () => this.state, (kind, result) => this.answerDialogs(kind, result))
   }
 
   getState = (): SimState => this.state
@@ -165,6 +165,13 @@ export class HostStore implements SimHost {
       this.setUi({ dialogs: this.ui.dialogs.filter((candidate) => candidate !== queued) })
       queued.resolve(result)
     }
+  }
+
+  /** Answers every open dialog of a kind with `result`, as if the user had. Returns how many it answered. */
+  answerDialogs(kind: Dialog['kind'], result: DialogResult): number {
+    const open = this.ui.dialogs.filter((queued) => queued.dialog.kind === kind)
+    open.forEach((queued) => this.respondToDialog(queued.id, result))
+    return open.length
   }
 
   haptic = (kind: HapticKind): void => {

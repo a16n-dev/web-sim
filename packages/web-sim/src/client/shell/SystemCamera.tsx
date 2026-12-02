@@ -1,13 +1,13 @@
 import { Check, Fingerprint, RotateCcw, SwitchCamera, X, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { DialogResult, Orientation, Platform } from '../../runtime/index.ts'
-import { capturePhoto, drawCameraFrame, type CameraFacing, type CapturedPhoto } from '../../runtime/media.ts'
+import { capturePhoto, drawCameraFrame, type CameraFacing, type CameraFeed as Feed, type CapturedPhoto } from '../../runtime/media.ts'
 
 /**
- * The simulated camera feed on a canvas that fills its parent, redrawn every frame. The front camera's preview is
+ * A camera feed on a canvas that fills its parent, redrawn every frame. The front camera's preview is
  * mirrored, as phones show it.
  */
-export function CameraFeed({ facing, zoom = 0, paused = false }: { facing: CameraFacing; zoom?: number; paused?: boolean }) {
+export function CameraFeed({ facing, feed, zoom = 0, paused = false }: { facing: CameraFacing; feed: Feed; zoom?: number; paused?: boolean }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const element = canvas.current
@@ -24,13 +24,13 @@ export function CameraFeed({ facing, zoom = 0, paused = false }: { facing: Camer
           element.width = width
           element.height = height
         }
-        drawCameraFrame(element.getContext('2d')!, width, height, performance.now() / 1000, facing, zoom)
+        drawCameraFrame(element.getContext('2d')!, width, height, performance.now() / 1000, feed, { zoom })
       }
       frame = requestAnimationFrame(draw)
     }
     draw()
     return () => cancelAnimationFrame(frame)
-  }, [facing, zoom, paused])
+  }, [feed, zoom, paused])
   return <canvas ref={canvas} className="ws-camera-feed" style={{ transform: facing === 'front' ? 'scaleX(-1)' : undefined }} />
 }
 
@@ -41,11 +41,13 @@ export function CameraFeed({ facing, zoom = 0, paused = false }: { facing: Camer
 export function SystemCamera({
   platform,
   initialFacing,
+  feeds,
   orientation,
   respond,
 }: {
   platform: Platform
   initialFacing: CameraFacing
+  feeds: Record<CameraFacing, Feed>
   orientation: Orientation
   respond: (result: DialogResult) => void
 }) {
@@ -54,14 +56,14 @@ export function SystemCamera({
   const [shutter, setShutter] = useState(0)
   const take = () => {
     setShutter((count) => count + 1)
-    setPhoto(capturePhoto({ facing, orientation }))
+    setPhoto(capturePhoto({ facing, feed: feeds[facing], orientation }))
   }
   const flip = () => setFacing((current) => (current === 'back' ? 'front' : 'back'))
   const cancel = () => respond({ button: 0 })
   const use = () => photo && respond({ button: 1, photo })
   const view = (
     <div className="ws-camera-view">
-      {photo === null ? <CameraFeed facing={facing} /> : <img src={photo.uri} alt="" className="ws-camera-feed" draggable={false} />}
+      {photo === null ? <CameraFeed facing={facing} feed={feeds[facing]} /> : <img src={photo.uri} alt="" className="ws-camera-feed" draggable={false} />}
       {shutter > 0 && <div key={shutter} className="ws-camera-shutter" />}
     </div>
   )

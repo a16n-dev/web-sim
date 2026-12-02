@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import type { Platform } from '../devices/types.ts'
-import type { SimState } from '../runtime/index.ts'
+import type { Dialog, DialogResult, SimState } from '../runtime/index.ts'
 
 export type PluginState = Record<string, unknown>
 
@@ -11,11 +11,18 @@ export type PluginState = Record<string, unknown>
 export type PluginContext<S extends PluginState> = {
   state(): S
   set(patch: Partial<S>): void
+  /** Calls `listener` after each change to the state, from anywhere. Returns its removal. */
+  subscribe(listener: () => void): () => void
   /** Sends an event to the app's side: the overrides listening with `plugin(id).on(event, ...)`. */
   emit(event: string, payload?: unknown): void
   /** Listens to events the app's side sends with `plugin(id).emit(event, ...)`. */
   on(event: string, listener: (payload: unknown) => void): () => void
   sim(): SimState
+  /**
+   * Answers the open system dialogs of a kind as the user would, for actions that stand in for the user (a match on
+   * the biometric prompt). Returns how many it answered.
+   */
+  answerDialog(kind: Dialog['kind'], result: DialogResult): number
 }
 
 /** What plugins draw in the status bar. Later plugins' items win. */

@@ -1,11 +1,10 @@
 import { CodedError } from 'expo'
+import { getPermission, platform, requestPermission } from 'web-sim/runtime'
 import {
   createLibraryAlbum,
   deleteFromLibrary,
   deleteLibraryAlbums,
   editLibraryAlbum,
-  emitLibraryChange,
-  getPermission,
   type LibraryAlbum,
   libraryAlbums,
   type LibraryPhoto,
@@ -13,11 +12,9 @@ import {
   libraryPhotos,
   onLibraryChange,
   photoDataUrl,
-  platform,
-  requestPermission,
   saveToLibrary,
   setLibraryFavorite,
-} from 'web-sim/runtime'
+} from '../../appLibrary.ts'
 
 /**
  * The legacy `expo-media-library` API (`expo-media-library/legacy`) over the simulator's photo library, the same
@@ -42,7 +39,7 @@ function ensurePermission() {
 }
 
 function albumOf(id: string): LibraryAlbum {
-  const album = libraryAlbums(platform()).find((candidate) => candidate.id === id)
+  const album = libraryAlbums().find((candidate) => candidate.id === id)
   if (album === undefined) {
     throw new CodedError('E_ALBUM_NOT_FOUND', `Album ${id} not found`)
   }
@@ -50,7 +47,7 @@ function albumOf(id: string): LibraryAlbum {
 }
 
 function albumFor(photo: LibraryPhoto): string | undefined {
-  return libraryAlbums(platform()).find((album) => album.type === 'album' && album.assetIds.includes(photo.id))?.id
+  return libraryAlbums().find((album) => album.type === 'album' && album.assetIds.includes(photo.id))?.id
 }
 
 async function asset(photo: LibraryPhoto) {
@@ -70,7 +67,7 @@ async function asset(photo: LibraryPhoto) {
 }
 
 function album(album: LibraryAlbum) {
-  const photos = libraryPhotos(platform()).filter((photo) => album.assetIds.includes(photo.id))
+  const photos = libraryPhotos().filter((photo) => album.assetIds.includes(photo.id))
   return {
     id: album.id,
     title: album.title,
@@ -110,7 +107,7 @@ export default {
 
   async getAssetsAsync(options: AssetsOptions) {
     ensurePermission()
-    let photos = libraryPhotos(platform())
+    let photos = libraryPhotos()
     if (!options.mediaType.includes('photo') && !options.mediaType.includes('all')) {
       photos = []
     }
@@ -143,7 +140,7 @@ export default {
 
   async getAssetInfoAsync(id: string) {
     ensurePermission()
-    const photo = libraryPhoto(platform(), id)
+    const photo = libraryPhoto(id)
     if (photo === null) {
       throw new CodedError('E_ASSET_NOT_FOUND', `Asset ${id} not found`)
     }
@@ -160,52 +157,44 @@ export default {
 
   async createAssetAsync(localUri: string, albumId?: string) {
     ensurePermission()
-    const photo = await saveToLibrary(platform(), localUri)
-    if (albumId) {
-      editLibraryAlbum(albumId, { add: [photo.id] })
-    }
-    emitLibraryChange({ insertedAssets: [photo.id] })
-    return asset(photo)
+    return asset(await saveToLibrary(localUri, albumId || undefined))
   },
 
   async saveToLibraryAsync(localUri: string) {
     // Saving needs only add access, which the photo library permission covers here.
     ensurePermission()
-    const photo = await saveToLibrary(platform(), localUri)
-    emitLibraryChange({ insertedAssets: [photo.id] })
+    const photo = await saveToLibrary(localUri)
   },
 
   async deleteAssetsAsync(ids: string[]) {
     ensurePermission()
     deleteFromLibrary(ids)
-    emitLibraryChange({ deletedAssets: ids })
     return true
   },
 
   async setAssetFavoriteAsync(id: string, isFavorite: boolean) {
     ensurePermission()
     setLibraryFavorite(id, isFavorite)
-    emitLibraryChange({ updatedAssets: [id] })
   },
 
   async getAlbumsAsync({ includeSmartAlbums = false }: { includeSmartAlbums?: boolean } = {}) {
     ensurePermission()
-    return libraryAlbums(platform())
+    return libraryAlbums()
       .filter((candidate) => includeSmartAlbums || candidate.type === 'album')
       .map(album)
   },
 
   async getAlbumAsync(title: string) {
     ensurePermission()
-    const found = libraryAlbums(platform()).find((candidate) => candidate.title === title)
+    const found = libraryAlbums().find((candidate) => candidate.title === title)
     return found === undefined ? null : album(found)
   },
 
   async createAlbumAsync(title: string, assetId?: string, ...rest: unknown[]) {
     ensurePermission()
     const initialUri = rest.find((value): value is string => typeof value === 'string')
-    const ids = assetId ? [assetId] : initialUri ? [(await saveToLibrary(platform(), initialUri)).id] : []
-    return album(createLibraryAlbum(platform(), title, ids))
+    const ids = assetId ? [assetId] : initialUri ? [(await saveToLibrary(initialUri)).id] : []
+    return album(createLibraryAlbum(title, ids))
   },
 
   async deleteAlbumsAsync(ids: string[], deleteAssets = false) {

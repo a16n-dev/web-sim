@@ -1,14 +1,13 @@
 import { Check, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import type { Dialog, DialogResult, Platform } from '../../runtime/index.ts'
-import { libraryAlbums, libraryPhotos, photoThumbnail, type LibraryPhoto } from '../../runtime/media.ts'
+import type { Dialog, DialogResult, PickerPhoto, Platform } from '../../runtime/index.ts'
 
 type PickerDialog = Extract<Dialog, { kind: 'photo-picker' }>
 
-type Album = { id: string; title: string; photos: LibraryPhoto[] }
+type Album = { id: string; title: string; photos: PickerPhoto[] }
 
 /**
- * The system photo picker over the simulated library: iOS's PHPicker sheet, or Android's photo picker. A single pick
+ * The system photo picker over the library the dialog brings: iOS's PHPicker sheet, or Android's photo picker. A single pick
  * returns on the first tap; a multiple pick returns with Add.
  */
 export function PhotoPicker({
@@ -25,21 +24,21 @@ export function PhotoPicker({
   const [tab, setTab] = useState<'photos' | 'albums'>('photos')
   const [albumId, setAlbumId] = useState<string | null>(null)
   const [selected, setSelected] = useState<string[]>([])
-  const { photos, thumbnails, albums } = useMemo(() => {
+  const { photos, albums } = useMemo(() => {
     // The library holds photos only, so a videos-only pick finds nothing.
-    const all = dialog.mediaTypes.some((type) => type !== 'videos') ? libraryPhotos(platform) : []
+    const all = dialog.mediaTypes.some((type) => type !== 'videos') ? dialog.photos : []
     const byId = new Map(all.map((photo) => [photo.id, photo]))
     // The library's albums; Android's picker adds Favorites to its folders.
     const albums: Album[] = [
       ...(platform === 'android' ? [{ id: 'favorites', title: 'Favorites', photos: all.filter((photo) => photo.favorite) }] : []),
-      ...libraryAlbums(platform).map((album) => ({
+      ...dialog.albums.map((album) => ({
         id: album.id,
         title: album.title,
         photos: album.assetIds.map((id) => byId.get(id)).filter((photo) => photo !== undefined),
       })),
     ]
-    return { photos: all, thumbnails: new Map(all.map((photo) => [photo.id, photoThumbnail(photo)])), albums }
-  }, [dialog.mediaTypes, platform])
+    return { photos: all, albums }
+  }, [dialog, platform])
   const album = albums.find((candidate) => candidate.id === albumId)
   const shown = album?.photos ?? photos
   const limit = dialog.multiple ? dialog.limit : 1
@@ -72,7 +71,7 @@ export function PhotoPicker({
               aria-pressed={index >= 0}
               onClick={() => toggle(photo.id)}
             >
-              <img src={thumbnails.get(photo.id)} alt="" draggable={false} />
+              <img src={photo.thumbnail} alt="" draggable={false} />
               {dialog.multiple && (
                 <span className="ws-picker-badge">{index >= 0 ? (dialog.ordered ? index + 1 : <Check size={12} strokeWidth={3.5} />) : null}</span>
               )}
@@ -95,7 +94,7 @@ export function PhotoPicker({
           }}
         >
           <span className="ws-picker-album-cover">
-            {album.photos[0] !== undefined && <img src={thumbnails.get(album.photos[0].id)} alt="" draggable={false} />}
+            {album.photos[0] !== undefined && <img src={album.photos[0].thumbnail} alt="" draggable={false} />}
           </span>
           <span className="ws-picker-album-title">{album.title}</span>
           <span className="ws-picker-album-count">{album.photos.length}</span>

@@ -1,5 +1,5 @@
-import { defineOverrides } from '../../src/node/overrides/define.ts'
-import { simulatedPlatform } from '../../src/node/overrides/platformPatch.ts'
+import { defineOverrides } from '../../../../src/node/overrides/define.ts'
+import { simulatedPlatform } from '../../../../src/node/overrides/platformPatch.ts'
 
 export default defineOverrides('expo-calendar', [
   {
