@@ -1,4 +1,4 @@
-import { plugin } from 'web-sim/runtime'
+import { plugin, realNow } from 'web-sim/runtime'
 import { INITIAL_KEEP_AWAKE, type KeepAwakeState } from '../../state.ts'
 
 const keepAwake = () => plugin<KeepAwakeState>('keep-awake', INITIAL_KEEP_AWAKE)
@@ -14,14 +14,14 @@ export default {
   async activate(tag: string) {
     const { tags } = keepAwake().get()
     if (!tags.includes(tag)) {
-      keepAwake().set({ tags: [...tags, tag], screen: 'on', idleSince: Date.now() })
+      keepAwake().set({ tags: [...tags, tag], screen: 'on', idleSince: realNow() })
     }
   },
   async deactivate(tag: string) {
     const { tags } = keepAwake().get()
     if (tags.includes(tag)) {
       // The idle timer starts again from the release.
-      keepAwake().set({ tags: tags.filter((held) => held !== tag), idleSince: Date.now() })
+      keepAwake().set({ tags: tags.filter((held) => held !== tag), idleSince: realNow() })
     }
   },
 }

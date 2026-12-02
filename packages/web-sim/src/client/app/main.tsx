@@ -1,3 +1,5 @@
+// First, so the event log has the app's console from its first line.
+import { reportCrash } from './console.ts'
 import './appFocus.ts'
 import './appDocument.ts'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
@@ -52,7 +54,8 @@ class CrashReport extends Component<{ children: ReactNode }, CrashReportState> {
     return { error }
   }
 
-  componentDidCatch(_: Error, info: ErrorInfo) {
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    reportCrash(error, info.componentStack ?? undefined)
     this.setState({ componentStack: info.componentStack ?? '' })
   }
 
@@ -87,6 +90,7 @@ function CrashScreen({ text }: { text: string }) {
 }
 
 start().catch((error: unknown) => {
+  reportCrash(error)
   const message = error instanceof Error ? `${error.message}\n\n${error.stack ?? ''}` : String(error)
   createRoot(rootElement).render(<CrashScreen text={message} />)
   throw error

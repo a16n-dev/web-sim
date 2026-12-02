@@ -148,6 +148,9 @@ packages/web-sim/plugins/battery/
   `set(patch)`, `watch((next, previous) => ...)` for listeners, `use()` in components, and `emit` / `on` for events
   that aren't state (a shake, a scanned barcode). An override's relative imports find files beside it first, so it
   can import the plugin's `state.ts`.
+- **Time**: the phone's clock is the clock plugin's, so a plugin reads it with `phoneNow()` from `web-sim/runtime`
+  (and `phoneTimeZone()`), never `Date.now()` in the shell, which is the computer's. A time the shell and the app
+  both compare (a shake's end, the screen's last press) is real time: `realNow()`, which the clock leaves alone.
 - **The CLI** drives the open simulator tab through the dev server:
 
   ```sh
@@ -156,10 +159,32 @@ packages/web-sim/plugins/battery/
   web-sim set battery level=0.15 power=charging    # values parse as JSON when they can
   web-sim set sim device=pixel-9 appearance=dark   # 'sim' is the simulator itself
   web-sim run battery animate '{"to":0.05,"seconds":5}'
+  web-sim run clock set '{"time":"2026-12-25T08:00"}'   # in the phone's time zone
+  web-sim run clock advance '{"hours":1}'
   ```
 
-  It posts to `/__web-sim/control`, which relays over Vite's websocket to the tab (`src/node/control.ts`,
+  It posts to `/__web-sim/control`, which relays over Vite's websocket to the tab used last (`src/node/control.ts`,
   `src/client/shell/control.ts`). Tests can post there directly.
+- **The event log** records what happens in the simulator: launches, device and orientation changes, dialogs and
+  their answers, banners, every plugin state change and action (debug level), the app's network requests, its
+  console and uncaught errors, and every CLI command. Each event says who caused it (`app`, `user`, `cli`, `system`)
+  and, for what a command or action changed, which one (`cause`). The dev server keeps it, in memory and in
+  `node_modules/.cache/web-sim/<port>/events.jsonl`, so it outlives the tab:
+
+  ```sh
+  web-sim logs                                     # the newest 50, debug left out
+  web-sim logs network --where 'status>=400'       # a kind glob; naming one shows debug too
+  web-sim logs console --run current               # the app's console since its last launch
+  web-sim logs --span cli-3-mx5nxvl2               # a command or request and everything it caused
+  web-sim logs -f --json                           # follow, one JSON event per line
+  web-sim run notifications push '{"title":"Hi"}' && web-sim wait ui.banner.shown   # exits 1 after --timeout
+  ```
+
+  Overrides log with `log(kind, summary, data?)` from `web-sim/runtime`, or `plugin(id).log(...)`; plugin actions
+  and setup with `context.log(...)`. A plugin's `logState` sets the level of its state changes (or `false`), and
+  `logIgnore` leaves out keys that change many times a second. Network bodies are kept only with the network
+  panel's "Log bodies" (`web-sim set network captureBodies=true`); credentials in headers never are. The design is in
+  [docs/event-log.md](docs/event-log.md).
 - **Your own plugins** go in `web-sim.config.ts`: `plugins: [definePlugin({...})]`, paths relative to the config.
   One named like a built-in replaces it; `disablePlugins: ['battery']` leaves one out.
 
@@ -168,7 +193,7 @@ Built in:
 | Plugin | Panel | Drives |
 | --- | --- | --- |
 | `battery` | Level, unplugged / charging / full, Low Power Mode, Android battery optimisation | `expo-battery` and its listeners; the status bar's battery. Action `animate {to, seconds}` |
-| `network` | Wi-Fi / cellular / none, internet reachable, airplane mode, latency, IP address | `expo-network` and its listener; the status bar; the app's `fetch` and XHR fail offline and wait out the latency. Actions `offline`, `online` |
+| `network` | Wi-Fi / cellular / none, internet reachable, airplane mode, latency, IP address, log bodies | `expo-network` and its listener; the status bar; the app's `fetch` and XHR fail offline and wait out the latency, and are logged (`network.request`, `.response`, `.failed`). Actions `offline`, `online` |
 | `brightness` | System level, Android automatic / manual, the level the app set, the screen's level | `expo-brightness` and its listener; dims the drawn screen; the app's Android window brightness lasts until it restarts or restores it. Action `restore` |
 | `keep-awake` | Whether the app keeps the screen awake and its tags, auto-lock (never to 5 min), screen on / dimmed / off | `expo-keep-awake` without the browser's Wake Lock; with no tag held, the screen dims at the timeout then goes black until a press. Actions `wake`, `lock` |
 | `location` | Location services, preset places (Apple Park, Googleplex, six cities), latitude, longitude, accuracy, altitude, heading, speed, a route player (walk, city drive, freeway) with progress | `expo-location`'s fixes, `watchPositionAsync` (`distanceInterval`, Android `timeInterval`), `watchHeadingAsync`, services disabled errors, geocoding from the presets. Actions `goTo {latitude, longitude, speed?}`, `route {points, speed, loop?} \| {preset}`, `pause`, `resume`, `stop` |
@@ -181,6 +206,7 @@ Built in:
 | `notifications` | Scheduled and delivered notifications, the badge, push tokens, a remote push composer | `expo-notifications`: timers, banners per `setNotificationHandler`, listeners, categories, Android channels. Actions `push {title, body, data?, badge?}`, `fire`, `fireAll`, `cancel`, `dismiss`, `clearBadge` |
 | `clipboard` | The phone's pasteboard (text, HTML, image, URL), iOS's paste prompt | `expo-clipboard` and its listener, never the computer's clipboard unless asked. Actions `copy {text}`, `clear`, `pasteFromComputer`, `copyToComputer` |
 | `locale` | Languages, region, time zone, 12 / 24-hour clock, measurement system, temperature unit, first weekday | `expo-localization`, `useLocales` and `useCalendars`; the app's `Date` and `Intl` follow the time zone and language |
+| `clock` | The phone's date and time, set from a picker; freeze and resume, +1 hour, +1 day, speed (1× to 3600×), reset to real time | The app's `Date.now()`, `new Date()` and `Date()`, with the locale plugin's time zone; the status bar's time, in the phone's zone and 12 / 24-hour clock; notification triggers (a date the clock jumps past fires) and the calendar's today. Timers, `performance.now` and animation frames keep real time. Actions `set {time}` (ms, or ISO; without an offset, in the phone's zone), `advance {ms?, seconds?, minutes?, hours?, days?}`, `freeze`, `resume`, `rate {rate}`, `reset` |
 | `storage` | The keychain's items and the app's files, browsed and edited | `expo-secure-store` and `expo-file-system` (File/Directory and legacy). Actions `setSecureItem`, `deleteSecureItem`, `writeFile`, `readFile`, `deleteFile`, `clear` |
 | `permissions` | Each permission the app's packages ask for: not asked / granted / denied | Every module's permission checks and prompts. Actions `reset`, `grantAll` |
 | `keyboard` | Show on focus (off is a hardware keyboard), suggestions, Android number row, typing speed; the focused field and keyboard; Type and Dismiss | The on-screen keyboard over the app when a field focuses: iOS 26 or Gboard, light and dark, portrait and landscape; the computer's keys light the matching key. React Native's `Keyboard` events (iOS `Will`/`Did`, Android `Did`), `dismiss`, `isVisible`, `metrics`, `KeyboardAvoidingView`, ScrollView `keyboardShouldPersistTaps`, `react-native-keyboard-controller`. Actions `type {text, speed?}`, `dismiss`, `press {key}` |

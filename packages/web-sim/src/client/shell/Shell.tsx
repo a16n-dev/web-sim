@@ -10,6 +10,7 @@ import { POPOUT_PADDING, usePopout } from './popout.ts'
 import { PluginOverlays } from './PluginOverlays.tsx'
 import { PluginPanels } from './PluginPanels.tsx'
 import { ResizeHandles, SizeFields } from './Resizer.tsx'
+import { useStatusTime } from './statusTime.ts'
 import { SystemBars } from './SystemBars.tsx'
 import { HapticIndicator, SystemOverlay } from './SystemOverlay.tsx'
 
@@ -25,6 +26,7 @@ export function Shell({ host }: { host: HostStore }) {
   const ui = useSyncExternalStore(host.subscribe, host.getUi)
   const pluginVersion = useSyncExternalStore(host.plugins.subscribeAll, () => host.plugins.version)
   const statusItems = useMemo(() => host.plugins.statusBarItems(state), [host, state, pluginVersion])
+  const statusTime = useStatusTime(host.plugins)
   const screenEffect = useMemo(() => host.plugins.screenEffect(state), [host, state, pluginVersion])
   const { device, orientation, appearance } = state
   const readyPlatform = usePlatformReady(device.platform)
@@ -199,6 +201,7 @@ export function Shell({ host }: { host: HostStore }) {
           navigationHidden={ui.navigationBar.hidden}
           statusBarHidden={statusBar.hidden}
           items={statusItems}
+          time={statusTime}
           onBack={back}
         />
         <SystemOverlay

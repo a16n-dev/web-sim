@@ -8,6 +8,7 @@ import { DEVICES } from '../src/devices/catalog.ts'
 import { diagnose, printDiagnosis } from '../src/node/doctor.ts'
 import { CONTROL_PATH, type ControlCommand } from '../src/node/control.ts'
 import { loadConfig } from '../src/node/config.ts'
+import { isCliError, logsCommand, waitCommand } from '../src/node/events/cli.ts'
 import { DEFAULT_PORT, loadContext, runDevServer } from '../src/node/server.ts'
 
 const HELP = `web-sim — a React Native device simulator in a Chrome tab
@@ -32,7 +33,31 @@ Controlling the open simulator tab (the dev server must be running):
                      web-sim set sim device=iphone-resizable width=430 height=700
   run <plugin> <action> [json]
                    Run a plugin's action: web-sim run battery animate '{"to":0.05,"seconds":5}'
+                     web-sim run clock set '{"time":"2026-12-25T08:00"}'
+                     web-sim run clock advance '{"hours":1}'
     --port <n>       The dev server's port
+
+The event log (kept by the dev server, also after the tab closes):
+  logs [kind...]   The newest events. A kind is a glob: network (network.*), 'ui.dialog.*', console, '*.state'.
+                   Without a kind, debug events (state changes, console.debug) are left out.
+    --level <l>      The lowest level: debug, info, warn, error
+    --since <t>      An event id, a time back from now (30s, 5m, 2h), or now (also --until)
+    --run <r>        current, previous, or a run's number (each app launch or reload is a run)
+    --actor <a>      app, user, cli, system (comma-separated)
+    --span <s>       One request, dialog, command or action, and what it caused
+    --where <cond>   path<op>value on the event's data, repeatable: --where 'status>=400' --where url~/api
+                     (operators = != > >= < <= ~)
+    --text <t>       Text in the summary or the data
+    --limit <n>      How many, newest last (default 50)
+    -f, --follow     Keep printing new events
+    --json           One JSON event per line
+    --kinds          The kinds seen so far, with counts
+    --clear          Empty the log
+  wait <kind>      Wait for a matching event, print it and exit 0; exit 1 at the timeout. Takes the same filters,
+                   and also an event that came since the last CLI command, so this holds even if the banner won:
+                     web-sim run notifications push '{"title":"Hi"}' && web-sim wait ui.banner.shown
+    --timeout <t>    Default 10s
+    --since now      Only events from now on
 
 Options:
   --root <dir>     The app's directory (default: the current directory)
@@ -47,6 +72,20 @@ const { positionals, values } = parseArgs({
     all: { type: 'boolean' },
     root: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
+    level: { type: 'string' },
+    since: { type: 'string' },
+    until: { type: 'string' },
+    run: { type: 'string' },
+    actor: { type: 'string' },
+    span: { type: 'string' },
+    where: { type: 'string', multiple: true },
+    text: { type: 'string' },
+    limit: { type: 'string' },
+    json: { type: 'boolean' },
+    follow: { type: 'boolean', short: 'f' },
+    kinds: { type: 'boolean' },
+    clear: { type: 'boolean' },
+    timeout: { type: 'string' },
   },
 })
 
@@ -113,6 +152,22 @@ switch (command) {
     await control({ type: 'run', plugin, action, args: args === undefined ? undefined : parseValue(args) })
     break
   }
+  case 'logs':
+  case 'wait':
+    try {
+      const base = `http://localhost:${await devServerPort()}`
+      if (command === 'logs') {
+        await logsCommand(base, positionals.slice(1), values)
+      } else if (!(await waitCommand(base, positionals.slice(1), values))) {
+        process.exitCode = 1
+      }
+    } catch (error) {
+      if (!isCliError(error)) {
+        throw error
+      }
+      fail(error.message)
+    }
+    break
   default:
     console.log(HELP)
     process.exitCode = command === undefined || values.help ? 0 : 1
@@ -131,14 +186,20 @@ function fail(message: string): never {
   process.exit(1)
 }
 
+/** The dev server's port: --port, else the config's, else the default. */
+async function devServerPort(): Promise<number> {
+  return values.port !== undefined ? Number(values.port) : ((await loadConfig(root)).config.port ?? DEFAULT_PORT)
+}
+
 /** Sends a command to the dev server, which relays it to the simulator tab, and prints the answer as JSON. */
+
 async function control(command: ControlCommand): Promise<void> {
-  const port = values.port !== undefined ? Number(values.port) : ((await loadConfig(root)).config.port ?? DEFAULT_PORT)
+  const serverPort = await devServerPort()
   let response: Response
   try {
-    response = await fetch(`http://localhost:${port}${CONTROL_PATH}`, { method: 'POST', body: JSON.stringify(command) })
+    response = await fetch(`http://localhost:${serverPort}${CONTROL_PATH}`, { method: 'POST', body: JSON.stringify(command) })
   } catch {
-    fail(`No web-sim dev server on port ${port}. Start one with 'web-sim dev', or pass --port.`)
+    fail(`No web-sim dev server on port ${serverPort}. Start one with 'web-sim dev', or pass --port.`)
   }
   const reply = (await response.json()) as { ok: boolean; result?: unknown; error?: string }
   if (!reply.ok) {

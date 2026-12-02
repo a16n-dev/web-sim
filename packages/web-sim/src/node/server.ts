@@ -12,6 +12,7 @@ import { overridesEsbuild, overridesPlugin } from './overrides/plugin.ts'
 import { OverrideRegistry } from './overrides/registry.ts'
 import { BUILT_IN_OVERRIDES, BUILT_IN_PLUGINS, CLIENT_ENTRY, PACKAGE_ROOT, SHELL_API_ENTRY } from './paths.ts'
 import { controlChannel } from './control.ts'
+import { EventStore, eventsChannel } from './events/store.ts'
 import { type LoadedPlugin, loadPlugins } from './plugins.ts'
 import { PlatformScope } from './platform.ts'
 
@@ -59,7 +60,12 @@ export async function loadContext(projectRoot: string): Promise<SimContext> {
   return { project, registry, scope, plugins }
 }
 
-export async function createSimServer(context: SimContext, port: number): Promise<ViteDevServer> {
+/** Where a dev server keeps its event log: one directory per port, as Vite keeps one pre-bundle per port. */
+export function eventsDir(projectRoot: string, port: number): string {
+  return path.join(projectRoot, 'node_modules', '.cache', 'web-sim', String(port))
+}
+
+export async function createSimServer(context: SimContext, port: number, events = new EventStore(eventsDir(context.project.root, port))): Promise<ViteDevServer> {
   const { project, registry, scope, plugins } = context
   const { config } = project
   const devices = [...DEVICES, ...(config.devices ?? [])]
@@ -92,7 +98,8 @@ export async function createSimServer(context: SimContext, port: number): Promis
     clearScreen: false,
     plugins: [
       appPage(project, { devices, defaultDevice, plugins }),
-      controlChannel(),
+      controlChannel(events),
+      eventsChannel(events),
       ...plugins.flatMap((plugin) => plugin.vite ?? []),
       scope.vitePlugin(),
       overridesPlugin(registry),
@@ -133,6 +140,10 @@ export async function createSimServer(context: SimContext, port: number): Promis
       port,
       strictPort: true,
       fs: { allow: [searchForWorkspaceRoot(project.root), PACKAGE_ROOT] },
+      // DevTools skips web-sim's own frames, so a console.log the app makes points at the app, not at the wrapper that
+      // logs it. A linked install of web-sim resolves outside node_modules, which Vite's default misses.
+      sourcemapIgnoreList: (sourcePath, sourcemapPath) =>
+        sourcePath.includes('node_modules') || path.resolve(path.dirname(sourcemapPath), sourcePath).startsWith(PACKAGE_ROOT),
     },
   }
   const server = await createServer(config.vite ? mergeConfig(vite, config.vite) : vite)
@@ -166,7 +177,9 @@ function platformChannel(scope: PlatformScope): Plugin {
 export async function runDevServer(projectRoot: string, options: { port?: number }): Promise<void> {
   let context = await loadContext(projectRoot)
   const port = options.port ?? context.project.config.port ?? DEFAULT_PORT
-  let server = await createSimServer(context, port)
+  // One log for the life of the process, across the restarts below.
+  const events = new EventStore(eventsDir(projectRoot, port))
+  let server = await createSimServer(context, port, events)
   printBanner(context, port)
 
   const watched = [
@@ -188,7 +201,7 @@ export async function runDevServer(projectRoot: string, options: { port?: number
         try {
           context = await loadContext(projectRoot)
           context.scope.platform = platform
-          server = await createSimServer(context, port)
+          server = await createSimServer(context, port, events)
         } catch (error) {
           console.error(error)
         }

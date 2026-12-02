@@ -1,5 +1,6 @@
 import type { ControlCommand, ControlReply } from '../../node/control.ts'
 import type { Appearance, Orientation } from '../../devices/types.ts'
+import type { Origin } from './events.ts'
 import type { HostStore } from './host.ts'
 
 /**
@@ -10,10 +11,19 @@ export function listenForControl(host: HostStore): void {
   if (hot === undefined) {
     return
   }
-  hot.on('web-sim:control', async ({ id, command }: { id: number; command: ControlCommand }) => {
+  // The server sends each command to one tab, the one used last, so a command runs once however many tabs are open.
+  const announce = () => hot.send('web-sim:shell', { tab: host.events.tab })
+  announce()
+  hot.on('vite:ws:connect', announce)
+  window.addEventListener('focus', announce)
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && announce())
+  // Events still waiting for their batch go before the page does.
+  window.addEventListener('pagehide', host.events.flush)
+
+  hot.on('web-sim:control', async ({ id, command, cause }: { id: number; command: ControlCommand; cause?: string }) => {
     let reply: ControlReply
     try {
-      reply = { id, ok: true, result: await perform(host, command) }
+      reply = { id, ok: true, result: await perform(host, command, { actor: 'cli', cause }) }
     } catch (error) {
       reply = { id, ok: false, error: error instanceof Error ? error.message : String(error) }
     }
@@ -26,7 +36,7 @@ function simState(host: HostStore) {
   return { device: device.id, platform: device.platform, orientation, appearance, width: device.screen.width, height: device.screen.height }
 }
 
-async function perform(host: HostStore, command: ControlCommand): Promise<unknown> {
+async function perform(host: HostStore, command: ControlCommand, origin: Origin): Promise<unknown> {
   const { plugins } = host
   switch (command.type) {
     case 'plugins':
@@ -56,26 +66,26 @@ async function perform(host: HostStore, command: ControlCommand): Promise<unknow
           if (!host.devices.some((candidate) => candidate.id === device)) {
             throw new Error(`No device '${device}'. Devices: ${host.devices.map((candidate) => candidate.id).join(', ')}`)
           }
-          host.setDevice(device)
+          host.setDevice(device, origin)
         }
         if (orientation !== undefined) {
-          host.setOrientation(orientation)
+          host.setOrientation(orientation, origin)
         }
         if (appearance !== undefined) {
-          host.setAppearance(appearance)
+          host.setAppearance(appearance, origin)
         }
         if (width !== undefined || height !== undefined) {
           const { screen, resizable } = host.getState().device
           if (resizable === undefined) {
             throw new Error(`${host.getState().device.id} has a fixed size. Resizable devices: ${host.devices.filter((candidate) => candidate.resizable).map((candidate) => candidate.id).join(', ')}`)
           }
-          host.setScreenSize({ width: width ?? screen.width, height: height ?? screen.height })
+          host.setScreenSize({ width: width ?? screen.width, height: height ?? screen.height }, origin)
         }
         return simState(host)
       }
-      plugins.set(command.plugin, command.patch)
+      plugins.set(command.plugin, command.patch, origin)
       return plugins.get(command.plugin)
     case 'run':
-      return await plugins.run(command.plugin, command.action, command.args)
+      return await plugins.run(command.plugin, command.action, command.args, origin)
   }
 }

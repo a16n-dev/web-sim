@@ -1,5 +1,5 @@
 import { CodedError } from 'expo'
-import { getPermission, permissionResponse, platform, type PermissionResponse, plugin, requestPermission } from 'web-sim/runtime'
+import { getPermission, permissionResponse, platform, type PermissionResponse, plugin, realNow, requestPermission } from 'web-sim/runtime'
 import { distance } from '../../geo.ts'
 import { type Place, PLACES } from '../../places.ts'
 import { currentPosition, INITIAL_LOCATION, type LocationState } from '../../state.ts'
@@ -140,19 +140,19 @@ export default {
     const interval = Math.max(options.timeInterval ?? 5000, android ? 1000 : 0)
     let last = { at: 0, position: currentPosition(location().get(), platform()) }
     const emit = (state: LocationState) => {
-      last = { at: Date.now(), position: currentPosition(state, platform()) }
+      last = { at: realNow(), position: currentPosition(state, platform()) }
       LocationEventEmitter.emit('Expo.locationChanged', { watchId, location: report(state) })
     }
     const first = setTimeout(() => emit(location().get()), 0)
     const stopWatching = location().watch((next) => {
       const position = currentPosition(next, platform())
       const moved = JSON.stringify(position) !== JSON.stringify(last.position) && distance(last.position, position) >= minDistance
-      const waited = !android || Date.now() - last.at >= interval
+      const waited = !android || realNow() - last.at >= interval
       if (canReport(next) && moved && waited) {
         emit(next)
       }
     })
-    const repeat = android ? setInterval(() => canReport(location().get()) && Date.now() - last.at >= interval && emit(location().get()), interval) : undefined
+    const repeat = android ? setInterval(() => canReport(location().get()) && realNow() - last.at >= interval && emit(location().get()), interval) : undefined
     removeWatch(watchId)
     watches().set(watchId, () => {
       clearTimeout(first)
