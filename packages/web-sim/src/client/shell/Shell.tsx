@@ -16,6 +16,7 @@ import { useBackdropTone } from './backdrop.ts'
 import { SystemBars } from './SystemBars.tsx'
 import { SystemOverlay } from './SystemOverlay.tsx'
 import { LogButton, LogDrawer } from './LogDrawer.tsx'
+import { CookiesButton } from './Cookies.tsx'
 
 const PATH_KEY = 'web-sim:app-path'
 const STAGE_PADDING = 48
@@ -290,7 +291,6 @@ export function Shell({ host }: { host: HostStore }) {
           >
             <PictureInPictureIcon size={16} />
           </IconButton>
-          <LogButton tab={host.events.tab} open={logOpen} onToggle={toggleLog} />
           {hasPanels && (
             <IconButton
               label={panelsOpen ? 'Hide panels' : 'Show panels'}
@@ -304,15 +304,22 @@ export function Shell({ host }: { host: HostStore }) {
             </IconButton>
           )}
         </div>
-        <div className="ws-toolbar-meta">
-          {device.resizable !== undefined ? (
-            <SizeFields size={screen} onResize={resize} />
-          ) : (
-            <>
-              {device.screen.width} × {device.screen.height}
-            </>
-          )}{' '}
-          @{device.pixelRatio}x
+        <div className="ws-toolbar-end">
+          <div className="ws-toolbar-meta">
+            {device.resizable !== undefined ? (
+              <SizeFields size={screen} onResize={resize} />
+            ) : (
+              <>
+                {device.screen.width} × {device.screen.height}
+              </>
+            )}{' '}
+            @{device.pixelRatio}x
+          </div>
+          {/* The developer's tools, apart from the phone's own controls: what the app's requests left, and the log. */}
+          <div className="ws-toolbar-group" role="group" aria-label="Developer tools">
+            <CookiesButton host={host} />
+            <LogButton tab={host.events.tab} open={logOpen} onToggle={toggleLog} />
+          </div>
         </div>
       </header>
       <div className="ws-body">
