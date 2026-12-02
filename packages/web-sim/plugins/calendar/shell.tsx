@@ -1,5 +1,6 @@
 import { CalendarDays, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { phoneNow } from 'web-sim/runtime'
 import { Button, defineShellPlugin, Field, IconButton, List, ListItem, Log, Row, TextField, type PluginContext } from 'web-sim/shell'
 import { type CalendarState, calendarStore, type EventRecord, INITIAL_CALENDAR, newEvent } from './calendar.ts'
 
@@ -18,7 +19,7 @@ function local(iso: string): string {
 }
 
 function apply(event: EventRecord, edit: Edit): EventRecord {
-  const next = { ...event, lastModifiedDate: new Date().toISOString() }
+  const next = { ...event, lastModifiedDate: new Date(phoneNow()).toISOString() }
   if (edit.title !== undefined) {
     next.title = edit.title
   }
@@ -53,13 +54,13 @@ export default defineShellPlugin<CalendarState>({
   icon: CalendarDays,
   initialState: INITIAL_CALENDAR,
   actions: {
-    /** Adds an event, by default an hour from the next whole hour in the first calendar that takes changes. */
+    /** Adds an event, by default an hour from the phone's next whole hour in the first calendar that takes changes. */
     add: (context, args) => {
       const edit = (args ?? {}) as Edit
       const records = store(context)
       const calendarId = edit.calendarId ?? records.calendars.all().find((calendar) => calendar.entityType === 'event' && calendar.allowsModifications)!.id
       const id = context.sim().device.platform === 'ios' ? crypto.randomUUID().toUpperCase() : records.events.newId()
-      const start = new Date(Math.ceil(Date.now() / 3_600_000) * 3_600_000).toISOString()
+      const start = new Date(Math.ceil(phoneNow() / 3_600_000) * 3_600_000).toISOString()
       records.events.put(apply(newEvent(id, calendarId, { title: 'New Event', startDate: start }), edit))
       return { id }
     },

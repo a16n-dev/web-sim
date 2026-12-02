@@ -1,4 +1,4 @@
-import { getHost } from 'web-sim/runtime'
+import { getHost, phoneNow, realDelayUntil } from 'web-sim/runtime'
 import type { PluginContext } from 'web-sim/shell'
 import { normalizeContent } from './content.ts'
 import { clone, DEFAULT_ACTION, type Delivered, type Json, type NotificationRequest, type NotificationsState, type Push } from './state.ts'
@@ -33,6 +33,9 @@ export class NotificationCenter {
       this.context.subscribe(() => this.sync()),
       // Calendar triggers keep the phone's wall-clock time when its time zone changes.
       getHost().plugins.subscribe('locale', () => this.rezone()),
+      // Triggers are in the phone's time: when its clock is set, frozen or sped up, each is re-armed, and one the clock
+      // jumped past fires.
+      getHost().plugins.subscribe('clock', () => this.rearm()),
       this.context.on('present', (request) => void this.deliver(clone(request as NotificationRequest))),
       this.context.on('handled', (payload) => {
         const { id, behavior } = payload as { id: string; behavior: Json }
@@ -57,7 +60,7 @@ export class NotificationCenter {
 
   private rezone(): void {
     const { scheduled } = this.context.state()
-    const now = Date.now()
+    const now = phoneNow()
     const moved = scheduled.map((item) => {
       if (!CALENDAR_TRIGGERS.includes(String(item.request.trigger?.type))) {
         return item
@@ -68,6 +71,12 @@ export class NotificationCenter {
     if (moved.some((item, index) => item !== scheduled[index])) {
       this.context.set({ scheduled: moved })
     }
+  }
+
+  private rearm(): void {
+    this.timers.forEach(({ timer }) => clearTimeout(timer))
+    this.timers.clear()
+    this.sync()
   }
 
   /** Arms a timer for each scheduled request, and drops the timers of those cancelled. */
@@ -87,8 +96,13 @@ export class NotificationCenter {
       if (armed !== undefined) {
         clearTimeout(armed.timer)
       }
-      const delay = Math.min(Math.max(next - Date.now(), 0), MAX_DELAY_MS)
-      this.timers.set(request.identifier, { next, timer: setTimeout(() => this.due(request.identifier), delay) })
+      // Real milliseconds until the phone's clock reaches it; none while the clock is frozen short of it.
+      const delay = realDelayUntil(next)
+      if (delay === null) {
+        this.timers.delete(request.identifier)
+        continue
+      }
+      this.timers.set(request.identifier, { next, timer: setTimeout(() => this.due(request.identifier), Math.min(delay, MAX_DELAY_MS)) })
     }
   }
 
@@ -98,8 +112,8 @@ export class NotificationCenter {
     if (item === undefined) {
       return
     }
-    if (item.next > Date.now()) {
-      // A trigger further off than setTimeout reaches.
+    if (item.next > phoneNow()) {
+      // A trigger further off than setTimeout reaches, or a clock slowed since it was armed.
       this.sync()
       return
     }
@@ -113,7 +127,7 @@ export class NotificationCenter {
     if (item === undefined) {
       return
     }
-    const next = repeats(item.request.trigger!) ? nextDate(item.request.trigger!, Math.max(item.next, Date.now())) : null
+    const next = repeats(item.request.trigger!) ? nextDate(item.request.trigger!, Math.max(item.next, phoneNow())) : null
     this.context.set({
       scheduled:
         next === null
@@ -155,7 +169,7 @@ export class NotificationCenter {
               messageType: null,
               originalPriority: 2,
               priority: 2,
-              sentTime: Date.now(),
+              sentTime: phoneNow(),
               to: null,
               ttl: 2419200,
               notification: {
@@ -188,7 +202,7 @@ export class NotificationCenter {
     if (!this.allowed()) {
       return
     }
-    const notification: Delivered = { date: Date.now(), request }
+    const notification: Delivered = { date: phoneNow(), request }
     const behavior = await this.behaviorFor(notification)
     const listed = behavior !== null && (behavior.shouldShowList === true || behavior.shouldShowAlert === true)
     const banner = behavior !== null && (behavior.shouldShowBanner === true || behavior.shouldShowAlert === true)

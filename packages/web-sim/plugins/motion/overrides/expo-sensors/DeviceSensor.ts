@@ -1,5 +1,5 @@
 import { PermissionStatus, type PermissionResponse } from 'expo'
-import { getPermission, getState, plugin, requestPermission, sessionValue } from 'web-sim/runtime'
+import { getPermission, getState, plugin, realNow, requestPermission, sessionValue } from 'web-sim/runtime'
 import {
   accelerometer,
   altitude,
@@ -150,7 +150,7 @@ export default class DeviceSensor<Measurement> {
     }
     this.startAltitude = altitude(motion().get().pressure)
     this.timer = setInterval(() => {
-      const moment = { state: motion().get(), phone: phone(), now: Date.now(), intervalMs: this.intervalMs, startAltitude: this.startAltitude }
+      const moment = { state: motion().get(), phone: phone(), now: realNow(), intervalMs: this.intervalMs, startAltitude: this.startAltitude }
       const reading = read(moment) as Measurement
       this.listeners.forEach((listener) => listener(reading))
     }, this.intervalMs)

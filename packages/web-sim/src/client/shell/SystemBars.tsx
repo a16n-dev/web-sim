@@ -15,6 +15,7 @@ export function SystemBars({
   navigationHidden = false,
   statusBarHidden,
   items = {},
+  time,
   onBack,
 }: {
   device: Device
@@ -28,13 +29,15 @@ export function SystemBars({
   statusBarHidden: boolean
   /** What plugins put in the status bar: the battery, the connection. */
   items?: StatusBarItems
+  /** The phone's time, as the status bar shows it. */
+  time: string
   onBack: () => void
 }) {
   const color = content === 'light' ? '#ffffff' : '#000000'
   const showStatusBar = !statusBarHidden && orientation === 'portrait'
   return (
     <div className="ws-system" style={{ color }}>
-      {showStatusBar && (device.platform === 'ios' ? <IosStatusBar device={device} screen={screen} items={items} /> : <AndroidStatusBar device={device} items={items} />)}
+      {showStatusBar && (device.platform === 'ios' ? <IosStatusBar device={device} screen={screen} items={items} time={time} /> : <AndroidStatusBar device={device} items={items} time={time} />)}
       <Cutout device={device} orientation={orientation} screen={screen} />
       {!navigationHidden && (
         <Navigation
@@ -48,7 +51,7 @@ export function SystemBars({
   )
 }
 
-function IosStatusBar({ device, screen, items }: { device: Device; screen: { width: number }; items: StatusBarItems }) {
+function IosStatusBar({ device, screen, items, time }: { device: Device; screen: { width: number }; items: StatusBarItems; time: string }) {
   const island = device.cutout.kind === 'island' ? device.cutout : null
   if (island === null) {
     // A device with no cutout has the classic 20-point bar: time in the middle.
@@ -57,7 +60,7 @@ function IosStatusBar({ device, screen, items }: { device: Device; screen: { wid
         <span className="ws-status-side">
           <Connection items={items} size={10} platform="ios" />
         </span>
-        <span className="ws-status-time">9:41</span>
+        <span className="ws-status-time">{time}</span>
         <span className="ws-status-side ws-status-right">
           <Battery size={10} battery={items.battery} />
         </span>
@@ -70,7 +73,7 @@ function IosStatusBar({ device, screen, items }: { device: Device; screen: { wid
   return (
     <div className="ws-status ws-status-ios" style={{ height: device.statusBarHeight }}>
       <span className="ws-status-ear" style={{ ...ears, left: 0, paddingLeft: 16 }}>
-        <span className="ws-status-time ws-ios-time">9:41</span>
+        <span className="ws-status-time ws-ios-time">{time}</span>
       </span>
       <span className="ws-status-ear" style={{ ...ears, right: 0, paddingRight: 16, gap: 6 }}>
         <Connection items={items} size={12} platform="ios" />
@@ -80,12 +83,12 @@ function IosStatusBar({ device, screen, items }: { device: Device; screen: { wid
   )
 }
 
-function AndroidStatusBar({ device, items }: { device: Device; items: StatusBarItems }) {
+function AndroidStatusBar({ device, items, time }: { device: Device; items: StatusBarItems; time: string }) {
   const centerY = device.cutout.kind === 'punch-hole' ? device.cutout.top + device.cutout.diameter / 2 : device.statusBarHeight / 2
   return (
     <div className="ws-status ws-status-android" style={{ height: device.statusBarHeight }}>
       <span className="ws-android-row" style={{ top: centerY - 10 }}>
-        <span className="ws-status-time ws-android-time">9:41</span>
+        <span className="ws-status-time ws-android-time">{time}</span>
         <span className="ws-status-side" style={{ gap: 4 }}>
           <Connection items={items} size={13} platform="android" />
           <Battery size={13} vertical battery={items.battery} />

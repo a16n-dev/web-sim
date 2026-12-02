@@ -1,4 +1,15 @@
-import { type LogEntry, noRecordChanges, type Platform, type RecordChanges, simRecords, type SimRecords } from 'web-sim/runtime'
+import {
+  fromWallTime,
+  type LogEntry,
+  noRecordChanges,
+  phoneNow,
+  phoneTimeZone,
+  type Platform,
+  type RecordChanges,
+  simRecords,
+  type SimRecords,
+  toWallTime,
+} from 'web-sim/runtime'
 
 /**
  * The phone's calendars: a few made-up ones with events placed around today, plus the changes the app and the panel
@@ -123,12 +134,17 @@ function builtInCalendars(os: Platform): CalendarRecord[] {
   ]
 }
 
-/** A time on a day relative to today: `at(1, 12, 30)` is tomorrow at half past twelve. */
+/** Today on the phone: its clock's date in its time zone, as a wall-clock time read with the UTC methods. */
+function today(): Date {
+  return new Date(toWallTime(phoneTimeZone(), phoneNow()))
+}
+
+/** A time on a day relative to the phone's today: `at(1, 12, 30)` is tomorrow at half past twelve. */
 function at(days: number, hours = 0, minutes = 0): string {
-  const date = new Date()
-  date.setHours(hours, minutes, 0, 0)
-  date.setDate(date.getDate() + days)
-  return date.toISOString()
+  const wall = today()
+  wall.setUTCHours(hours, minutes, 0, 0)
+  wall.setUTCDate(wall.getUTCDate() + days)
+  return new Date(fromWallTime(phoneTimeZone(), wall.getTime())).toISOString()
 }
 
 function builtInEvents(os: Platform): EventRecord[] {
@@ -154,11 +170,11 @@ function builtInEvents(os: Platform): EventRecord[] {
     attendees: [],
     ...extra,
   })
-  const today = new Date().getDay()
-  const toSaturday = (6 - today + 7) % 7
+  const weekday = today().getUTCDay()
+  const toSaturday = (6 - weekday + 7) % 7
   const standups = [-2, -1, 0, 1, 2, 3, 4]
     .filter((offset) => {
-      const day = (today + offset + 7) % 7
+      const day = (weekday + offset + 7) % 7
       return day !== 0 && day !== 6
     })
     .map((offset, index) => event(index + 1, id.work, 'Team standup', at(offset, 9, 30), at(offset, 9, 45), { alarms: [] }))
@@ -259,7 +275,7 @@ export function calendarStore(handle: CalendarHandle, os: Platform, onWrite?: (t
 
 /** A new event's fields, with the module's defaults. */
 export function newEvent(id: string, calendarId: string, details: Partial<EventRecord>): EventRecord {
-  const now = new Date().toISOString()
+  const now = new Date(phoneNow()).toISOString()
   const start = details.startDate ?? now
   return {
     title: '',

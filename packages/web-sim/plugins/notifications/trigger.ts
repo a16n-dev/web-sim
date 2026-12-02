@@ -1,14 +1,10 @@
-import { fromWallTime, getHost, toWallTime } from 'web-sim/runtime'
+import { fromWallTime, phoneTimeZone, toWallTime } from 'web-sim/runtime'
 import type { Json } from './state.ts'
 
 /** What `scheduleNotificationAsync` puts in a date component the trigger leaves out. */
 const PLACEHOLDER = -9999
 
-/** The phone's time zone, from the locale plugin when it is loaded; else the computer's. */
-export function phoneTimeZone(): string {
-  const zone = getHost().plugins.get('locale')?.timeZone
-  return typeof zone === 'string' ? zone : new Intl.DateTimeFormat().resolvedOptions().timeZone
-}
+export { phoneTimeZone }
 
 export function repeats(trigger: Json): boolean {
   switch (trigger.type) {
