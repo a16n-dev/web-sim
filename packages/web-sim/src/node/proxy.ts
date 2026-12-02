@@ -1,5 +1,9 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { Readable } from 'node:stream'
+import path from 'node:path'
+import net, { type Socket } from 'node:net'
+import { Readable, type Duplex } from 'node:stream'
+import tls from 'node:tls'
 import type { Plugin } from 'vite'
 
 /**
@@ -14,6 +18,12 @@ import type { Plugin } from 'vite'
  * fetch does.
  */
 export const PROXY_PATH = '/__web-sim/proxy'
+/**
+ * WebSockets to other servers come here: a browser's carry the page's `Origin` and none of the phone's cookies, so a
+ * server that checks either turns them away. `?url=` is the target, `&headers=` the app's headers as JSON (React
+ * Native's third constructor argument), `&offline=1` a socket the network panel has cut off.
+ */
+export const WEBSOCKET_PATH = '/__web-sim/websocket'
 
 /** Headers that belong to one hop, which a proxy doesn't pass on. */
 const HOP_BY_HOP = new Set([
@@ -39,10 +49,40 @@ type Cookie = { name: string; value: string; path: string; expires: number | nul
 
 /**
  * The phone's cookie jar (NSHTTPCookieStorage, OkHttp's CookieJar): cookies a server sets are sent back to it, by
- * host and path, until they expire. Kept for the dev server's life.
+ * host and path, until they expire. Kept in a file, so like the phone's it outlives the app and the dev server.
  */
 class CookieJar {
   private readonly hosts = new Map<string, Map<string, Cookie>>()
+  private saving: ReturnType<typeof setTimeout> | null = null
+  private readonly file: string | null
+
+  constructor(file: string | null) {
+    this.file = file
+    if (file === null) {
+      return
+    }
+    try {
+      const saved = JSON.parse(readFileSync(file, 'utf8')) as Record<string, Cookie[]>
+      for (const [domain, cookies] of Object.entries(saved)) {
+        this.hosts.set(domain, new Map(cookies.map((cookie) => [`${cookie.name};${cookie.path}`, cookie])))
+      }
+    } catch {
+      // No jar yet.
+    }
+  }
+
+  private save() {
+    const file = this.file
+    if (file === null || this.saving !== null) {
+      return
+    }
+    this.saving = setTimeout(() => {
+      this.saving = null
+      const json = Object.fromEntries([...this.hosts].map(([domain, jar]) => [domain, [...jar.values()]]))
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, JSON.stringify(json, null, 2))
+    }, 200)
+  }
 
   store(url: URL, setCookies: string[]) {
     for (const header of setCookies) {
@@ -79,6 +119,9 @@ class CookieJar {
       } else {
         jar.set(key, cookie)
       }
+    }
+    if (setCookies.length > 0) {
+      this.save()
     }
   }
 
@@ -117,11 +160,17 @@ function fail(res: ServerResponse, status: number, message: string) {
   res.end(message)
 }
 
-export function appProxy(): Plugin {
-  const jar = new CookieJar()
+/** `jarFile` keeps the phone's cookies between runs; null keeps them in memory. */
+export function appProxy(jarFile: string | null = null): Plugin {
+  const jar = new CookieJar(jarFile)
   return {
     name: 'web-sim:proxy',
     configureServer(server) {
+      server.httpServer?.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
+        if (req.url?.startsWith(WEBSOCKET_PATH)) {
+          tunnelWebSocket(req, socket as Socket, head, jar)
+        }
+      })
       server.middlewares.use(PROXY_PATH, async (req: IncomingMessage, res: ServerResponse) => {
         const query = new URL(req.url ?? '', 'http://localhost').searchParams
         let target: URL
@@ -217,4 +266,105 @@ export function appProxy(): Plugin {
       })
     },
   }
+}
+
+/**
+ * Opens the app's WebSocket to its server as the phone would, then joins the two connections byte for byte. The
+ * browser's handshake key goes upstream unchanged, so the server's answer is valid for the browser, and frames pass
+ * through untouched (the browser masks them, as a client must).
+ */
+function tunnelWebSocket(req: IncomingMessage, client: Socket, head: Buffer, jar: CookieJar) {
+  const query = new URL(req.url ?? '', 'http://localhost').searchParams
+  const reject = (status: string) => {
+    client.end(`HTTP/1.1 ${status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n`)
+  }
+  let target: URL
+  try {
+    target = new URL(query.get('url') ?? '')
+  } catch {
+    reject('400 Bad Request')
+    return
+  }
+  if ((target.protocol !== 'ws:' && target.protocol !== 'wss:') || query.get('offline') === '1') {
+    reject('400 Bad Request')
+    return
+  }
+  let appHeaders: Record<string, string> = {}
+  try {
+    appHeaders = JSON.parse(query.get('headers') ?? '{}') as Record<string, string>
+  } catch {
+    // An unreadable header list is sent as none.
+  }
+  const secure = target.protocol === 'wss:'
+  const port = Number(target.port || (secure ? 443 : 80))
+  const lines = [
+    `GET ${target.pathname}${target.search} HTTP/1.1`,
+    `Host: ${target.host}`,
+    'Upgrade: websocket',
+    'Connection: Upgrade',
+    `Sec-WebSocket-Key: ${req.headers['sec-websocket-key'] ?? ''}`,
+    'Sec-WebSocket-Version: 13',
+  ]
+  for (const name of ['sec-websocket-protocol', 'sec-websocket-extensions']) {
+    const value = req.headers[name]
+    if (typeof value === 'string') {
+      lines.push(`${name}: ${value}`)
+    }
+  }
+  const names = new Set(Object.keys(appHeaders).map((name) => name.toLowerCase()))
+  for (const [name, value] of Object.entries(appHeaders)) {
+    if (!HOP_BY_HOP.has(name.toLowerCase()) && !/^(upgrade|sec-websocket-)/i.test(name)) {
+      lines.push(`${name}: ${String(value).replace(/[\r\n]/g, ' ')}`)
+    }
+  }
+  if (!names.has('user-agent')) {
+    lines.push(`User-Agent: ${USER_AGENTS[query.get('platform') ?? ''] ?? USER_AGENTS.ios}`)
+  }
+  const cookies = jar.header(new URL(`${secure ? 'https' : 'http'}://${target.host}${target.pathname}`))
+  if (cookies !== null && !names.has('cookie')) {
+    lines.push(`Cookie: ${cookies}`)
+  }
+  const upstream: Socket = secure ? tls.connect({ host: target.hostname, port, servername: target.hostname }) : net.connect({ host: target.hostname, port })
+  upstream.on('error', () => {
+    if (!client.destroyed) {
+      reject('502 Bad Gateway')
+    }
+  })
+  client.on('error', () => upstream.destroy())
+  upstream.once(secure ? 'secureConnect' : 'connect', () => {
+    upstream.write(`${lines.join('\r\n')}\r\n\r\n`)
+    if (head.length > 0) {
+      upstream.write(head)
+    }
+  })
+  // The server's answer is read up to the end of its headers, to keep the cookies it sets and drop them from what
+  // the browser gets (they belong to the server's domain, not the dev server's).
+  let buffered = Buffer.alloc(0)
+  const onData = (chunk: Buffer) => {
+    buffered = Buffer.concat([buffered, chunk])
+    const end = buffered.indexOf('\r\n\r\n')
+    if (end === -1) {
+      return
+    }
+    upstream.off('data', onData)
+    const headLines = buffered.subarray(0, end).toString('latin1').split('\r\n')
+    const rest = buffered.subarray(end + 4)
+    const setCookies = headLines.filter((line) => /^set-cookie:/i.test(line)).map((line) => line.slice(line.indexOf(':') + 1).trim())
+    jar.store(new URL(`${secure ? 'https' : 'http'}://${target.host}${target.pathname}`), setCookies)
+    const forwarded = headLines.filter((line) => !/^set-cookie:/i.test(line))
+    client.write(`${forwarded.join('\r\n')}\r\n\r\n`)
+    if (!/^HTTP\/1\.1 101/.test(headLines[0] ?? '')) {
+      client.end(rest)
+      upstream.destroy()
+      return
+    }
+    if (rest.length > 0) {
+      client.write(rest)
+    }
+    upstream.pipe(client)
+    client.pipe(upstream)
+  }
+  upstream.on('data', onData)
+  upstream.on('close', () => client.destroy())
+  client.on('close', () => upstream.destroy())
 }

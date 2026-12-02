@@ -347,3 +347,54 @@ XMLHttpRequest.prototype.send = function (this: XMLHttpRequest, body?: Document 
     go()
   }
 }
+
+const BrowserWebSocket = window.WebSocket
+const WEBSOCKET_PATH = '/__web-sim/websocket'
+
+/**
+ * React Native's WebSocket: one to another server goes through the dev server (`src/node/proxy.ts`), which opens it
+ * as the phone would, without the page's `Origin`, with the phone's cookies and the headers given as the third
+ * argument (`{ headers }`, which React Native accepts and browsers don't). Offline in the network panel, it fails as
+ * a phone's does: `error`, then `close`. Each socket is logged as `network.websocket` and `network.websocket-closed`.
+ */
+class SimWebSocket extends BrowserWebSocket {
+  private readonly appUrl: string
+
+  constructor(url: string | URL, protocols?: string | string[], options?: { headers?: Record<string, string> }) {
+    const target = new URL(String(url), location.href)
+    const proxied = __WEB_SIM_PROXY__ && target.host !== location.host && (target.protocol === 'ws:' || target.protocol === 'wss:')
+    const isOnline = online(network.get())
+    let socketUrl = target.href
+    if (proxied || !isOnline) {
+      const query = new URLSearchParams({ url: target.href, platform: getState().device.platform })
+      if (options?.headers !== undefined) {
+        query.set('headers', JSON.stringify(options.headers))
+      }
+      if (!isOnline) {
+        query.set('offline', '1')
+      }
+      socketUrl = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${WEBSOCKET_PATH}?${query}`
+    }
+    super(socketUrl, protocols)
+    this.appUrl = target.href
+    const span = requestSpan()
+    const start = performance.now()
+    network.log('websocket', `WebSocket ${shortUrl(target.href)}`, { url: target.href, ...(isOnline ? {} : { offline: true }) }, { level: 'debug', span })
+    this.addEventListener('open', () => network.log('websocket-open', `WebSocket ${shortUrl(target.href)} open`, { url: target.href }, { span }))
+    this.addEventListener('close', (event) => {
+      const duration = Math.round(performance.now() - start)
+      network.log(
+        'websocket-closed',
+        `WebSocket ${shortUrl(target.href)} closed: ${event.code}${event.reason ? ` ${event.reason}` : ''}${isOnline ? '' : ' (offline in the network panel)'} (${duration} ms)`,
+        { url: target.href, code: event.code, reason: event.reason, clean: event.wasClean, duration },
+        { level: event.code === 1000 || event.code === 1001 ? 'info' : 'warn', span },
+      )
+    })
+  }
+
+  get url(): string {
+    return this.appUrl
+  }
+}
+
+window.WebSocket = SimWebSocket as unknown as typeof WebSocket
