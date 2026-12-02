@@ -31,6 +31,17 @@ const rnwClass = (property: string, value: string) => `r-${property}-${rnwHash(p
 const rows = [rnwClass('flexDirection', 'row'), rnwClass('flexDirection', 'row-reverse')].map((name) => `.${name}`).join(', ')
 const absolute = `.${rnwClass('position', 'absolute')}`
 
+/**
+ * Yoga also measures a column's children against the height the column has (when the column doesn't scroll), so a
+ * view with `flexGrow` and no height, such as a screen's page container, is never taller than its parent, and a
+ * ScrollView inside it is bounded and scrolls. CSS sizes that view at its content's full height (a `flex: 1` inside
+ * it resolves its 0% basis to its content), and with React Native's `flexShrink: 0` it stays that tall: the
+ * ScrollView grows to fit its content and never scrolls. `max-height: 100%` is Yoga's bound. Views with a height or
+ * minimum height of their own, and absolutely positioned ones, keep theirs.
+ */
+const notColumns = [...rows.split(', '), `.${rnwClass('overflowY', 'auto')}`, `.${rnwClass('overflowY', 'scroll')}`].map((name) => `:not(${name})`).join('')
+const growing = `[class*="r-flexGrow-"]:not(${absolute}):not([class*="r-height-"]):not([class*="r-minHeight-"]):not([style*="height"])`
+
 const style = document.createElement('style')
 style.textContent = `
 html, body, #root { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
@@ -48,6 +59,7 @@ body { font-family: var(--web-sim-system-font); -webkit-font-smoothing: antialia
 input, textarea, [contenteditable='true'], [contenteditable=''] { user-select: text; -webkit-user-select: text; }
 input, textarea, button, select { font-family: inherit; }
 :where(${rows}) > :where(:not(${absolute})) { width: fit-content; }
+:where(${notColumns}) > :where(${growing}) { max-height: 100%; }
 `
 document.head.append(style)
 installFonts(device.platform)
