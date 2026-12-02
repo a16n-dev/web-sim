@@ -48,11 +48,16 @@ export function diagnose(context: SimContext): DoctorRow[] {
       })
       continue
     }
+    if (name === 'react-native') {
+      rows.push({ name, version: info.version, status: 'native-web', detail: 'provided by react-native-web' })
+      continue
+    }
     const native = nativeKind(info)
+    const web = native === null ? null : webSupport(info)
     if (native === null) {
       rows.push({ name, version: info.version, status: 'js', detail: '' })
-    } else if (hasWebBuild(info)) {
-      rows.push({ name, version: info.version, status: 'native-web', detail: `${native}, ships a web build` })
+    } else if (web !== null) {
+      rows.push({ name, version: info.version, status: 'native-web', detail: `${native}, ${web}` })
     } else {
       rows.push({ name, version: info.version, status: 'native-no-web', detail: `${native} with no web build: add an override or a stub` })
     }
@@ -73,36 +78,93 @@ function nativeKind(info: PackageInfo): string | null {
   return null
 }
 
-function hasWebBuild(info: PackageInfo): boolean {
+/**
+ * How a native package runs on the web, or null when nothing suggests it does. Packages show it in different ways:
+ * a web build in `expo-module.config.json` or `browser`, `.web.js` files or `web` folders anywhere in their JS,
+ * platform files (`.native.js`, `.ios.js`, `.android.js`) beside a plain file that is the web's fallback, using
+ * react-native-web directly, or an Expo module whose JS works without its native half.
+ */
+function webSupport(info: PackageInfo): string | null {
   const expoConfig = path.join(info.dir, 'expo-module.config.json')
   if (existsSync(expoConfig)) {
     const config = JSON.parse(readFileSync(expoConfig, 'utf8')) as { platforms?: string[] }
     if (config.platforms?.includes('web')) {
-      return true
+      return 'ships a web build'
     }
   }
   if (typeof info.json.browser === 'string' || typeof info.json.browser === 'object') {
-    return true
+    return 'ships a browser build'
   }
-  return containsWebFile(info.dir, 4)
+  const scan = { webFiles: false, fallbacks: false, reactNativeWeb: false, optionalNative: false, requiredNative: false }
+  for (const dir of jsRoots(info)) {
+    scanJs(dir, 8, scan)
+  }
+  const dependencies = { ...(info.json.dependencies as object), ...(info.json.peerDependencies as object) }
+  if (scan.webFiles) {
+    return 'ships a web build'
+  }
+  if (scan.fallbacks) {
+    return 'platform files with a web fallback'
+  }
+  if (scan.reactNativeWeb || 'react-native-web' in dependencies) {
+    return 'runs on react-native-web'
+  }
+  if (scan.optionalNative && !scan.requiredNative) {
+    return 'its JS runs without the native module, doing nothing'
+  }
+  return null
 }
 
-function containsWebFile(dir: string, depth: number): boolean {
-  if (depth < 0) {
-    return false
+/** Where a package keeps its JS: its entry points' folders and the usual build folders. */
+function jsRoots(info: PackageInfo): string[] {
+  const entries = [info.json.main, info.json.module, info.json['react-native']]
+    .filter((entry): entry is string => typeof entry === 'string')
+    .map((entry) => path.dirname(path.join(info.dir, entry)))
+  const roots = [...entries, ...['src', 'lib', 'build', 'dist'].map((name) => path.join(info.dir, name))]
+    .filter((dir) => dir !== info.dir && existsSync(dir))
+  // Nested roots (`lib/module` inside `lib`) are scanned once, through the outer one.
+  const unique = [...new Set(roots)].filter((dir, _, all) => !all.some((other) => other !== dir && dir.startsWith(other + path.sep)))
+  return unique.length > 0 ? unique : [info.dir]
+}
+
+const SKIP = new Set(['node_modules', 'ios', 'android', 'apple', 'jest', '__tests__', '__mocks__', 'typescript', 'plugin'])
+const JS = /\.(js|mjs|cjs|jsx|ts|tsx)$/
+const PLATFORM_FILE = /^(.*)\.(native|ios|android)\.(js|mjs|cjs|jsx|ts|tsx)$/
+
+type Scan = { webFiles: boolean; fallbacks: boolean; reactNativeWeb: boolean; optionalNative: boolean; requiredNative: boolean }
+
+function scanJs(dir: string, depth: number, scan: Scan): void {
+  if (depth < 0 || scan.webFiles) {
+    return
   }
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.name === 'node_modules' || entry.name.startsWith('.') || entry.name === 'ios' || entry.name === 'android') {
+  const entries = readdirSync(dir, { withFileTypes: true })
+  const files = new Set(entries.filter((entry) => entry.isFile() && !entry.name.endsWith('.d.ts')).map((entry) => entry.name))
+  for (const name of files) {
+    if (/\.web\.(js|mjs|cjs|jsx|ts|tsx)$/.test(name)) {
+      scan.webFiles = true
+      return
+    }
+    const platformFile = PLATFORM_FILE.exec(name)
+    if (platformFile !== null && [...files].some((other) => other.startsWith(`${platformFile[1]}.`) && JS.test(other) && !PLATFORM_FILE.test(other))) {
+      scan.fallbacks = true
+    }
+    if (JS.test(name) && !PLATFORM_FILE.test(name) && !(scan.reactNativeWeb && scan.optionalNative && scan.requiredNative)) {
+      const source = readFileSync(path.join(dir, name), 'utf8')
+      scan.reactNativeWeb ||= /from ['"]react-native-web['"]|require\(['"]react-native-web['"]\)/.test(source)
+      scan.optionalNative ||= source.includes('requireOptionalNativeModule(')
+      scan.requiredNative ||= /requireNativeModule\(|TurboModuleRegistry\.getEnforcing\(/.test(source)
+    }
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name.startsWith('.') || SKIP.has(entry.name)) {
       continue
     }
-    if (entry.isFile() && /\.web\.(js|mjs|ts|tsx)$/.test(entry.name)) {
-      return true
+    if (entry.name === 'web' && readdirSync(path.join(dir, entry.name)).some((name) => JS.test(name))) {
+      scan.webFiles = true
+      return
     }
-    if (entry.isDirectory() && containsWebFile(path.join(dir, entry.name), depth - 1)) {
-      return true
-    }
+    scanJs(path.join(dir, entry.name), depth - 1, scan)
   }
-  return false
 }
 
 const LABELS: Record<Status, string> = {

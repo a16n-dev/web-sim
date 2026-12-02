@@ -79,6 +79,11 @@ const symbols = codepoints as Record<string, number>
 /** The Material Symbol to draw, and whether it is filled. */
 function resolve(name: SymbolViewProps['name'], android: boolean): { symbol: string; fill: boolean } | null {
   if (typeof name === 'object') {
+    // An iPhone draws the SF Symbol, so on iOS its nearest Material Symbol comes first.
+    const sf = !android && name.ios !== undefined ? resolve(name.ios, android) : null
+    if (sf !== null) {
+      return sf
+    }
     const material = android ? (name.android ?? name.web) : (name.web ?? name.android)
     if (material !== undefined && material in symbols) {
       return { symbol: material, fill: false }
