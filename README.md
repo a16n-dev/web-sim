@@ -245,3 +245,9 @@ button, gesture bar, three buttons), and the frame's bezel and colour. Frames ar
 device's right edge, bottom edge or corner, or type a size in the toolbar (arrow keys step by 1, shift by 10). The
 size is kept per device, and `web-sim set sim width=430 height=700` sets it from the CLI. A config device becomes
 resizable with `resizable: { min, max }`.
+
+**Pop out** (the toolbar's picture-in-picture button) moves the phone into its own always-on-top window, like a
+native simulator's, using Chromium's Document Picture-in-Picture (a plain popup window elsewhere). The toolbar and
+panels stay in the tab and drive it as before; the window resizes to the device and orientation, and closing it
+brings the phone back. The app reloads on each move, at the screen it was on, since a frame that changes window
+starts over.

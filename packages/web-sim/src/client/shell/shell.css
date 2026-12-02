@@ -802,3 +802,19 @@ body {
 .ws-log-facts dt { margin: 0; }
 .ws-log-facts dd { margin: 0; color: var(--ws-text); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; overflow-wrap: anywhere; }
 .ws-log-data { margin: 0; padding: 8px; border-radius: 6px; background: var(--ws-hover); font-size: 11px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 360px; overflow: auto; }
+
+/* The phone in its own window (Picture-in-Picture, or a popup), and what the tab shows meanwhile. */
+.ws-popout { height: 100%; display: grid; place-items: center; overflow: hidden; background: var(--ws-stage); }
+.ws-popped-out { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--ws-muted); }
+.ws-popped-out p { margin: 6px 0 8px; }
+.ws-text-button {
+  font: inherit;
+  font-weight: 500;
+  color: var(--ws-text);
+  background: var(--ws-hover);
+  border: 1px solid var(--ws-border);
+  border-radius: 7px;
+  padding: 5px 12px;
+  cursor: pointer;
+}
+.ws-text-button:hover { background: var(--ws-border); }

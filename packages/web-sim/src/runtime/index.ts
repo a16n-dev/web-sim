@@ -176,6 +176,8 @@ declare global {
   interface Window {
     __webSimHost?: SimHost
     __webSimBackListeners?: Set<() => boolean>
+    /** On the window of a phone popped out of the shell's tab: the shell's own window. */
+    __webSimShell?: Window
   }
 }
 
@@ -223,6 +225,22 @@ function fallbackHost(): SimHost {
     getNavigationBar: () => ({ style: 'auto', hidden: false }),
     log: () => undefined,
   }
+}
+
+/**
+ * The shell's window, which outlives the app's, so state kept on it lasts across reloads. Usually the app's parent;
+ * while the phone is popped out into its own window, that window points back to the shell's.
+ */
+export function shellWindow(): Window {
+  try {
+    const parent = window.parent
+    if (parent !== window && parent.__webSimHost !== undefined) {
+      return parent.__webSimShell ?? parent
+    }
+  } catch {
+    // A parent on another origin.
+  }
+  return window
 }
 
 export function getHost(): SimHost {

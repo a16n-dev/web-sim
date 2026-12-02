@@ -1,4 +1,4 @@
-import { app, getHost, getState, plugin, sessionValue } from 'web-sim/runtime'
+import { app, getState, plugin, sessionValue, shellWindow } from 'web-sim/runtime'
 import { INITIAL_STORAGE, type StorageState } from './state.ts'
 
 /**
@@ -119,11 +119,7 @@ export function openDatabase(): Promise<IDBDatabase | null> {
 
 /** The shell's window, which outlives the app's, so the database connection does too. */
 export function getHostWindow(): Window {
-  try {
-    return window.parent.__webSimHost === getHost() ? window.parent : window
-  } catch {
-    return window
-  }
+  return shellWindow()
 }
 
 export function hydrate(database: IDBDatabase, nodes: Map<string, Node>): Promise<void> {
