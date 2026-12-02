@@ -48,7 +48,7 @@ function triggerLabel(trigger: Json | null): string {
 
 type Draft = { title: string; subtitle: string; body: string; data: string; badge: string; channelId: string }
 
-const EMPTY_DRAFT: Draft = { title: 'New message', subtitle: '', body: 'Hello from web-sim', data: '{}', badge: '', channelId: '' }
+const EMPTY_DRAFT: Draft = { title: 'New message', subtitle: '', body: 'Hello from web-sim', data: '', badge: '', channelId: '' }
 
 function parseDraft(draft: Draft): Push | null {
   let data: Json
