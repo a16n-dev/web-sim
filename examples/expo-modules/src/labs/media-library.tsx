@@ -52,6 +52,23 @@ export default function MediaLibraryLab() {
             />
             <LabButton
               id="media"
+              label="Delete newest"
+              onPress={attempt(async () => {
+                const [asset] = await new MediaLibrary.Query().orderBy({ key: MediaLibrary.AssetField.CREATION_TIME, ascending: false }).limit(1).exe();
+                await asset.delete();
+                return { deleted: asset.id };
+              })}
+            />
+            <LabButton
+              id="media"
+              label="Watch"
+              onPress={() => {
+                Legacy.addListener((change) => log({ change }));
+                log('watching');
+              }}
+            />
+            <LabButton
+              id="media"
               label="Legacy"
               onPress={attempt(async () => {
                 const page = await Legacy.getAssetsAsync({ first: 4, sortBy: [Legacy.SortBy.creationTime] });
