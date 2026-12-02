@@ -299,10 +299,7 @@ body {
 .ws-banner-title { font-weight: 600; }
 .ws-banner-body { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
 
-/* Haptic indicator */
 .ws-stage { position: relative; }
-.ws-haptic { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--ws-toolbar); border: 1px solid var(--ws-border); color: var(--ws-muted); font-size: 12px; font-weight: 500; animation: ws-fade 0.15s ease; z-index: 1; }
-.ws-haptic-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff9f0a; }
 .ws-ios-sheet-button.ws-destructive, .ws-m3-sheet-item.ws-destructive { color: #ff3b30 !important; }
 .ws-ios-sheet > button.ws-ios-sheet-group { justify-content: center; align-items: center; }
 

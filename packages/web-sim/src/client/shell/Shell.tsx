@@ -14,7 +14,7 @@ import { ResizeHandles, SizeFields } from './Resizer.tsx'
 import { useStatusTime } from './statusTime.ts'
 import { useBackdropTone } from './backdrop.ts'
 import { SystemBars } from './SystemBars.tsx'
-import { HapticIndicator, SystemOverlay } from './SystemOverlay.tsx'
+import { SystemOverlay } from './SystemOverlay.tsx'
 import { LogButton, LogDrawer } from './LogDrawer.tsx'
 
 const PATH_KEY = 'web-sim:app-path'
@@ -55,7 +55,6 @@ export function Shell({ host }: { host: HostStore }) {
     }
   }
   const frameRef = useRef<HTMLIFrameElement>(null)
-  const deviceRef = useRef<HTMLDivElement>(null)
 
   const rememberPath = useCallback(() => {
     try {
@@ -82,21 +81,6 @@ export function Shell({ host }: { host: HostStore }) {
     rememberPath()
     setGeneration((value) => value + 1)
   }
-
-  // A haptic buzzes the device: a few pixels of shake, stronger for heavier kinds. Animated without re-rendering it,
-  // which would reload the app.
-  useEffect(() => {
-    const element = deviceRef.current
-    if (ui.haptic === null || element === null) {
-      return
-    }
-    const strength = { light: 1, soft: 1, selection: 0.6, medium: 1.5, rigid: 1.5, heavy: 2.5, success: 1.5, warning: 2, error: 2.5 }[ui.haptic.kind]
-    const base = element.style.transform
-    element.animate(
-      [0, strength, -strength, strength, 0].map((x) => ({ transform: `${base} translateX(${x}px)` })),
-      { duration: ui.haptic.kind === 'error' || ui.haptic.kind === 'warning' ? 260 : 140 },
-    )
-  }, [ui.haptic])
 
   const run = readyPlatform === device.platform ? `${device.id}:${generation}` : null
   useEffect(() => {
@@ -152,7 +136,6 @@ export function Shell({ host }: { host: HostStore }) {
   // stage, or in the phone's own window while it is popped out.
   const deviceSlot = (
     <div className="ws-device-slot" style={{ width: layout.frame.width * scale, height: layout.frame.height * scale }}>
-    <HapticIndicator ui={ui} />
     {device.resizable !== undefined && (
       <ResizeHandles
         size={screen}
@@ -163,7 +146,6 @@ export function Shell({ host }: { host: HostStore }) {
       />
     )}
     <div
-      ref={deviceRef}
       className="ws-device"
       style={{
         width: layout.frame.width,

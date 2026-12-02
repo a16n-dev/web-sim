@@ -61,7 +61,8 @@ type SimEvent = {
 | `HostStore.startRun` | `sim.launch` (with device, platform; starts a new `run`) |
 | `showDialog` / `respondToDialog` | `ui.dialog.shown`, `ui.dialog.answered` (span = dialog id; covers alerts, permission prompts, share, compose, pickers, biometrics) |
 | `notify` / `dismissNotification` | `ui.banner.shown`, `ui.banner.tapped` / `dismissed` |
-| `haptic`, `setStatusBar`, `setNavigationBar`, splash, orientation lock | `ui.haptic`, `ui.statusBar`, `ui.splash.hidden`, `sim.orientationLock` (debug level for the noisy ones) |
+| `haptic` | `haptics.impact`, `haptics.notification`, `haptics.selection`, `haptics.android` (info level, with the style or type) |
+| `setStatusBar`, `setNavigationBar`, splash, orientation lock | `ui.statusBar`, `ui.splash.hidden`, `sim.orientationLock` (debug level for the noisy ones) |
 | `setPermission` | `permission.changed` (with kind, status, actor) |
 | `PluginStore.set` | `<plugin>.state` with the patch as `data` (debug level by default) |
 | `PluginStore.run` | `<plugin>.action` with name and args |

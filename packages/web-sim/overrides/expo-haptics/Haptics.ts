@@ -39,7 +39,7 @@ export const AndroidHaptics = {
 } as const
 export type AndroidHaptics = (typeof AndroidHaptics)[keyof typeof AndroidHaptics]
 
-/** Android's named haptics, as the nearest of the kinds the shell shows. */
+/** Android's named haptics, as the nearest of the kinds the event log names. */
 const ANDROID_KINDS: Partial<Record<AndroidHaptics, HapticKind>> = {
   [AndroidHaptics.Confirm]: 'success',
   [AndroidHaptics.Reject]: 'error',
@@ -49,19 +49,19 @@ const ANDROID_KINDS: Partial<Record<AndroidHaptics, HapticKind>> = {
 }
 
 export async function notificationAsync(type: NotificationFeedbackType = NotificationFeedbackType.Success) {
-  haptic(type)
+  haptic(type, { method: 'notification' })
 }
 
 export async function impactAsync(style: ImpactFeedbackStyle = ImpactFeedbackStyle.Medium) {
-  haptic(style)
+  haptic(style, { method: 'impact' })
 }
 
 export async function selectionAsync() {
-  haptic('selection')
+  haptic('selection', { method: 'selection' })
 }
 
 export async function performAndroidHapticsAsync(type: AndroidHaptics) {
   if (type !== AndroidHaptics.No_Haptics) {
-    haptic(ANDROID_KINDS[type] ?? 'light')
+    haptic(ANDROID_KINDS[type] ?? 'light', { method: 'android', type })
   }
 }

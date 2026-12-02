@@ -86,7 +86,7 @@ Built in:
 | `expo-router` | `NativeTabs` drawn as iOS's floating tab bar or Android's Material navigation bar |
 | `expo-modules-core` | Drops type-only imports esbuild rejects |
 | `expo-splash-screen` | The app's splash screen, held and hidden as the app asks |
-| `expo-haptics` | Each haptic buzzes the drawn device |
+| `expo-haptics` | Each haptic is an entry in the event log (`haptics.impact`, `haptics.notification`, `haptics.selection`, `haptics.android`); nothing shows on the device |
 | `expo-tracking-transparency` | iOS's tracking prompt; granted without one on Android |
 | `expo-store-review` | The App Store rating prompt, or Google Play's in-app review sheet |
 | `expo-screen-orientation` | Locks rotate and hold the simulated device; orientation and lock reported from it; rotating in the shell fires the change listeners |
