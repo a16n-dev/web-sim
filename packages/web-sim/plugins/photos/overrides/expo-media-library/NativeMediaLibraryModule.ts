@@ -1,11 +1,10 @@
 import { CodedError } from 'expo'
+import { getPermission, platform, requestPermission } from 'web-sim/runtime'
 import {
   createLibraryAlbum,
   deleteFromLibrary,
   deleteLibraryAlbums,
   editLibraryAlbum,
-  emitLibraryChange,
-  getPermission,
   type LibraryAlbum,
   libraryAlbums,
   type LibraryPhoto,
@@ -13,11 +12,9 @@ import {
   libraryPhotos,
   onLibraryChange,
   photoDataUrl,
-  platform,
-  requestPermission,
   saveToLibrary,
   setLibraryFavorite,
-} from 'web-sim/runtime'
+} from '../../appLibrary.ts'
 
 /**
  * `expo-media-library`'s native module over the simulator's photo library: the same photos and albums the photo
@@ -32,7 +29,7 @@ function ensurePermission() {
 
 function photoOf(id: string): LibraryPhoto {
   ensurePermission()
-  const photo = libraryPhoto(platform(), id)
+  const photo = libraryPhoto(id)
   if (photo === null) {
     throw new CodedError('ERR_ASSET_NOT_FOUND', `Asset ${id} not found`)
   }
@@ -41,7 +38,7 @@ function photoOf(id: string): LibraryPhoto {
 
 function albumOf(id: string): LibraryAlbum {
   ensurePermission()
-  const album = libraryAlbums(platform()).find((candidate) => candidate.id === id)
+  const album = libraryAlbums().find((candidate) => candidate.id === id)
   if (album === undefined) {
     throw new CodedError('ERR_ALBUM_NOT_FOUND', `Album ${id} not found`)
   }
@@ -121,7 +118,7 @@ class NativeAsset {
   }
   async getAlbums() {
     photoOf(this.id)
-    return libraryAlbums(platform())
+    return libraryAlbums()
       .filter((album) => album.type === 'album' && album.assetIds.includes(this.id))
       .map((album) => new NativeAlbum(album.id))
   }
@@ -138,24 +135,17 @@ class NativeAsset {
   async setFavorite(isFavorite: boolean) {
     photoOf(this.id)
     setLibraryFavorite(this.id, isFavorite)
-    emitLibraryChange({ updatedAssets: [this.id] })
   }
   async delete() {
     await NativeAsset.delete([this])
   }
   static async create(filePath: string, album?: NativeAlbum) {
     ensurePermission()
-    const photo = await saveToLibrary(platform(), filePath)
-    if (album !== undefined) {
-      editLibraryAlbum(album.id, { add: [photo.id] })
-    }
-    emitLibraryChange({ insertedAssets: [photo.id] })
-    return new NativeAsset(photo.id)
+    return new NativeAsset((await saveToLibrary(filePath, album?.id)).id)
   }
   static async delete(assets: NativeAsset[]) {
     ensurePermission()
     deleteFromLibrary(assets.map((asset) => asset.id))
-    emitLibraryChange({ deletedAssets: assets.map((asset) => asset.id) })
   }
 }
 
@@ -192,9 +182,9 @@ class NativeAlbum {
     const ids: string[] = []
     for (const ref of assetsRefs) {
       // A string is a file to add; an asset is one already in the library.
-      ids.push(typeof ref === 'string' ? (await saveToLibrary(platform(), ref)).id : ref.id)
+      ids.push(typeof ref === 'string' ? (await saveToLibrary(ref)).id : ref.id)
     }
-    return new NativeAlbum(createLibraryAlbum(platform(), name, ids).id)
+    return new NativeAlbum(createLibraryAlbum(name, ids).id)
   }
   static async delete(albums: NativeAlbum[], deleteAssets = false) {
     ensurePermission()
@@ -205,24 +195,24 @@ class NativeAlbum {
   }
   static async get(title: string) {
     ensurePermission()
-    const album = libraryAlbums(platform()).find((candidate) => candidate.title === title)
+    const album = libraryAlbums().find((candidate) => candidate.title === title)
     return album === undefined ? null : new NativeAlbum(album.id)
   }
   static async getAll() {
     ensurePermission()
-    return libraryAlbums(platform())
+    return libraryAlbums()
       .filter((album) => album.type === 'album')
       .map((album) => new NativeAlbum(album.id))
   }
   static async getAlbumsMetadata() {
     ensurePermission()
-    return libraryAlbums(platform())
+    return libraryAlbums()
       .filter((album) => album.type === 'album')
       .map((album) => ({ id: album.id, title: album.title, type: platform() === 'ios' ? album.type : null }))
   }
   static async getSmartAlbums() {
     ensurePermission()
-    return libraryAlbums(platform())
+    return libraryAlbums()
       .filter((album) => album.type === 'smartAlbum')
       .map((album) => new NativeAlbum(album.id))
   }
@@ -288,9 +278,8 @@ class NativeQuery {
   }
   private run() {
     ensurePermission()
-    const os = platform()
     const inAlbum = this.albumId === null ? null : new Set(albumOf(this.albumId).assetIds)
-    let assets = libraryPhotos(os)
+    let assets = libraryPhotos()
       .filter((photo) => inAlbum === null || inAlbum.has(photo.id))
       .map(metadata)
       .filter((asset) => this.filters.every((filter) => filter(asset)))

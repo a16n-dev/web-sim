@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import { DEFAULT_DEVICE_ID, DEVICES } from '../devices/catalog.ts'
 import type { Appearance, Device, DeviceHardware, Insets, Orientation, Platform } from '../devices/types.ts'
-import type { CameraFacing, CapturedPhoto } from './media.ts'
+import type { CameraFacing, CameraFeed, CapturedPhoto } from './media.ts'
 
 export type { Appearance, Cutout, Device, DeviceHardware, Insets, Orientation, Platform } from '../devices/types.ts'
 export * from './media.ts'
@@ -43,10 +43,10 @@ export type PermissionStatus = 'undetermined' | 'granted' | 'denied'
  * - `alert`: `Alert.alert`, with an optional text field (`Alert.prompt`).
  * - `action-sheet`: iOS's action sheet, or Android's bottom sheet.
  * - `permission`: the OS's permission prompt. Button 0 denies; 1 allows; for location, 2 allows once.
- * - `biometric`: Face ID, Touch ID or Android's biometric prompt. The shell adds controls for what the sensor sees.
- *   Button 0 is a match, 1 a failed match, 2 a cancel.
- * - `photo-picker`: the system photo picker over the simulated library. Button 1 picks `selected` (asset ids), 0 cancels.
- * - `camera`: the system camera app. Button 1 uses the `photo` taken, 0 cancels.
+ * - `biometric`: Face ID, Touch ID or Android's biometric prompt for `sensor` (by default, what the device has). The
+ *   shell adds controls for what the sensor sees. Button 0 is a match, 1 a failed match, 2 a cancel.
+ * - `photo-picker`: the system photo picker over `photos` and `albums`. Button 1 picks `selected` (asset ids), 0 cancels.
+ * - `camera`: the system camera app, seeing `feeds`. Button 1 uses the `photo` taken, 0 cancels.
  */
 export type Dialog =
   | {
@@ -58,7 +58,7 @@ export type Dialog =
     }
   | { kind: 'action-sheet'; title?: string; message?: string; buttons: DialogButton[] }
   | { kind: 'permission'; permission: PermissionKind; message?: string }
-  | { kind: 'biometric'; reason?: string; cancelLabel?: string }
+  | { kind: 'biometric'; reason?: string; cancelLabel?: string; sensor?: BiometricSensor }
   | { kind: 'store-review' }
   | { kind: 'share'; url: string; title?: string; mimeType?: string }
   | {
@@ -71,8 +71,21 @@ export type Dialog =
       body?: string
       attachments?: string[]
     }
-  | { kind: 'photo-picker'; multiple: boolean; limit: number; ordered?: boolean; mediaTypes: ('images' | 'videos' | 'livePhotos')[] }
-  | { kind: 'camera'; facing: CameraFacing }
+  | {
+      kind: 'photo-picker'
+      multiple: boolean
+      limit: number
+      ordered?: boolean
+      mediaTypes: ('images' | 'videos' | 'livePhotos')[]
+      photos: PickerPhoto[]
+      albums: { id: string; title: string; assetIds: string[] }[]
+    }
+  | { kind: 'camera'; facing: CameraFacing; feeds: Record<CameraFacing, CameraFeed> }
+
+export type BiometricSensor = 'face' | 'touch' | 'fingerprint'
+
+/** A photo the picker shows: its asset id, and a small image for the grid. */
+export type PickerPhoto = { id: string; filename: string; thumbnail: string; favorite: boolean }
 
 export type DialogResult = { button: number; text?: string; selected?: string[]; photo?: CapturedPhoto }
 
@@ -415,4 +428,14 @@ export function plugin<S extends Record<string, unknown>>(id: string, fallback: 
     /** Listens to events the plugin's panel or the CLI sends. */
     on: (event: string, listener: (payload: unknown) => void) => host().on(id, event, listener, 'app'),
   }
+}
+
+/** A line in a log a plugin keeps in its state: what the app asked for, or wrote. */
+export type LogEntry = { time: number; text: string }
+
+/** Adds an entry to a log, keeping the newest `max`. A repeat of the last entry replaces it, with the new time. */
+export function appendLog(entries: LogEntry[], text: string, max = 20): LogEntry[] {
+  const last = entries.at(-1)
+  const base = last !== undefined && last.text === text ? entries.slice(0, -1) : entries
+  return [...base, { time: Date.now(), text }].slice(-max)
 }

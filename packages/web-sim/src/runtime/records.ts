@@ -1,7 +1,7 @@
 /**
  * A small dataset a simulated module keeps for the app, such as contacts or calendar events: built-in records, plus
- * the app's changes to them, kept in localStorage under `web-sim:<key>`. The built-in records are made fresh on
- * every read, so ones dated relative to today stay current; only the changes are stored.
+ * the changes made to them. The built-in records are made fresh on every read, so ones dated relative to today stay
+ * current; only the changes are stored, wherever `storage` keeps them (a plugin's state).
  */
 export type SimRecords<T extends { id: string }> = {
   all(): T[]
@@ -15,27 +15,20 @@ export type SimRecords<T extends { id: string }> = {
   reset(): void
 }
 
-type Changes<T> = { put: Record<string, T>; removed: string[]; order: string[] }
+/** The changes to the built-in records: replaced or added records, removed ids, and the order records were added in. */
+export type RecordChanges<T> = { put: Record<string, T>; removed: string[]; order: string[] }
 
-export function simRecords<T extends { id: string }>(key: string, builtIn: () => T[]): SimRecords<T> {
-  const storageKey = `web-sim:${key}`
-  const read = (): Changes<T> => {
-    try {
-      const raw = localStorage.getItem(storageKey)
-      if (raw !== null) {
-        return JSON.parse(raw) as Changes<T>
-      }
-    } catch {
-      // Unreadable: start over.
-    }
-    return { put: {}, removed: [], order: [] }
-  }
-  const write = (changes: Changes<T>) => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(changes))
-    } catch {
-      // Storage full or blocked: the change is lost on reload.
-    }
+export function noRecordChanges<T>(): RecordChanges<T> {
+  return { put: {}, removed: [], order: [] }
+}
+
+export type RecordStorage<T> = { read(): RecordChanges<T> | undefined; write(changes: RecordChanges<T>): void }
+
+export function simRecords<T extends { id: string }>(builtIn: () => T[], storage: RecordStorage<T>): SimRecords<T> {
+  // A copy, so changes are made to it and written back whole, never to the stored state in place.
+  const read = (): RecordChanges<T> => {
+    const stored = storage.read()
+    return stored === undefined ? noRecordChanges<T>() : (JSON.parse(JSON.stringify(stored)) as RecordChanges<T>)
   }
   const all = (): T[] => {
     const changes = read()
@@ -56,7 +49,7 @@ export function simRecords<T extends { id: string }>(key: string, builtIn: () =>
       if (!changes.order.includes(record.id)) {
         changes.order.push(record.id)
       }
-      write(changes)
+      storage.write(changes)
       return record
     },
     remove(id) {
@@ -66,7 +59,7 @@ export function simRecords<T extends { id: string }>(key: string, builtIn: () =>
       if (!changes.removed.includes(id)) {
         changes.removed.push(id)
       }
-      write(changes)
+      storage.write(changes)
     },
     newId(prefix = '') {
       const ids = new Set([...builtIn().map((record) => record.id), ...Object.keys(read().put)])
@@ -77,11 +70,7 @@ export function simRecords<T extends { id: string }>(key: string, builtIn: () =>
       return `${prefix}${n}`
     },
     reset() {
-      try {
-        localStorage.removeItem(storageKey)
-      } catch {
-        // Nothing to reset.
-      }
+      storage.write(noRecordChanges<T>())
     },
   }
 }

@@ -15,7 +15,7 @@ const require = createRequire(path.join(path.dirname(fileURLToPath(import.meta.u
 const { chromium } = require('playwright-core')
 const [,, port, device, appearance, appPath, stepsJson, SP = process.cwd()] = process.argv
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
-const page = await browser.newPage({ viewport: { width: 1200, height: 1000 } })
+const page = await browser.newPage({ viewport: { width: 1200, height: 1000 }, colorScheme: appearance === 'dark' ? 'dark' : 'light' })
 const logs = []
 page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) logs.push(`[error] ${m.text().slice(0, 300)}`) })
 page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message.slice(0, 300)}`))

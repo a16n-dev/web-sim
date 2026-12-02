@@ -134,11 +134,13 @@ function DialogView({
     }
     case 'action-sheet':
       return <ActionSheet platform={platform} title={dialog.title} message={dialog.message} buttons={dialog.buttons} respond={respond} />
-    case 'biometric':
-      if (platform === 'ios' && device.navigation === 'home-button') {
+    case 'biometric': {
+      const sensor = dialog.sensor ?? (platform === 'android' ? 'fingerprint' : device.navigation === 'home-button' ? 'touch' : 'face')
+      if (platform === 'ios' && sensor !== 'face') {
         return <TouchId app={app} reason={dialog.reason} cancelLabel={dialog.cancelLabel} respond={respond} />
       }
-      return <Biometric platform={platform} app={app} reason={dialog.reason} cancelLabel={dialog.cancelLabel} respond={respond} />
+      return <Biometric platform={platform} face={sensor === 'face'} app={app} reason={dialog.reason} cancelLabel={dialog.cancelLabel} respond={respond} />
+    }
     case 'store-review':
     case 'share':
     case 'compose':
@@ -146,7 +148,7 @@ function DialogView({
     case 'photo-picker':
       return <PhotoPicker dialog={dialog} platform={platform} topInset={topInset} respond={respond} />
     case 'camera':
-      return <SystemCamera platform={platform} initialFacing={dialog.facing} orientation={orientation} respond={respond} />
+      return <SystemCamera platform={platform} initialFacing={dialog.facing} feeds={dialog.feeds} orientation={orientation} respond={respond} />
   }
 }
 
@@ -309,12 +311,14 @@ function ActionSheet({
  */
 function Biometric({
   platform,
+  face,
   app,
   reason,
   cancelLabel,
   respond,
 }: {
   platform: Platform
+  face: boolean
   app: string
   reason?: string
   cancelLabel?: string
@@ -323,10 +327,10 @@ function Biometric({
   const controls = (
     <div className="ws-sim-controls">
       <button type="button" onClick={() => respond({ button: 0 })}>
-        {platform === 'ios' ? 'Matching face' : 'Matching finger'}
+        {face ? 'Matching face' : 'Matching finger'}
       </button>
       <button type="button" onClick={() => respond({ button: 1 })}>
-        {platform === 'ios' ? 'Non-matching face' : 'Non-matching finger'}
+        {face ? 'Non-matching face' : 'Non-matching finger'}
       </button>
     </div>
   )
@@ -336,10 +340,8 @@ function Biometric({
         <div className="ws-m3-sheet ws-biometric-sheet">
           <div className="ws-m3-sheet-title">{app}</div>
           {reason && <div className="ws-m3-message">{reason}</div>}
-          <div className="ws-fingerprint">
-            <FingerprintIcon />
-          </div>
-          <div className="ws-m3-message">Touch the fingerprint sensor</div>
+          <div className="ws-fingerprint">{face ? <FaceIdIcon size={40} /> : <FingerprintIcon />}</div>
+          <div className="ws-m3-message">{face ? 'Look at your phone' : 'Touch the fingerprint sensor'}</div>
           <div className="ws-m3-actions">
             <button type="button" className="ws-m3-button" onClick={() => respond({ button: 2 })}>
               {cancelLabel ?? 'Cancel'}
@@ -394,9 +396,9 @@ function Banner({
   )
 }
 
-function FaceIdIcon() {
+function FaceIdIcon({ size = 64 }: { size?: number }) {
   return (
-    <svg width="64" height="64" viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" aria-hidden>
+    <svg width={size} height={size} viewBox="0 0 64 64" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" aria-hidden>
       <path d="M4 18V12a8 8 0 0 1 8-8h6M46 4h6a8 8 0 0 1 8 8v6M60 46v6a8 8 0 0 1-8 8h-6M18 60h-6a8 8 0 0 1-8-8v-6" />
       <path d="M22 24v4M42 24v4M32 24v12h-3M24 44c4.5 4 11.5 4 16 0" />
     </svg>

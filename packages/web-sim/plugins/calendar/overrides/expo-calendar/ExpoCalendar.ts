@@ -1,216 +1,29 @@
 import { CodedError } from 'expo'
-import { getPermission, platform, requestPermission, showDialog, simRecords } from 'web-sim/runtime'
+import { appendLog, getPermission, platform, plugin, requestPermission, showDialog } from 'web-sim/runtime'
+import {
+  type CalendarRecord,
+  type CalendarState,
+  calendarStore as calendarStoreOf,
+  type EventRecord,
+  INITIAL_CALENDAR,
+  newEvent,
+  type ReminderRecord,
+  ids,
+} from '../../calendar.ts'
 
 /**
- * `expo-calendar`'s native module over a few made-up calendars, with events placed around today and the app's
- * changes kept in localStorage. Reading needs the calendar permission (reminders, on iOS, their own), as on the
+ * `expo-calendar`'s native module over the calendar panel's calendars: a few made-up ones with events placed around
+ * today, and the changes the app and the panel make. Reading needs the calendar permission (reminders, on iOS, their own), as on the
  * device.
  */
 
-export type CalendarRecord = {
-  id: string
-  title: string
-  color: string
-  entityType: 'event' | 'reminder'
-  source: { id: string; name: string; type: string; isLocalAccount: boolean }
-  sourceId: string
-  type?: string
-  allowsModifications: boolean
-  allowedAvailabilities: string[]
-  isPrimary?: boolean
-  name?: string | null
-  ownerAccount?: string
-  timeZone?: string
-  allowedReminders?: string[]
-  allowedAttendeeTypes?: string[]
-  isVisible?: boolean
-  isSynced?: boolean
-  accessLevel?: string
-}
+export type { CalendarRecord, EventRecord, ReminderRecord }
 
-export type EventRecord = {
-  id: string
-  calendarId: string
-  title: string
-  location: string | null
-  notes: string
-  startDate: string
-  endDate: string
-  allDay: boolean
-  timeZone: string
-  url?: string
-  alarms: { relativeOffset?: number; absoluteDate?: string }[]
-  recurrenceRule: unknown
-  availability: string
-  status: string
-  creationDate: string
-  lastModifiedDate: string
-  attendees: { name: string; email: string; role: string; status: string; type: string; isCurrentUser?: boolean }[]
-}
+const calendar = () => plugin<CalendarState>('calendar', INITIAL_CALENDAR)
 
-export type ReminderRecord = {
-  id: string
-  calendarId: string
-  title: string
-  location?: string
-  notes?: string
-  startDate?: string
-  dueDate?: string
-  allDay?: boolean
-  completed: boolean
-  completionDate?: string
-  creationDate: string
-  lastModifiedDate: string
-  timeZone?: string
-  alarms?: unknown[]
-  recurrenceRule?: unknown
-}
-
-const TIME_ZONE = 'America/Los_Angeles'
-
-function ids() {
-  const ios = platform() === 'ios'
-  return {
-    home: ios ? 'CA1E0001-0000-4000-8000-00000000HOME' : '1',
-    work: ios ? 'CA1E0002-0000-4000-8000-00000000WORK' : '3',
-    family: ios ? 'CA1E0003-0000-4000-8000-0000000FAMLY' : '4',
-    holidays: '2',
-    reminders: 'CA1E0004-0000-4000-8000-00000REMNDRS',
-  }
-}
-
-function builtInCalendars(): CalendarRecord[] {
-  const id = ids()
-  if (platform() === 'ios') {
-    const source = { id: '5A1B0000-0000-4000-8000-0000000C10D0', name: 'iCloud', type: 'caldav', isLocalAccount: false }
-    const calendar = (calendarId: string, title: string, color: string, entityType: 'event' | 'reminder' = 'event'): CalendarRecord => ({
-      id: calendarId,
-      title,
-      color,
-      entityType,
-      source,
-      sourceId: source.id,
-      type: 'caldav',
-      allowsModifications: true,
-      allowedAvailabilities: entityType === 'event' ? ['busy', 'free'] : [],
-    })
-    return [calendar(id.home, 'Home', '#34AADC'), calendar(id.work, 'Work', '#CC73E1'), calendar(id.family, 'Family', '#63DA38'), calendar(id.reminders, 'Reminders', '#FF9500', 'reminder')]
-  }
-  const account = 'you@example.com'
-  const calendar = (calendarId: string, title: string, color: string, extra: Partial<CalendarRecord> = {}): CalendarRecord => ({
-    id: calendarId,
-    title,
-    name: title,
-    color,
-    entityType: 'event',
-    source: { id: account, name: account, type: 'com.google', isLocalAccount: false },
-    sourceId: account,
-    ownerAccount: account,
-    timeZone: TIME_ZONE,
-    allowsModifications: true,
-    allowedAvailabilities: ['busy', 'free', 'tentative'],
-    allowedReminders: ['alert', 'email', 'default'],
-    allowedAttendeeTypes: ['none', 'required', 'optional', 'resource'],
-    isVisible: true,
-    isSynced: true,
-    isPrimary: false,
-    accessLevel: 'owner',
-    ...extra,
-  })
-  return [
-    calendar(id.home, account, '#039BE5', { isPrimary: true, name: account }),
-    calendar(id.holidays, 'Holidays in United States', '#0B8043', { allowsModifications: false, accessLevel: 'read', ownerAccount: 'en.usa#holiday@group.v.calendar.google.com' }),
-    calendar(id.work, 'Work', '#8E24AA'),
-    calendar(id.family, 'Family', '#F4511E'),
-  ]
-}
-
-/** A time on a day relative to today: `at(1, 12, 30)` is tomorrow at half past twelve. */
-function at(days: number, hours = 0, minutes = 0): string {
-  const date = new Date()
-  date.setHours(hours, minutes, 0, 0)
-  date.setDate(date.getDate() + days)
-  return date.toISOString()
-}
-
-function builtInEvents(): EventRecord[] {
-  const id = ids()
-  const ios = platform() === 'ios'
-  const created = at(-14, 10)
-  const event = (n: number, calendarId: string, title: string, start: string, end: string, extra: Partial<EventRecord> = {}): EventRecord => ({
-    id: ios ? `E7E00${String(n).padStart(3, '0')}-0000-4000-8000-0000000EVENT` : String(100 + n),
-    calendarId,
-    title,
-    location: null,
-    notes: '',
-    startDate: start,
-    endDate: end,
-    allDay: false,
-    timeZone: TIME_ZONE,
-    alarms: [{ relativeOffset: -15 }],
-    recurrenceRule: null,
-    availability: 'busy',
-    status: ios ? 'confirmed' : 'confirmed',
-    creationDate: created,
-    lastModifiedDate: created,
-    attendees: [],
-    ...extra,
-  })
-  const today = new Date().getDay()
-  const toSaturday = (6 - today + 7) % 7
-  const standups = [-2, -1, 0, 1, 2, 3, 4]
-    .filter((offset) => {
-      const day = (today + offset + 7) % 7
-      return day !== 0 && day !== 6
-    })
-    .map((offset, index) => event(index + 1, id.work, 'Team standup', at(offset, 9, 30), at(offset, 9, 45), { alarms: [] }))
-  return [
-    ...standups,
-    event(20, id.home, 'Lunch with Ava', at(1, 12, 30), at(1, 13, 30), {
-      location: 'Tartine Manufactory, 595 Alabama St, San Francisco',
-      attendees: [
-        { name: 'Ava Chen', email: 'ava.chen@example.com', role: 'required', status: 'accepted', type: 'person' },
-        { name: 'You', email: 'you@example.com', role: 'required', status: 'accepted', type: 'person', isCurrentUser: true },
-      ],
-    }),
-    event(21, id.home, 'Dentist', at(3, 15), at(3, 16), { location: 'Cupertino Dental' }),
-    event(22, id.family, 'Farmers market', at(toSaturday, 9), at(toSaturday, 11), { location: 'Mountain View Farmers Market' }),
-    event(23, id.family, 'Dinner party', at(toSaturday, 19), at(toSaturday, 22), { notes: 'Bring the lemon tart.' }),
-    event(24, id.home, 'Meal prep', at(toSaturday + 1), at(toSaturday + 2), { allDay: true, availability: 'free', alarms: [] }),
-    event(25, id.work, 'Menu planning', at(-1, 14), at(-1, 15)),
-  ]
-}
-
-function builtInReminders(): ReminderRecord[] {
-  if (platform() !== 'ios') {
-    return []
-  }
-  const calendarId = ids().reminders
-  const created = at(-3, 18)
-  const reminder = (n: number, title: string, extra: Partial<ReminderRecord>): ReminderRecord => ({
-    id: `9E31D000-0000-4000-8000-00000000000${n}`,
-    calendarId,
-    title,
-    completed: false,
-    creationDate: created,
-    lastModifiedDate: created,
-    timeZone: TIME_ZONE,
-    ...extra,
-  })
-  return [
-    reminder(1, 'Buy oat milk', { dueDate: at(0, 18) }),
-    reminder(2, 'Pick up basil', { dueDate: at(1, 17), notes: 'The big bunch' }),
-    reminder(3, 'Book a table for Friday', { completed: true, completionDate: at(-1, 20) }),
-  ]
-}
-
+/** The calendars, shared with the legacy module. App changes are logged for the panel. */
 export function calendarStore() {
-  const os = platform()
-  return {
-    calendars: simRecords<CalendarRecord>(`expo-calendar:${os}:calendars`, builtInCalendars),
-    events: simRecords<EventRecord>(`expo-calendar:${os}:events`, builtInEvents),
-    reminders: simRecords<ReminderRecord>(`expo-calendar:${os}:reminders`, builtInReminders),
-  }
+  return calendarStoreOf(calendar(), platform(), (text) => calendar().set({ log: appendLog(calendar().get().log, text) }))
 }
 
 export function ensureCalendarPermission() {
@@ -247,27 +60,7 @@ export function newEventId(): string {
 }
 
 export function createEventRecord(calendarId: string, details: Partial<EventRecord>): EventRecord {
-  const now = new Date().toISOString()
-  const start = details.startDate ?? now
-  return calendarStore().events.put({
-    title: '',
-    location: null,
-    notes: '',
-    allDay: false,
-    timeZone: TIME_ZONE,
-    alarms: [],
-    recurrenceRule: null,
-    availability: 'busy',
-    status: 'confirmed',
-    attendees: [],
-    ...details,
-    startDate: start,
-    endDate: details.endDate ?? new Date(new Date(start).getTime() + 3_600_000).toISOString(),
-    id: newEventId(),
-    calendarId,
-    creationDate: now,
-    lastModifiedDate: now,
-  })
+  return calendarStore().events.put(newEvent(newEventId(), calendarId, details))
 }
 
 /** The system's new-event sheet, drawn as an alert with the event's title and time. */
@@ -510,7 +303,7 @@ export default {
   ExpoCalendarReminder,
   getDefaultCalendarSync() {
     ensureCalendarPermission()
-    return new ExpoCalendar(ids().home)
+    return new ExpoCalendar(ids(platform()).home)
   },
   async getCalendars(entityType?: string) {
     return calendarsOf(entityType).map((calendar) => new ExpoCalendar(calendar.id))
