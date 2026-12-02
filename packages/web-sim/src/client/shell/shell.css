@@ -116,6 +116,7 @@ body {
 .ws-screen { position: absolute; overflow: hidden; isolation: isolate; }
 .ws-app-frame { display: block; border: 0; background: transparent; }
 
+.ws-plugin-overlays { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .ws-system { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 
 .ws-status { position: absolute; top: 0; left: 0; right: 0; }

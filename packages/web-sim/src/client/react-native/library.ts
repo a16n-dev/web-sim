@@ -3,6 +3,8 @@ import { AccessibilityInfo as WebAccessibilityInfo, View } from 'react-native-we
 import { addBackListener, setStatusBar, showDialog, type DialogButton, type StatusBarStyle } from '../../runtime/index.ts'
 
 export * from 'react-native-web'
+/** Against the keyboard the `keyboard` plugin draws. */
+export { Keyboard, KeyboardAvoidingView } from './keyboard.tsx'
 
 /**
  * react-native-web reports a screen reader as on, which makes libraries take their accessibility paths (some toast

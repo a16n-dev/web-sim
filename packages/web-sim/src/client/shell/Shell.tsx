@@ -5,6 +5,7 @@ import type { Device, Platform } from '../../devices/types.ts'
 import { pressBack } from '../../runtime/index.ts'
 import { frameLayout, screenSize } from './geometry.ts'
 import type { HostStore } from './host.ts'
+import { PluginOverlays } from './PluginOverlays.tsx'
 import { PluginPanels } from './PluginPanels.tsx'
 import { SystemBars } from './SystemBars.tsx'
 import { HapticIndicator, SystemOverlay } from './SystemOverlay.tsx'
@@ -211,6 +212,7 @@ export function Shell({ host }: { host: HostStore }) {
                 style={{ width: screen.width, height: screen.height, colorScheme: appearance }}
               />
             )}
+            <PluginOverlays store={host.plugins} sim={state} />
             <SystemBars
               device={device}
               orientation={orientation}

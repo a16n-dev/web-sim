@@ -1,0 +1,362 @@
+/* The keyboard plugin's drawn keyboard (plugins/keyboard/Keyboard.tsx). */
+
+.wsk-keyboard {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+  cursor: default;
+  transition-property: transform;
+  --wsk-scale: 1;
+}
+
+.wsk-panel {
+  position: absolute;
+  inset: 0;
+}
+
+.wsk-key {
+  position: absolute;
+}
+
+.wsk-label {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  line-height: 1;
+  white-space: nowrap;
+  transform: translate(-50%, calc(-50% + var(--label-offset, 0px)));
+}
+
+.wsk-icon {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.wsk-icon svg {
+  display: block;
+}
+
+.wsk-suggestion {
+  position: absolute;
+  height: 40px;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.wsk-suggestion-divider {
+  position: absolute;
+  width: 1px;
+}
+
+/* iOS 26 */
+
+.wsk-ios {
+  --kb-panel: #e2e3e8;
+  --kb-panel-top: #eaebf0;
+  --kb-edge: rgba(0, 0, 0, 0.16);
+  --kb-key: #ffffff;
+  --kb-key-pressed: #b9bcc4;
+  --kb-text: #000000;
+  --kb-suggestion: #48484a;
+  --kb-divider: #d3d4d9;
+  --kb-accent: #007aff;
+  --kb-accent-pressed: #0062d1;
+  --kb-popup: #ffffff;
+  --kb-popup-shadow: rgba(0, 0, 0, 0.28);
+  font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif;
+  color: var(--kb-text);
+}
+
+.wsk-ios[data-scheme='dark'] {
+  --kb-panel: #202020;
+  --kb-panel-top: #282828;
+  --kb-edge: rgba(255, 255, 255, 0.14);
+  --kb-key: #444444;
+  --kb-key-pressed: #6c6c6c;
+  --kb-text: #ffffff;
+  --kb-suggestion: #a6a6a8;
+  --kb-divider: #38383a;
+  --kb-popup: #6c6c6c;
+  --kb-popup-shadow: rgba(0, 0, 0, 0.5);
+}
+
+.wsk-ios .wsk-panel {
+  border-radius: 26px 26px 0 0;
+  background: linear-gradient(to bottom, var(--kb-panel-top) 0, var(--kb-panel) 20px);
+  box-shadow: 0 0 0 0.5px var(--kb-edge);
+}
+
+.wsk-ios .wsk-key {
+  background: var(--kb-key);
+}
+
+.wsk-ios .wsk-key-bare {
+  background: transparent;
+}
+
+.wsk-ios .wsk-key-pressed {
+  background: var(--kb-key-pressed);
+}
+
+.wsk-ios .wsk-key-bare.wsk-key-pressed {
+  background: transparent;
+  opacity: 0.45;
+}
+
+.wsk-ios .wsk-key-accent {
+  background: var(--kb-accent);
+  color: #ffffff;
+}
+
+.wsk-ios .wsk-key-accent.wsk-key-pressed {
+  background: var(--kb-accent-pressed);
+}
+
+.wsk-ios .wsk-letter-upper {
+  font-size: calc(22px * var(--wsk-scale));
+  --label-offset: -1.3px;
+}
+
+.wsk-ios .wsk-letter-lower {
+  font-size: calc(25px * var(--wsk-scale));
+  --label-offset: -2.4px;
+}
+
+.wsk-ios .wsk-character {
+  font-size: calc(22px * var(--wsk-scale));
+  --label-offset: -1.3px;
+}
+
+.wsk-ios .wsk-layer {
+  font-size: calc(18.5px * var(--wsk-scale));
+  --label-offset: -1px;
+}
+
+.wsk-ios .wsk-layer-small {
+  font-size: calc(14px * var(--wsk-scale));
+  --label-offset: -1px;
+}
+
+.wsk-ios .wsk-pad-digit {
+  font-size: 24px;
+  top: 39%;
+}
+
+.wsk-ios .wsk-pad-letters {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  padding-left: 2px;
+  top: 80%;
+}
+
+.wsk-ios .wsk-pad-symbol {
+  font-size: 24px;
+  letter-spacing: 3px;
+  padding-left: 3px;
+  --label-offset: -2px;
+}
+
+.wsk-ios .icon-cutout {
+  fill: currentColor;
+  stroke: currentColor;
+}
+
+.wsk-ios .icon-teeth {
+  fill: var(--kb-panel);
+}
+
+.wsk-ios[data-scheme='dark'] .icon-fillable {
+  fill: currentColor;
+}
+
+.wsk-ios[data-scheme='dark'] .icon-cutout {
+  fill: var(--kb-panel);
+  stroke: var(--kb-panel);
+}
+
+.wsk-ios[data-scheme='dark'] .icon-teeth {
+  fill: currentColor;
+}
+
+.wsk-ios .wsk-key-number-pad .wsk-icon svg {
+  transform: scale(1.25);
+}
+
+.wsk-ios .wsk-suggestion {
+  font-size: 17.5px;
+  color: var(--kb-suggestion);
+}
+
+.wsk-ios .wsk-suggestion-divider {
+  background: var(--kb-divider);
+}
+
+.wsk-popup {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0.5px 0 var(--kb-popup-shadow)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.12));
+}
+
+.wsk-popup path {
+  fill: var(--kb-popup);
+}
+
+.wsk-popup-label {
+  position: absolute;
+  font-size: calc(36px * var(--wsk-scale));
+  line-height: 1;
+  pointer-events: none;
+  transform: translate(-50%, calc(-50% - 1.5px));
+}
+
+.wsk-popup-label-lower {
+  font-size: calc(40px * var(--wsk-scale));
+  transform: translate(-50%, calc(-50% - 4px));
+}
+
+/* Android: Gboard, Material 3 */
+
+.wsk-android {
+  --kb-panel: #eef1f8;
+  --kb-key: #ffffff;
+  --kb-key-pressed: #d3d9e4;
+  --kb-function: #d8dfeb;
+  --kb-function-pressed: #c2cad8;
+  --kb-accent: #0b57d0;
+  --kb-accent-pressed: #0842a0;
+  --kb-accent-text: #ffffff;
+  --kb-text: #1f1f1f;
+  --kb-muted: #444746;
+  --kb-hint: #5f6368;
+  --kb-preview: #ffffff;
+  font-family: 'Google Sans', Roboto, system-ui, sans-serif;
+  color: var(--kb-text);
+}
+
+.wsk-android[data-scheme='dark'] {
+  --kb-panel: #1b1c1f;
+  --kb-key: #3a3b3f;
+  --kb-key-pressed: #55575c;
+  --kb-function: #2c3440;
+  --kb-function-pressed: #3f4958;
+  --kb-accent: #a8c7fa;
+  --kb-accent-pressed: #c6dafc;
+  --kb-accent-text: #062e6f;
+  --kb-text: #e3e3e3;
+  --kb-muted: #c4c7c5;
+  --kb-hint: #a8abaf;
+  --kb-preview: #55575c;
+}
+
+.wsk-android .wsk-panel {
+  background: var(--kb-panel);
+}
+
+.wsk-android .wsk-key-character {
+  background: var(--kb-key);
+}
+
+.wsk-android .wsk-key-function {
+  background: var(--kb-function);
+}
+
+.wsk-android .wsk-key-accent {
+  background: var(--kb-accent);
+  color: var(--kb-accent-text);
+}
+
+.wsk-android .wsk-key-character.wsk-key-pressed {
+  background: var(--kb-key-pressed);
+}
+
+.wsk-android .wsk-key-function.wsk-key-pressed {
+  background: var(--kb-function-pressed);
+}
+
+.wsk-android .wsk-key-accent.wsk-key-pressed {
+  background: var(--kb-accent-pressed);
+}
+
+.wsk-android .wsk-character {
+  font-size: calc(23px * var(--wsk-scale));
+  --label-offset: -0.5px;
+}
+
+.wsk-android .wsk-layer {
+  font-size: calc(15px * var(--wsk-scale));
+  font-weight: 500;
+}
+
+.wsk-android .wsk-hint {
+  position: absolute;
+  top: 3px;
+  right: 5px;
+  font-size: calc(11px * var(--wsk-scale));
+  line-height: 1;
+  color: var(--kb-hint);
+}
+
+.wsk-android .wsk-pad-digit {
+  font-size: 24px;
+  top: 40%;
+}
+
+.wsk-android .wsk-pad-letters {
+  font-size: 9px;
+  letter-spacing: 1px;
+  color: var(--kb-hint);
+  top: 78%;
+}
+
+.wsk-android .wsk-space-bar {
+  font-size: 20px;
+  color: var(--kb-muted);
+}
+
+.wsk-android .wsk-suggestion {
+  font-size: 17px;
+  color: var(--kb-text);
+}
+
+.wsk-android .wsk-suggestion-best {
+  font-weight: 600;
+}
+
+.wsk-android .wsk-suggestion-divider {
+  background: var(--kb-function);
+}
+
+.wsk-tool {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--kb-muted);
+}
+
+.wsk-preview {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: var(--kb-preview);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+  font-size: calc(28px * var(--wsk-scale));
+  pointer-events: none;
+}

@@ -14,6 +14,7 @@ import GlassLab from './glass';
 import HapticsLab from './haptics';
 import ImagePickerLab from './image-picker';
 import KeepAwakeLab from './keep-awake';
+import KeyboardLab from './keyboard';
 import LocalAuthenticationLab from './local-authentication';
 import LocalizationLab from './localization';
 import LocationLab from './location';
@@ -67,4 +68,5 @@ export const LABS: ComponentType[] = [
   GlassLab,
   SecureStoreLab,
   FileSystemLab,
+  KeyboardLab,
 ];
