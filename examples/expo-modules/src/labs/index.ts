@@ -5,6 +5,7 @@ import BatteryLab from './battery';
 import BrightnessLab from './brightness';
 import ConstantsLab from './constants';
 import DeviceLab from './device';
+import FileSystemLab from './file-system';
 import GlassLab from './glass';
 import HapticsLab from './haptics';
 import LocalizationLab from './localization';
@@ -29,4 +30,5 @@ export const LABS: ComponentType[] = [
   SymbolsLab,
   GlassLab,
   SecureStoreLab,
+  FileSystemLab,
 ];
