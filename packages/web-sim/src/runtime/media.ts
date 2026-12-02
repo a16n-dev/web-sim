@@ -69,9 +69,9 @@ function assetId(index: number, platform: Platform): string {
   return `5A1B${hex}-0C3D-4E5F-8A9B-${hex}C0FFEE${hex.slice(0, 2)}/L0/001`
 }
 
-function startOfToday(): number {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
+/** The last whole hour, less one: the newest sample was taken then, so every sample is in the past. */
+function lastHour(): number {
+  return Math.floor(Date.now() / 3_600_000) * 3_600_000 - 3_600_000
 }
 
 /**
@@ -79,19 +79,20 @@ function startOfToday(): number {
  * deleted.
  */
 export function libraryPhotos(platform: Platform): LibraryPhoto[] {
-  const today = startOfToday()
+  const newest = lastHour()
   const deleted = new Set(readJson<string[]>(DELETED_KEY) ?? [])
   const favorites = readJson<Record<string, boolean>>(FAVORITES_KEY) ?? {}
   const samples = SAMPLES.map((spec, index): LibraryPhoto => {
     const id = assetId(index, platform)
     const number = SAMPLES.length - index
+    const creationTime = newest - spec.daysAgo * 86_400_000 - index * 7 * 60_000
     return {
       id,
-      filename: platform === 'ios' ? `IMG_${String(4000 + number).padStart(4, '0')}.JPG` : `PXL_2026${String(1000 + number)}.jpg`,
+      filename: platform === 'ios' ? `IMG_${String(4000 + number).padStart(4, '0')}.JPG` : pixelFilename(creationTime),
       width: spec.portrait ? 1200 : 1600,
       height: spec.portrait ? 1600 : 1200,
-      // Taken in the afternoon, a little later for each sample, so they sort the same way every day.
-      creationTime: today - spec.daysAgo * 86_400_000 + (15 * 60 + index * 7) * 60_000,
+      // A little earlier for each sample, so they sort the same way every time.
+      creationTime,
       favorite: favorites[id] ?? spec.favorite ?? false,
       location: spec.place === undefined ? null : PLACES[spec.place],
       source: { kind: 'sample', scene: spec.scene, seed: spec.seed },
@@ -101,6 +102,13 @@ export function libraryPhotos(platform: Platform): LibraryPhoto[] {
   return [...saved.map((photo) => ({ ...photo, favorite: favorites[photo.id] ?? photo.favorite })), ...samples]
     .filter((photo) => !deleted.has(photo.id))
     .sort((a, b) => b.creationTime - a.creationTime)
+}
+
+/** A Pixel camera's file name: `PXL_20261202_143012345.jpg`. */
+function pixelFilename(time: number): string {
+  const date = new Date(time)
+  const pad = (value: number, length = 2) => String(value).padStart(length, '0')
+  return `PXL_${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}${pad(date.getMilliseconds(), 3)}.jpg`
 }
 
 export function libraryPhoto(platform: Platform, id: string): LibraryPhoto | null {
@@ -144,6 +152,93 @@ export function deleteFromLibrary(ids: string[]): void {
 
 export function setLibraryFavorite(id: string, favorite: boolean): void {
   writeJson(FAVORITES_KEY, { ...(readJson<Record<string, boolean>>(FAVORITES_KEY) ?? {}), [id]: favorite })
+}
+
+export type LibraryAlbum = { id: string; title: string; type: 'album' | 'smartAlbum'; assetIds: string[] }
+
+type StoredAlbums = { created: { id: string; title: string; assetIds: string[] }[]; edits: Record<string, { added: string[]; removed: string[] }>; deleted: string[] }
+
+const ALBUMS_KEY = 'web-sim:expo-media-library:albums'
+const FOOD: SceneKind[] = ['salad', 'coffee']
+const TRAVEL: SceneKind[] = ['mountains', 'lake', 'beach', 'city', 'aurora', 'dunes']
+
+function storedAlbums(): StoredAlbums {
+  return readJson<StoredAlbums>(ALBUMS_KEY) ?? { created: [], edits: {}, deleted: [] }
+}
+
+/**
+ * The library's albums. iOS has its smart albums (Recents, Favorites) and two of the user's own; Android has its
+ * folders: Camera for the photos taken, Pictures for the ones apps saved. Plus any the app created.
+ */
+export function libraryAlbums(platform: Platform): LibraryAlbum[] {
+  const photos = libraryPhotos(platform)
+  const ids = (filter: (photo: LibraryPhoto) => boolean) => photos.filter(filter).map((photo) => photo.id)
+  const scene = (kinds: SceneKind[]) => (photo: LibraryPhoto) => photo.source.kind === 'sample' && kinds.includes(photo.source.scene)
+  const builtIn: LibraryAlbum[] =
+    platform === 'ios'
+      ? [
+          { id: 'A1E0C0DE-0000-4000-8000-000000000001/L0/040', title: 'Recents', type: 'smartAlbum', assetIds: ids(() => true) },
+          { id: 'A1E0C0DE-0000-4000-8000-000000000002/L0/040', title: 'Favorites', type: 'smartAlbum', assetIds: ids((photo) => photo.favorite) },
+          { id: 'A1E0C0DE-0000-4000-8000-000000000003/L0/040', title: 'Food', type: 'album', assetIds: ids(scene(FOOD)) },
+          { id: 'A1E0C0DE-0000-4000-8000-000000000004/L0/040', title: 'Travel', type: 'album', assetIds: ids(scene(TRAVEL)) },
+        ]
+      : [
+          { id: '-1739773001', title: 'Camera', type: 'album', assetIds: ids((photo) => photo.source.kind === 'sample') },
+          { id: '-1617409521', title: 'Pictures', type: 'album', assetIds: ids((photo) => photo.source.kind === 'saved') },
+        ]
+  const stored = storedAlbums()
+  const existing = new Set(photos.map((photo) => photo.id))
+  return [...builtIn, ...stored.created.map((album) => ({ ...album, type: 'album' as const }))]
+    .filter((album) => !stored.deleted.includes(album.id))
+    .map((album) => {
+      const edit = stored.edits[album.id]
+      const assetIds = edit === undefined ? album.assetIds : [...album.assetIds.filter((id) => !edit.removed.includes(id)), ...edit.added.filter((id) => !album.assetIds.includes(id))]
+      return { ...album, assetIds: assetIds.filter((id) => existing.has(id)) }
+    })
+    .filter((album) => album.type === 'smartAlbum' || album.assetIds.length > 0 || stored.created.some((created) => created.id === album.id))
+}
+
+export function createLibraryAlbum(platform: Platform, title: string, assetIds: string[]): LibraryAlbum {
+  const stored = storedAlbums()
+  const id = platform === 'ios' ? `${crypto.randomUUID().toUpperCase()}/L0/040` : String(-1000000000 - stored.created.length)
+  stored.created.push({ id, title, assetIds })
+  writeJson(ALBUMS_KEY, stored)
+  return { id, title, type: 'album', assetIds }
+}
+
+export function deleteLibraryAlbums(ids: string[]): void {
+  const stored = storedAlbums()
+  stored.created = stored.created.filter((album) => !ids.includes(album.id))
+  stored.deleted = [...new Set([...stored.deleted, ...ids])]
+  writeJson(ALBUMS_KEY, stored)
+}
+
+export function editLibraryAlbum(id: string, change: { add?: string[]; remove?: string[] }): void {
+  const stored = storedAlbums()
+  const edit = stored.edits[id] ?? { added: [], removed: [] }
+  for (const asset of change.add ?? []) {
+    edit.added = [...new Set([...edit.added, asset])]
+    edit.removed = edit.removed.filter((other) => other !== asset)
+  }
+  for (const asset of change.remove ?? []) {
+    edit.removed = [...new Set([...edit.removed, asset])]
+    edit.added = edit.added.filter((other) => other !== asset)
+  }
+  stored.edits[id] = edit
+  writeJson(ALBUMS_KEY, stored)
+}
+
+const CHANGE_EVENT = 'web-sim:media-library-change'
+
+/** Tells the app's listeners that the library changed, as the OS does. */
+export function emitLibraryChange(change: { insertedAssets?: string[]; deletedAssets?: string[]; updatedAssets?: string[] }): void {
+  window.dispatchEvent(new CustomEvent(CHANGE_EVENT, { detail: { hasIncrementalChanges: true, ...change } }))
+}
+
+export function onLibraryChange(listener: (change: { hasIncrementalChanges: boolean; insertedAssets?: string[]; deletedAssets?: string[]; updatedAssets?: string[] }) => void): () => void {
+  const handler = (event: Event) => listener((event as CustomEvent).detail)
+  window.addEventListener(CHANGE_EVENT, handler)
+  return () => window.removeEventListener(CHANGE_EVENT, handler)
 }
 
 /**

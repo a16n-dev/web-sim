@@ -1,7 +1,7 @@
 import { Check, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import type { Dialog, DialogResult, Platform } from '../../runtime/index.ts'
-import { libraryPhotos, photoThumbnail, type LibraryPhoto } from '../../runtime/media.ts'
+import { libraryAlbums, libraryPhotos, photoThumbnail, type LibraryPhoto } from '../../runtime/media.ts'
 
 type PickerDialog = Extract<Dialog, { kind: 'photo-picker' }>
 
@@ -23,18 +23,25 @@ export function PhotoPicker({
   respond: (result: DialogResult) => void
 }) {
   const [tab, setTab] = useState<'photos' | 'albums'>('photos')
-  const [albumId, setAlbumId] = useState('recents')
+  const [albumId, setAlbumId] = useState<string | null>(null)
   const [selected, setSelected] = useState<string[]>([])
   const { photos, thumbnails, albums } = useMemo(() => {
     // The library holds photos only, so a videos-only pick finds nothing.
     const all = dialog.mediaTypes.some((type) => type !== 'videos') ? libraryPhotos(platform) : []
+    const byId = new Map(all.map((photo) => [photo.id, photo]))
+    // The library's albums; Android's picker adds Favorites to its folders.
     const albums: Album[] = [
-      { id: 'recents', title: platform === 'ios' ? 'Recents' : 'Camera', photos: all },
-      { id: 'favorites', title: 'Favorites', photos: all.filter((photo) => photo.favorite) },
+      ...(platform === 'android' ? [{ id: 'favorites', title: 'Favorites', photos: all.filter((photo) => photo.favorite) }] : []),
+      ...libraryAlbums(platform).map((album) => ({
+        id: album.id,
+        title: album.title,
+        photos: album.assetIds.map((id) => byId.get(id)).filter((photo) => photo !== undefined),
+      })),
     ]
     return { photos: all, thumbnails: new Map(all.map((photo) => [photo.id, photoThumbnail(photo)])), albums }
   }, [dialog.mediaTypes, platform])
-  const shown = albums.find((album) => album.id === albumId)?.photos ?? photos
+  const album = albums.find((candidate) => candidate.id === albumId)
+  const shown = album?.photos ?? photos
   const limit = dialog.multiple ? dialog.limit : 1
   const cancel = () => respond({ button: 0 })
   const add = () => respond({ button: 1, selected })
@@ -100,7 +107,10 @@ export function PhotoPicker({
   const tabs = (
     <div className={platform === 'ios' ? 'ws-picker-segments' : 'ws-picker-chips'} role="tablist">
       {(['photos', 'albums'] as const).map((value) => (
-        <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'ws-on' : ''} onClick={() => setTab(value)}>
+        <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'ws-on' : ''} onClick={() => {
+            setTab(value)
+            setAlbumId(null)
+          }}>
           {value === 'photos' ? 'Photos' : platform === 'ios' ? 'Collections' : 'Albums'}
         </button>
       ))}
@@ -122,7 +132,7 @@ export function PhotoPicker({
           <div className="ws-picker-scroll">
             {tab === 'photos' ? (
               <>
-                <div className="ws-picker-section">{albumId === 'recents' ? 'Recent' : 'Favorites'}</div>
+                <div className="ws-picker-section">{album?.title ?? 'Recent'}</div>
                 {grid}
               </>
             ) : (
