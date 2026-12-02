@@ -5,7 +5,6 @@ import './appDocument.ts'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppRegistry } from 'react-native'
-import { loadEntry, mode, routes, routesDir } from 'virtual:web-sim/app-config'
 import { getHost, getState } from '../../runtime/index.ts'
 import { routeContext } from './routeContext.ts'
 import { enableDragScroll, showFingerCursor } from './touch.ts'
@@ -21,6 +20,9 @@ function reportFirstRender() {
 }
 
 async function start() {
+  // Loaded here, not imported above: it imports every route, so a route (or anything it imports) that throws as it
+  // loads lands in `start`'s catch and shows on the screen, rather than leaving it blank.
+  const { loadEntry, mode, routes, routesDir } = await import('virtual:web-sim/app-config')
   if (mode === 'router' && routes !== null && routesDir !== null) {
     const { ExpoRoot } = await import('expo-router')
     const context = routeContext(routes, routesDir, getState().device.platform)
@@ -91,7 +93,7 @@ function CrashScreen({ text }: { text: string }) {
 
 start().catch((error: unknown) => {
   reportCrash(error)
-  const message = error instanceof Error ? `${error.message}\n\n${error.stack ?? ''}` : String(error)
+  const message = `The app failed to load.\n\n${error instanceof Error ? `${error.message}\n\n${error.stack ?? ''}` : String(error)}`
   createRoot(rootElement).render(<CrashScreen text={message} />)
   throw error
 })

@@ -120,6 +120,16 @@ libraries import at load, `BackHandler`, `PermissionsAndroid` answered from the 
 which adds the device's `Platform`, `PixelRatio` and Android `StatusBar.currentHeight`. Deep imports such as
 `react-native/Libraries/Utilities/codegenNativeComponent` get stand-ins from `deep.ts`, or a stub.
 
+### Requests to other servers
+
+A phone's requests go straight to the server, but a browser's cross-origin requests need the server's CORS headers,
+which an API built for an app never sends. So the app's `fetch` and XHR to other origins go through the dev server
+(`src/node/proxy.ts`), which makes them as the phone would: no `Origin`, every header the app sets (`Cookie` and
+`User-Agent` too, which a page can't set), redirects followed with a cookie jar that sends back what servers set, and
+React Native's user agent when the app sets none. `Set-Cookie` comes back readable on the response, as React Native's
+fetch gives it. A host that can't be reached fails with React Native's `TypeError: Network request failed`, and the
+reason is in the log. WebSockets are not proxied. `proxy: false` in `web-sim.config.ts` turns it off.
+
 ### Appearance
 
 The app's `prefers-color-scheme` answers with the simulated appearance (`src/client/app/appDocument.ts`), so
@@ -206,7 +216,7 @@ Built in:
 | Plugin | Panel | Drives |
 | --- | --- | --- |
 | `battery` | Level, unplugged / charging / full, Low Power Mode, Android battery optimisation | `expo-battery` and its listeners; the status bar's battery. Action `animate {to, seconds}` |
-| `network` | Wi-Fi / cellular / none, internet reachable, airplane mode, latency, IP address, log bodies | `expo-network` and its listener; the status bar; the app's `fetch` and XHR fail offline and wait out the latency, and are logged (`network.request`, `.response`, `.failed`). Actions `offline`, `online` |
+| `network` | Wi-Fi / cellular / none, internet reachable, airplane mode, latency, IP address, log bodies | `expo-network` and its listener; the status bar; the app's `fetch` and XHR fail offline and wait out the latency, and are logged (`network.request`, `.response`, `.failed`); cross-origin requests go through the dev server's proxy (below). Actions `offline`, `online` |
 | `brightness` | System level, Android automatic / manual, the level the app set, the screen's level | `expo-brightness` and its listener; dims the drawn screen; the app's Android window brightness lasts until it restarts or restores it. Action `restore` |
 | `keep-awake` | Whether the app keeps the screen awake and its tags, auto-lock (never to 5 min), screen on / dimmed / off | `expo-keep-awake` without the browser's Wake Lock; with no tag held, the screen dims at the timeout then goes black until a press. Actions `wake`, `lock` |
 | `location` | Location services, preset places (Apple Park, Googleplex, six cities), latitude, longitude, accuracy, altitude, heading, speed, a route player (walk, city drive, freeway) with progress | `expo-location`'s fixes, `watchPositionAsync` (`distanceInterval`, Android `timeInterval`), `watchHeadingAsync`, services disabled errors, geocoding from the presets. Actions `goTo {latitude, longitude, speed?}`, `route {points, speed, loop?} \| {preset}`, `pause`, `resume`, `stop` |

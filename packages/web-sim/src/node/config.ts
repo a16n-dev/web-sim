@@ -37,6 +37,11 @@ export type WebSimConfig = {
   /** Babel plugins for app code, besides the ones web-sim adds (the Worklets plugin when installed). */
   babelPlugins?: unknown[]
   port?: number
+  /**
+   * Send the app's cross-origin requests through the dev server, as a phone sends them: no CORS, no `Origin`, the
+   * headers the app sets, a cookie jar, and `Set-Cookie` readable. Default true.
+   */
+  proxy?: boolean
   /** Merged into the Vite config. */
   vite?: InlineConfig
 }
