@@ -1,8 +1,11 @@
 import { useSyncExternalStore } from 'react'
 import { DEFAULT_DEVICE_ID, DEVICES } from '../devices/catalog.ts'
 import type { Appearance, Device, Insets, Orientation, Platform } from '../devices/types.ts'
+import type { CameraFacing, CapturedPhoto } from './media.ts'
 
 export type { Appearance, Cutout, Device, Insets, Orientation, Platform } from '../devices/types.ts'
+export * from './media.ts'
+export * from './records.ts'
 
 /**
  * The simulator's state, as the device would report it to the app.
@@ -42,6 +45,8 @@ export type PermissionStatus = 'undetermined' | 'granted' | 'denied'
  * - `permission`: the OS's permission prompt. Button 0 denies; 1 allows; for location, 2 allows once.
  * - `biometric`: Face ID, Touch ID or Android's biometric prompt. The shell adds controls for what the sensor sees.
  *   Button 0 is a match, 1 a failed match, 2 a cancel.
+ * - `photo-picker`: the system photo picker over the simulated library. Button 1 picks `selected` (asset ids), 0 cancels.
+ * - `camera`: the system camera app. Button 1 uses the `photo` taken, 0 cancels.
  */
 export type Dialog =
   | {
@@ -54,8 +59,10 @@ export type Dialog =
   | { kind: 'action-sheet'; title?: string; message?: string; buttons: DialogButton[] }
   | { kind: 'permission'; permission: PermissionKind; message?: string }
   | { kind: 'biometric'; reason?: string; cancelLabel?: string }
+  | { kind: 'photo-picker'; multiple: boolean; limit: number; ordered?: boolean; mediaTypes: ('images' | 'videos' | 'livePhotos')[] }
+  | { kind: 'camera'; facing: CameraFacing }
 
-export type DialogResult = { button: number; text?: string }
+export type DialogResult = { button: number; text?: string; selected?: string[]; photo?: CapturedPhoto }
 
 export type HapticKind =
   | 'light'

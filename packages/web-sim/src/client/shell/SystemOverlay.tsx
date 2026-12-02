@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
-import type { Appearance, Device, DialogButton, DialogResult, Platform } from '../../runtime/index.ts'
+import type { Appearance, Device, DialogButton, DialogResult, Orientation, Platform } from '../../runtime/index.ts'
 import type { HostStore, QueuedDialog, QueuedNotification, SystemUi } from './host.ts'
 import { permissionPrompt, type PromptButton } from './permissionCopy.ts'
+import { PhotoPicker } from './PhotoPicker.tsx'
+import { SystemCamera, TouchId } from './SystemCamera.tsx'
 
 /**
  * The system UI an OS draws over apps: the splash screen, alerts, action sheets, permission prompts, biometric
@@ -32,6 +34,9 @@ export function SystemOverlay({
           platform={platform}
           app={host.app.name}
           usageDescriptions={host.app.usageDescriptions}
+          device={device}
+          topInset={topInset}
+          orientation={host.getState().orientation}
           respond={(result) => host.respondToDialog(dialog.id, result)}
         />
       )}
@@ -84,12 +89,18 @@ function DialogView({
   platform,
   app,
   usageDescriptions,
+  device,
+  topInset,
+  orientation,
   respond,
 }: {
   queued: QueuedDialog
   platform: Platform
   app: string
   usageDescriptions: Record<string, string>
+  device: Device
+  topInset: number
+  orientation: Orientation
   respond: (result: DialogResult) => void
 }) {
   const { dialog } = queued
@@ -123,7 +134,14 @@ function DialogView({
     case 'action-sheet':
       return <ActionSheet platform={platform} title={dialog.title} message={dialog.message} buttons={dialog.buttons} respond={respond} />
     case 'biometric':
+      if (platform === 'ios' && device.navigation === 'home-button') {
+        return <TouchId app={app} reason={dialog.reason} cancelLabel={dialog.cancelLabel} respond={respond} />
+      }
       return <Biometric platform={platform} app={app} reason={dialog.reason} cancelLabel={dialog.cancelLabel} respond={respond} />
+    case 'photo-picker':
+      return <PhotoPicker dialog={dialog} platform={platform} topInset={topInset} respond={respond} />
+    case 'camera':
+      return <SystemCamera platform={platform} initialFacing={dialog.facing} orientation={orientation} respond={respond} />
   }
 }
 

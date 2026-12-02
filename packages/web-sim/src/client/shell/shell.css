@@ -287,3 +287,76 @@ body {
 .ws-haptic-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff9f0a; }
 .ws-ios-sheet-button.ws-destructive, .ws-m3-sheet-item.ws-destructive { color: #ff3b30 !important; }
 .ws-ios-sheet > button.ws-ios-sheet-group { justify-content: center; align-items: center; }
+
+/* Photo picker, system camera and Touch ID */
+.ws-picker { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; overflow: hidden; animation: ws-rise 0.32s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.ws-picker-ios { border-radius: 12px 12px 0 0; background: #fff; color: #000; }
+.ws-dark .ws-picker-ios { background: #1c1c1e; color: #fff; }
+.ws-picker-android { border-radius: 28px 28px 0 0; background: #f7f2fa; color: #1d1b20; }
+.ws-dark .ws-picker-android { background: #211f26; color: #e6e0e9; }
+.ws-picker-android .ws-m3-sheet-handle { margin: 10px auto 4px; }
+.ws-picker-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 10px 12px; flex: none; }
+.ws-picker-bar > :last-child { justify-self: end; }
+.ws-picker-text { font-size: 17px !important; color: #007aff !important; min-width: 44px; text-align: left; padding: 4px !important; }
+.ws-dark .ws-picker-text { color: #0a84ff !important; }
+.ws-picker-text:disabled { color: rgba(60, 60, 67, 0.3) !important; cursor: default; }
+.ws-dark .ws-picker-text:disabled { color: rgba(235, 235, 245, 0.3) !important; }
+.ws-picker-segments { display: flex; padding: 2px; border-radius: 9px; background: rgba(118, 118, 128, 0.12); }
+.ws-picker-segments button { padding: 4px 14px !important; border-radius: 7px; font-size: 13px !important; font-weight: 500 !important; }
+.ws-picker-segments .ws-on { background: #fff !important; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.12), 0 3px 1px rgba(0, 0, 0, 0.04); }
+.ws-dark .ws-picker-segments .ws-on { background: #636366 !important; }
+.ws-picker-chips { display: flex; gap: 8px; }
+.ws-picker-chips button { height: 32px; padding: 0 16px !important; border-radius: 8px; border: 1px solid #79747e !important; font-size: 14px !important; font-weight: 500 !important; }
+.ws-picker-chips .ws-on { background: #e8def8 !important; border-color: transparent !important; }
+.ws-dark .ws-picker-chips .ws-on { background: #4a4458 !important; }
+.ws-picker-icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; }
+.ws-picker-scroll { flex: 1; overflow-y: auto; }
+.ws-picker-section { padding: 8px 16px 10px; font-size: 14px; font-weight: 500; }
+.ws-picker-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.ws-picker-android .ws-picker-grid { gap: 3px; padding: 0 12px 12px; }
+.ws-picker-cell { position: relative; aspect-ratio: 1; padding: 0 !important; overflow: hidden; }
+.ws-picker-android .ws-picker-cell { border-radius: 4px; }
+.ws-picker-cell img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.15s ease; }
+.ws-picker-ios .ws-picker-selected img { opacity: 0.75; }
+.ws-picker-android .ws-picker-selected img { transform: scale(0.86); border-radius: 12px; }
+.ws-picker-badge { position: absolute; right: 5px; bottom: 5px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; border: 1.5px solid #fff; box-shadow: 0 0 2px rgba(0, 0, 0, 0.4); color: #fff; font-size: 12px; font-weight: 600; }
+.ws-picker-selected .ws-picker-badge { background: #007aff; }
+.ws-picker-android .ws-picker-badge { right: auto; bottom: auto; left: 8px; top: 8px; }
+.ws-picker-android .ws-picker-selected .ws-picker-badge { background: #6750a4; }
+.ws-picker-empty { display: grid; place-items: center; height: 60%; font-size: 20px; font-weight: 600; opacity: 0.4; }
+.ws-picker-albums { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 12px; padding: 12px 16px; }
+.ws-picker-album { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 0 !important; }
+.ws-picker-album-cover { width: 100%; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: rgba(120, 120, 128, 0.16); margin-bottom: 6px; }
+.ws-picker-android .ws-picker-album-cover { border-radius: 16px; }
+.ws-picker-album-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ws-picker-album-title { font-size: 15px; }
+.ws-picker-album-count { font-size: 13px; opacity: 0.55; }
+.ws-picker-status { flex: none; padding: 10px 0 30px; text-align: center; font-size: 13px; font-weight: 600; border-top: 0.5px solid rgba(60, 60, 67, 0.2); }
+.ws-picker-footer { flex: none; display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 28px; }
+.ws-picker-count { font-size: 14px; }
+.ws-picker-add { height: 40px; padding: 0 24px !important; border-radius: 20px; background: #6750a4 !important; color: #fff !important; font-size: 14px !important; font-weight: 500 !important; }
+.ws-dark .ws-picker-add { background: #d0bcff !important; color: #381e72 !important; }
+
+.ws-camera { position: absolute; inset: 0; display: flex; flex-direction: column; background: #000; color: #fff; animation: ws-rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.ws-camera button { color: #fff !important; }
+.ws-camera-view { position: relative; flex: 1; overflow: hidden; }
+.ws-camera-ios .ws-camera-view { flex: none; aspect-ratio: 3 / 4; }
+.ws-camera-feed { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.ws-camera-shutter { position: absolute; inset: 0; background: #000; animation: ws-shutter 0.25s ease forwards; pointer-events: none; }
+@keyframes ws-shutter { from { opacity: 1; } to { opacity: 0; } }
+.ws-camera-top { flex: 1; min-height: 44px; display: flex; align-items: flex-end; padding: 0 16px 8px; }
+.ws-camera-flash { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, 0.12) !important; }
+.ws-camera-bottom { flex: 1.4; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding-bottom: 24px; }
+.ws-camera-mode { text-align: center; color: #ffd60a; font-size: 13px; font-weight: 600; letter-spacing: 1px; }
+.ws-camera-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 24px; }
+.ws-camera-row > :first-child { justify-self: start; }
+.ws-camera-row > :last-child { justify-self: end; }
+.ws-camera-text { font-size: 17px !important; }
+.ws-shutter { width: 70px; height: 70px; border-radius: 50%; background: #fff !important; box-shadow: 0 0 0 3px #000, 0 0 0 6px #fff; }
+.ws-shutter:active { transform: scale(0.92); }
+.ws-camera-round { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: rgba(255, 255, 255, 0.14) !important; }
+.ws-camera-android .ws-camera-controls { position: absolute; left: 0; right: 0; bottom: 36px; display: flex; justify-content: space-evenly; align-items: center; }
+.ws-camera-android .ws-camera-round { width: 52px; height: 52px; background: rgba(0, 0, 0, 0.35) !important; }
+.ws-camera-android .ws-camera-done { width: 68px; height: 68px; background: #d0bcff !important; color: #381e72 !important; }
+
+.ws-touchid-icon { color: #ff2d55; margin-bottom: 10px; display: flex; justify-content: center; }
