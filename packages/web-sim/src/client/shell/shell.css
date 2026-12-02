@@ -117,6 +117,7 @@ body {
 /* A plugin's screen effect that keeps presses from the app (a locked, black screen). */
 .ws-screen-block { position: absolute; inset: 0; z-index: 100; }
 
+.ws-plugin-overlays { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .ws-system { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 
 .ws-status { position: absolute; top: 0; left: 0; right: 0; }

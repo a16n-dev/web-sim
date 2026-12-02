@@ -59,6 +59,16 @@ export default defineOverrides('react-native-web', [
               'var delayPressEnd = Math.max(normalizeDelay(this._config.delayPressEnd), MIN_PRESS_DURATION_MS - (Date.now() - this._activatedAt));',
             ),
       },
+      // A scroll view's `keyboardShouldPersistTaps` goes on its element, for the keyboard plugin's taps
+      // (plugins/keyboard/taps.ts). `true` and `false` are its old spellings of `always` and `never`.
+      {
+        file: /^dist\/(cjs\/)?exports\/ScrollView\/index\.js$/,
+        replace: (source) =>
+          source.replace(
+            /var props = (.*)\(\{\}, other\), \{\}, \{/,
+            "var persistTaps = this.props.keyboardShouldPersistTaps;\n    var props = $1({}, other), {}, {\n      dataSet: Object.assign({}, other.dataSet, { keyboardShouldPersistTaps: persistTaps === true ? 'always' : persistTaps === false || persistTaps == null ? 'never' : persistTaps }),",
+          ),
+      },
       // React Native gives layout events the view as `target`; react-native-web only sets `nativeEvent.target`.
       {
         file: /^dist\/(cjs\/)?modules\/useElementLayout\/index\.js$/,

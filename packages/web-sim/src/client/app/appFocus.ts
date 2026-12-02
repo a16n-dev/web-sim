@@ -14,6 +14,8 @@
 
 let announced: Element | null = activeIn(document)
 let announcing = false
+/** The element that just got focus and the first of its `focus` and `focusin`: the other belongs to the same change. */
+let arriving: { target: Element; type: string } | null = null
 
 function activeIn(doc: Document): Element | null {
   const active = doc.activeElement
@@ -26,6 +28,10 @@ function onFocusEvent(event: FocusEvent): void {
   }
   const isFocus = event.type === 'focus' || event.type === 'focusin'
   if (event.target === document.activeElement) {
+    if (isFocus && arriving !== null && arriving.target === event.target && arriving.type !== event.type) {
+      arriving = null
+      return
+    }
     // The element keeps focus while its window loses it, and gets it back when its window does.
     if (!isFocus || event.target === announced) {
       event.stopImmediatePropagation()
@@ -34,6 +40,7 @@ function onFocusEvent(event: FocusEvent): void {
   }
   if (isFocus) {
     announced = event.target
+    arriving = { target: event.target, type: event.type }
   } else if (event.type === 'focusout' && announced === event.target) {
     announced = null
   }

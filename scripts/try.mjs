@@ -9,6 +9,8 @@
  * {"control": {...}} posts a command to the control channel and prints the reply (see src/node/control.ts),
  * {"panel": "id"} scrolls a plugin's panel to the top of the side panel, {"shellEval": "js"} prints an expression
  * evaluated in the shell's window, {"fill": ["label", "text"]} types into a panel field.
+ * {"key": "letter:h"} presses a key of the drawn keyboard by its id (plugins/keyboard/layouts),
+ * {"click": "css"} presses shell UI by selector, {"device": "name"} saves just the drawn device, in either orientation, {"type": "text"} types on the computer's keyboard into whatever the app has focused.
  * SCHEME=dark in the environment sets the computer's colour scheme, which the shell's own UI follows.
  */
 import { createRequire } from 'node:module'
@@ -40,6 +42,10 @@ for (const step of JSON.parse(stepsJson)) {
   if (step.panel) { await page.evaluate((id) => { const el = document.querySelector(`[data-plugin="${id}"]`); if (el) el.parentElement.scrollTop = el.offsetTop - el.parentElement.offsetTop }, step.panel); await page.waitForTimeout(200) }
   if (step.shellEval) console.log(step.shellEval, '=>', JSON.stringify(await page.evaluate(step.shellEval)))
   if (step.fill) { await page.getByLabel(step.fill[0], { exact: true }).first().fill(step.fill[1]); await page.waitForTimeout(200) }
+  if (step.click) { await page.locator(step.click).first().click(); await page.waitForTimeout(300) }
+  if (step.device) await page.locator('.ws-device-slot').screenshot({ path: `${SP}/${step.device}.png` })
+  if (step.key) { await page.locator(`[data-key="${step.key}"]`).first().click(); await page.waitForTimeout(150) }
+  if (step.type) { await page.keyboard.type(step.type, { delay: 40 }); await page.waitForTimeout(200) }
   if (step.eval) console.log(step.eval, '=>', JSON.stringify(await app().evaluate(step.eval)))
 }
 console.log(logs.join('\n'))

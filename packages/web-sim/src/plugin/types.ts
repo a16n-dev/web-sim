@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import type { Platform } from '../devices/types.ts'
+import type { Device, Insets, Orientation, Platform } from '../devices/types.ts'
 import type { Dialog, DialogResult, SimState } from '../runtime/index.ts'
 
 export type PluginState = Record<string, unknown>
@@ -51,6 +51,21 @@ export type PanelProps<S extends PluginState> = {
 }
 
 /**
+ * What a plugin's `Overlay` gets: its state and context, and the screen it draws on. Sizes are in points, in the
+ * current orientation.
+ */
+export type OverlayProps<S extends PluginState> = {
+  state: S
+  context: PluginContext<S>
+  run(action: string, args?: unknown): unknown
+  sim: SimState
+  device: Device
+  orientation: Orientation
+  screen: { width: number; height: number }
+  insets: Insets
+}
+
+/**
  * The shell's half of a plugin: the state it keeps for the simulated phone, the panel that shows and changes it, and
  * the actions the panel and the CLI can run. The app's half is the plugin's overrides, which read and change the same
  * state through `plugin(id)` from `web-sim/runtime`.
@@ -75,6 +90,12 @@ export type ShellPlugin<S extends PluginState = PluginState> = {
   screen?: (state: S, sim: SimState) => ScreenEffect
   /** Runs on every press on the device's screen, in the app or on the system UI over it. */
   onPress?: (context: PluginContext<S>) => void
+  /**
+   * Drawn on the device's screen: over the app, under the system bars (status bar, home indicator, navigation bar)
+   * and the system's dialogs. It fills the screen and takes no presses itself (`pointer-events: none`); what it
+   * draws sets `pointer-events: auto` to take them. The on-screen keyboard is one.
+   */
+  Overlay?: ComponentType<OverlayProps<S>>
   /** Runs once when the shell starts, for timers and listeners. Returns its cleanup. */
   setup?: (context: PluginContext<S>) => void | (() => void)
   /**
