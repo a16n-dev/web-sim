@@ -54,7 +54,39 @@ body {
 .ws-toolbar-title { display: flex; align-items: center; gap: 8px; font-weight: 600; min-width: 0; }
 .ws-toolbar-title span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ws-toolbar-controls { display: flex; align-items: center; gap: 4px; }
-.ws-toolbar-meta { justify-self: end; color: var(--ws-muted); font-variant-numeric: tabular-nums; }
+.ws-toolbar-meta { color: var(--ws-muted); font-variant-numeric: tabular-nums; }
+.ws-toolbar-end { justify-self: end; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ws-toolbar-group { display: flex; align-items: center; gap: 2px; padding: 2px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--ws-border); }
+.ws-toolbar-group .ws-icon-button { width: 28px; height: 28px; }
+
+/* The toolbar's popovers (Cookies.tsx): a card under their button, right-aligned. */
+.ws-popover-anchor { position: relative; display: flex; }
+.ws-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 10;
+  width: 300px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 8px;
+  border-radius: 12px;
+  background: var(--ws-bg);
+  border: 1px solid var(--ws-border);
+  box-shadow: 0 12px 32px -8px rgba(0, 0, 0, 0.3);
+  color: var(--ws-text);
+  font-variant-numeric: normal;
+}
+.ws-popover-head { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 6px; }
+.ws-popover-title { font-size: 11px; font-weight: 600; letter-spacing: 0.4px; text-transform: uppercase; color: var(--ws-muted); }
+.ws-popover-empty { padding: 8px 4px; color: var(--ws-muted); }
+.ws-cookie-list { list-style: none; margin: 0; padding: 0; }
+.ws-cookie-list li { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid var(--ws-border); }
+.ws-cookie-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ws-cookie-domain { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.ws-cookie-count { margin-left: 4px; padding: 0 5px; border-radius: 4px; background: var(--ws-hover); color: var(--ws-muted); font-size: 11px; }
+.ws-cookie-names { color: var(--ws-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-cookie-clear { flex: none; width: 26px; height: 26px; color: var(--ws-muted); }
 .ws-divider { width: 1px; height: 20px; background: var(--ws-border); margin: 0 6px; }
 
 .ws-select {
@@ -831,4 +863,5 @@ body {
   padding: 5px 12px;
   cursor: pointer;
 }
-.ws-text-button:hover { background: var(--ws-border); }
+.ws-text-button:hover:not(:disabled) { background: var(--ws-border); }
+.ws-text-button:disabled { opacity: 0.4; cursor: default; }

@@ -1,12 +1,12 @@
-import { TrashIcon, WifiHighIcon } from '@phosphor-icons/react'
-import { useEffect, useState } from 'react'
-import { Button, defineShellPlugin, Field, IconButton, List, ListItem, Section, Segmented, Slider, TextField, Toggle } from 'web-sim/shell'
+import { WifiHighIcon } from '@phosphor-icons/react'
+import { defineShellPlugin, Field, Segmented, Slider, TextField, Toggle } from 'web-sim/shell'
 import { INITIAL_NETWORK, type NetworkState } from './state.ts'
 
-/** The dev server's cookie jar, which the proxy keeps for the app's requests (see `src/node/proxy.ts`). */
+/**
+ * The dev server's cookie jar, which the proxy keeps for the app's requests (see `src/node/proxy.ts`). The toolbar's
+ * cookie button shows it; these actions are its CLI half, and its clears go through `clearCookies` to be logged.
+ */
 const COOKIES_PATH = '/__web-sim/cookies'
-
-type Cookies = Record<string, { name: string; path: string; expires: number | null }[]>
 
 async function cookieJar(method: 'GET' | 'DELETE', domain?: string): Promise<unknown> {
   const query = domain === undefined ? '' : `?domain=${encodeURIComponent(domain)}`
@@ -17,62 +17,7 @@ async function cookieJar(method: 'GET' | 'DELETE', domain?: string): Promise<unk
   return response.json()
 }
 
-function count(cookies: Cookies): number {
-  return Object.values(cookies).reduce((total, list) => total + list.length, 0)
-}
-
 const plural = (n: number) => `${n} cookie${n === 1 ? '' : 's'}`
-
-/** The jar's cookies, kept current from the dev server's `web-sim:cookies` messages. Null while loading or with no jar. */
-function useCookies(): Cookies | null {
-  const [cookies, setCookies] = useState<Cookies | null>(null)
-  useEffect(() => {
-    let live = true
-    cookieJar('GET').then(
-      (list) => live && setCookies(list as Cookies),
-      () => live && setCookies(null),
-    )
-    const hot = import.meta.hot
-    const onChange = (list: Cookies) => live && setCookies(list)
-    hot?.on('web-sim:cookies', onChange)
-    return () => {
-      live = false
-      hot?.off('web-sim:cookies', onChange)
-    }
-  }, [])
-  return cookies
-}
-
-function CookiesSection({ run }: { run: (action: string, args?: unknown) => unknown }) {
-  const cookies = useCookies()
-  if (cookies === null) {
-    return null
-  }
-  const domains = Object.entries(cookies)
-  return (
-    <Section
-      title={`Cookies · ${count(cookies)}`}
-      actions={
-        <Button disabled={domains.length === 0} onClick={() => void run('clearCookies')}>
-          Clear
-        </Button>
-      }
-    >
-      <List empty="No cookies">
-        {domains.map(([domain, list]) => (
-          <ListItem
-            key={domain}
-            mono
-            title={domain}
-            badge={String(list.length)}
-            detail={list.map((cookie) => (cookie.path === '/' ? cookie.name : `${cookie.name} (${cookie.path})`)).join(', ')}
-            actions={<IconButton icon={TrashIcon} title={`Clear ${domain}`} onClick={() => void run('clearCookies', { domain })} />}
-          />
-        ))}
-      </List>
-    </Section>
-  )
-}
 
 export default defineShellPlugin<NetworkState>({
   id: 'network',
@@ -96,7 +41,7 @@ export default defineShellPlugin<NetworkState>({
       return { cleared }
     },
   },
-  Panel: ({ state, set, run }) => (
+  Panel: ({ state, set }) => (
     <>
       <Segmented
         label="Connection"
@@ -117,7 +62,6 @@ export default defineShellPlugin<NetworkState>({
         <TextField label="IP address" value={state.ipAddress} onChange={(ipAddress) => set({ ipAddress })} />
       </Field>
       <Toggle label="Log bodies" checked={state.captureBodies} onChange={(captureBodies) => set({ captureBodies })} />
-      <CookiesSection run={run} />
     </>
   ),
 })
