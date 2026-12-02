@@ -26,10 +26,11 @@ const rnwClass = (property: string, value: string) => `r-${property}-${rnwHash(p
  * screen's edge. CSS sizes a flex item at its longest unwrapped line, so the same child overflows the row, and a
  * centred row pushes it off the screen's left edge. `fit-content` is Yoga's measure: as wide as the content, at most
  * the space there is. `:where` keeps it below any width the app sets. An absolutely positioned child is left out: it
- * isn't a flex item, and with `left` and `right` set it spans the row, as it does in Yoga.
+ * isn't a flex item, and with `left` and `right` set it spans the row, as it does in Yoga. Its position may be a class
+ * or, from an animated style (Reanimated's), inline.
  */
 const rows = [rnwClass('flexDirection', 'row'), rnwClass('flexDirection', 'row-reverse')].map((name) => `.${name}`).join(', ')
-const absolute = `.${rnwClass('position', 'absolute')}`
+const absolute = `.${rnwClass('position', 'absolute')}, [style*="position: absolute"]`
 
 /**
  * Yoga also measures a column's children against the height the column has (when the column doesn't scroll), so a

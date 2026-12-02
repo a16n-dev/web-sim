@@ -23,7 +23,7 @@ function clampOpacity(prop: string, value: string): string {
 export default defineOverrides('react-native-web', [
   {
     versions: '>=0.19 <0.22',
-    note: 'system font, press timing, scrolling cancels a press, opacity, layout events when a view moves or mounts at zero size, and their target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
+    note: 'system font, press timing, paged scroll view children, scrolling cancels a press, opacity, layout events when a view moves or mounts at zero size, and their target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
     files: {
       'dist/exports/RefreshControl/index.js': './RefreshControl.tsx',
       'dist/modules/useElementLayout/index.js': './useElementLayout.ts',
@@ -85,6 +85,18 @@ export default defineOverrides('react-native-web', [
           source.replace(
             /var props = (.*)\(\{\}, other\), \{\}, \{/,
             "var persistTaps = this.props.keyboardShouldPersistTaps;\n    var props = $1({}, other), {}, {\n      dataSet: Object.assign({}, other.dataSet, { keyboardShouldPersistTaps: persistTaps === true ? 'always' : persistTaps === false || persistTaps == null ? 'never' : persistTaps, webSimBounce: other.bounces === false ? 'none' : other.alwaysBounceVertical === false ? 'content' : undefined }),",
+          ),
+      },
+      // With `pagingEnabled` react-native-web wraps each child in a view for `scroll-snap-align`, which React
+      // Native doesn't. The wrapper is a column, so in a horizontal list the child no longer stretches to the list's
+      // height and a page sized `height: '100%'` (a carousel's) comes out 0 tall. Laid out along the scroll
+      // direction, the wrapper passes the stretch through.
+      {
+        file: /^dist\/(cjs\/)?exports\/ScrollView\/index\.js$/,
+        replace: (source) =>
+          source.replace(
+            'pagingEnabled && styles.pagingEnabledChild]',
+            "pagingEnabled && styles.pagingEnabledChild, pagingEnabled && horizontal && { flexDirection: 'row' }]",
           ),
       },
       // Past an end on iOS the list is drawn with space before or after its content, which its offset and size
