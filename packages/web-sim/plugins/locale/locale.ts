@@ -1,7 +1,8 @@
+import type { LocaleState } from './state.ts'
+
 /**
- * `getLocales()` and `getCalendars()` as a phone set to the browser's languages answers: every field filled in, where
- * the package's own web build leaves the region's currency, measurement system and more null. The phone's region is
- * the first region among the languages, as a phone has one region for all of its languages.
+ * `getLocales()` and `getCalendars()` as a phone with the locale panel's settings answers, every field filled in.
+ * The region is the phone's one region, shared by all of its languages. Shared by the override and the panel.
  */
 
 const EURO = 'AD AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MC ME MT NL PT SI SK SM VA XK'.split(' ')
@@ -23,27 +24,15 @@ const FAHRENHEIT = 'AG BS BZ FM KN KY LR MH MS PW TC US VG'.split(' ')
 
 const RTL = 'ar arc ckb dv fa ha he khw ks ps sd ur yi'.split(' ')
 
-function languageTags(): string[] {
-  const languages = navigator.languages?.length ? navigator.languages : navigator.language ? [navigator.language] : []
-  return languages.length > 0 ? [...languages] : [Intl.DateTimeFormat().resolvedOptions().locale || 'en-US']
-}
+/** The regions the panel offers: those with a known currency. */
+export const REGIONS = Object.keys(CURRENCIES).sort()
 
-function intlLocale(tag: string): Intl.Locale | null {
+export function intlLocale(tag: string): Intl.Locale | null {
   try {
     return new Intl.Locale(tag)
   } catch {
     return null
   }
-}
-
-function deviceRegion(tags: string[]): string {
-  for (const tag of tags) {
-    const region = intlLocale(tag)?.region
-    if (region) {
-      return region
-    }
-  }
-  return intlLocale(Intl.DateTimeFormat().resolvedOptions().locale)?.region ?? intlLocale(tags[0])?.maximize().region ?? 'US'
 }
 
 function currencySymbol(tag: string, currency: string | null): string | null {
@@ -71,11 +60,49 @@ function separators(tag: string): { decimal: string | null; group: string | null
 }
 
 type LocaleInfo = Intl.Locale & { getTextInfo?: () => { direction: string }; textInfo?: { direction: string } }
+type WeekLocale = Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } }
 
-function getLocales() {
-  const tags = languageTags()
-  const region = deviceRegion(tags)
+/** The tag the phone formats with: its first language, in its region when the language names none. */
+export function formattingTag(state: LocaleState): string {
+  const tag = state.languages[0] ?? 'en'
+  const locale = intlLocale(tag)
+  return locale?.region ? tag : `${tag}-${state.region}`
+}
+
+export function regionMeasurementSystem(region: string): 'metric' | 'us' | 'uk' {
+  return region === 'US' || region === 'LR' || region === 'MM' ? 'us' : region === 'GB' ? 'uk' : 'metric'
+}
+
+export function regionTemperatureUnit(region: string): 'celsius' | 'fahrenheit' {
+  return FAHRENHEIT.includes(region) ? 'fahrenheit' : 'celsius'
+}
+
+/** Whether the region's convention is a 24-hour clock. */
+export function regionUses24hourClock(state: LocaleState): boolean {
+  const language = intlLocale(state.languages[0] ?? 'en')?.language ?? 'en'
+  const hourCycle = new Intl.DateTimeFormat(`${language}-${state.region}`, { hour: 'numeric', timeZone: 'UTC' }).resolvedOptions().hourCycle
+  return hourCycle === 'h23' || hourCycle === 'h24'
+}
+
+export function uses24hourClock(state: LocaleState): boolean {
+  return state.clock === 'auto' ? regionUses24hourClock(state) : state.clock === '24'
+}
+
+/** The region's first day of the week, 1 for Sunday. */
+export function regionFirstWeekday(state: LocaleState): number {
+  const language = intlLocale(state.languages[0] ?? 'en')?.language ?? 'en'
+  const locale = intlLocale(`${language}-${state.region}`) as WeekLocale | null
+  // Intl counts Monday as 1 and Sunday as 7.
+  const firstDay = locale?.getWeekInfo?.().firstDay ?? locale?.weekInfo?.firstDay ?? 7
+  return (firstDay % 7) + 1
+}
+
+export function getLocales(state: LocaleState) {
+  const region = state.region
   const currency = CURRENCIES[region] ?? null
+  const measurementSystem = state.measurementSystem === 'auto' ? regionMeasurementSystem(region) : state.measurementSystem
+  const temperatureUnit = state.temperatureUnit === 'auto' ? regionTemperatureUnit(region) : state.temperatureUnit
+  const tags = state.languages.length > 0 ? state.languages : ['en']
   return tags.map((tag) => {
     const locale = intlLocale(tag) as LocaleInfo | null
     const languageCode = locale?.language ?? tag.split('-')[0]
@@ -83,7 +110,8 @@ function getLocales() {
     const languageTag = locale?.region ? tag : `${tag}-${region}`
     const languageCurrency = CURRENCIES[languageRegion] ?? null
     const direction = locale?.getTextInfo?.().direction ?? locale?.textInfo?.direction ?? (RTL.includes(languageCode) ? 'rtl' : 'ltr')
-    const { decimal, group } = separators(languageTag)
+    // Numbers are written the region's way in the language.
+    const { decimal, group } = separators(`${languageCode}-${region}`)
     return {
       languageTag,
       languageCode,
@@ -97,46 +125,19 @@ function getLocales() {
       decimalSeparator: decimal,
       digitGroupingSeparator: group,
       textDirection: direction === 'rtl' ? 'rtl' : 'ltr',
-      measurementSystem: region === 'US' || region === 'LR' || region === 'MM' ? 'us' : region === 'GB' ? 'uk' : 'metric',
-      temperatureUnit: FAHRENHEIT.includes(region) ? 'fahrenheit' : 'celsius',
+      measurementSystem,
+      temperatureUnit,
     }
   })
 }
 
-type WeekLocale = Intl.Locale & { getWeekInfo?: () => { firstDay: number }; weekInfo?: { firstDay: number } }
-
-function getCalendars() {
-  const tags = languageTags()
-  const tag = getLocales()[0]?.languageTag ?? tags[0]
-  const options = Intl.DateTimeFormat(tag).resolvedOptions()
-  const hourCycle = Intl.DateTimeFormat(tag, { hour: 'numeric' }).resolvedOptions().hourCycle
-  const locale = intlLocale(tag) as WeekLocale | null
-  // Intl counts Monday as 1 and Sunday as 7; expo-localization's `Weekday` counts Sunday as 1.
-  const firstDay = locale?.getWeekInfo?.().firstDay ?? locale?.weekInfo?.firstDay
+export function getCalendars(state: LocaleState) {
   return [
     {
-      calendar: options.calendar === 'gregory' ? 'gregory' : (options.calendar ?? 'gregory'),
-      timeZone: options.timeZone ?? null,
-      uses24hourClock: hourCycle === 'h23' || hourCycle === 'h24',
-      firstWeekday: firstDay === undefined ? null : (firstDay % 7) + 1,
+      calendar: 'gregory',
+      timeZone: state.timeZone,
+      uses24hourClock: uses24hourClock(state),
+      firstWeekday: state.firstWeekday > 0 ? state.firstWeekday : regionFirstWeekday(state),
     },
   ]
 }
-
-type Subscription = { remove: () => void }
-
-export function addLocaleListener(listener: () => void): Subscription {
-  window.addEventListener('languagechange', listener)
-  return { remove: () => window.removeEventListener('languagechange', listener) }
-}
-
-export function addCalendarListener(listener: () => void): Subscription {
-  return addLocaleListener(listener)
-}
-
-/** @deprecated use `subscription.remove()` instead. */
-export function removeSubscription(subscription: Subscription): void {
-  subscription.remove()
-}
-
-export default { getLocales, getCalendars }

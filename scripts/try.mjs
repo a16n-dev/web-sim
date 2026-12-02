@@ -6,7 +6,9 @@
  * Steps, in order: {"wait": ms}, {"app": "#testID"} presses in the app, {"shell": "text"} presses system UI the
  * shell draws (alert buttons, permission prompts), {"shot": "name"} saves <out dir>/name.png, {"eval": "js"}
  * prints an expression evaluated in the app's frame, {"page": "name"} saves the whole window (with the panels),
- * {"control": {...}} posts a command to the control channel and prints the reply (see src/node/control.ts).
+ * {"control": {...}} posts a command to the control channel and prints the reply (see src/node/control.ts),
+ * {"panel": "id"} scrolls a plugin's panel to the top of the side panel, {"shellEval": "js"} prints an expression
+ * evaluated in the shell's window, {"fill": ["placeholder or label", "text"]} types into a panel field.
  */
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -30,6 +32,9 @@ for (const step of JSON.parse(stepsJson)) {
   if (step.page) await page.screenshot({ path: `${SP}/${step.page}.png` })
   if (step.panels !== undefined) { await page.evaluate((open) => localStorage.setItem('web-sim:panels-open', String(open)), step.panels); await page.reload(); await page.waitForTimeout(2500) }
   if (step.control) { const r = await fetch(`http://localhost:${port}/__web-sim/control`, { method: 'POST', body: JSON.stringify(step.control) }); console.log('control', JSON.stringify(step.control), '=>', JSON.stringify(await r.json())); await page.waitForTimeout(300) }
+  if (step.panel) { await page.evaluate((id) => document.querySelector(`[data-plugin="${id}"]`)?.scrollIntoView({ block: 'start' }), step.panel); await page.waitForTimeout(200) }
+  if (step.shellEval) console.log(step.shellEval, '=>', JSON.stringify(await page.evaluate(step.shellEval)))
+  if (step.fill) { await page.getByLabel(step.fill[0], { exact: true }).first().fill(step.fill[1]); await page.waitForTimeout(200) }
   if (step.eval) console.log(step.eval, '=>', JSON.stringify(await app().evaluate(step.eval)))
 }
 console.log(logs.join('\n'))

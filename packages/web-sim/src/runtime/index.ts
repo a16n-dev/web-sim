@@ -6,6 +6,7 @@ import type { CameraFacing, CapturedPhoto } from './media.ts'
 export type { Appearance, Cutout, Device, DeviceHardware, Insets, Orientation, Platform } from '../devices/types.ts'
 export * from './media.ts'
 export * from './records.ts'
+export * from './timezone.ts'
 
 /**
  * The simulator's state, as the device would report it to the app.
@@ -89,31 +90,6 @@ export type HapticKind =
 
 export type SimNotification = { id: string; title?: string; subtitle?: string; body?: string; data?: unknown }
 
-/**
- * expo-notifications' delivery, kept by the shell so scheduled notifications outlive an app reload and keep their
- * timers. Requests, notifications and responses have expo-notifications' shapes; they cross between the app's window
- * and the shell's as plain JSON-safe data. Events are the module's own (`onDidReceiveNotification`,
- * `onHandleNotification`, ...); an app reload drops their listeners.
- */
-export interface SimNotificationCenter {
-  addListener(event: string, listener: (payload: unknown) => void): () => void
-  listenerCount(event: string): number
-  emit(event: string, payload?: unknown): void
-  /** Delivers now (`trigger: null`), or arms a timer for the parsed trigger. */
-  schedule(request: { identifier: string; content: Record<string, unknown>; trigger: Record<string, unknown> | null }): void
-  /** Cancels one scheduled request, or every one. */
-  cancel(identifier?: string): void
-  scheduled(): unknown[]
-  nextTriggerDate(trigger: Record<string, unknown> | null): number | null
-  /** The `onHandleNotification` listener's answer for a delivery. */
-  handled(id: string, behavior: Record<string, unknown>): void
-  presented(): unknown[]
-  /** Removes one delivered notification from the notification centre, or every one. */
-  dismiss(identifier?: string): void
-  lastResponse(): unknown
-  clearLastResponse(): void
-}
-
 /** What the app's config (`app.json`) says, as far as the simulator draws it. */
 export type AppInfo = {
   name: string
@@ -127,6 +103,8 @@ export type AppInfo = {
   usageDescriptions: Record<string, string>
   /** The whole `expo` object of `app.json`, as `expo-constants` gives it in `expoConfig`. */
   config?: Record<string, any>
+  /** The packages the app depends on, from its `package.json`. */
+  dependencies?: string[]
 }
 
 /**
@@ -159,8 +137,6 @@ export interface SimHost {
   /** Plugins' state and events, which their panels and their overrides share. */
   plugins: PluginHost
   getNavigationBar(): { style: StatusBarStyle; hidden: boolean }
-  /** Only in the shell: the app opened on its own has no notifications. */
-  notificationCenter?: SimNotificationCenter
   /** The screen's brightness, 0 to 1, as the app sets it (`expo-brightness`). It lasts until the shell reloads. */
   getBrightness(): number
   setBrightness(level: number): void
@@ -177,6 +153,8 @@ export interface PluginHost {
   /** Sends an event on the plugin's channel. `from` says which side sent it, so each side hears only the other. */
   emit(id: string, event: string, payload: unknown, from: 'app' | 'shell'): void
   on(id: string, event: string, listener: (payload: unknown) => void, side: 'app' | 'shell'): () => void
+  /** How many listeners one side has for an event. */
+  listenerCount(id: string, event: string, side: 'app' | 'shell'): number
 }
 
 declare global {
@@ -226,6 +204,7 @@ function fallbackHost(): SimHost {
       subscribe: () => () => undefined,
       emit: () => undefined,
       on: () => () => undefined,
+      listenerCount: () => 0,
     },
     getNavigationBar: () => ({ style: 'auto', hidden: false }),
     getBrightness: () => brightness,

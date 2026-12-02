@@ -12,10 +12,11 @@ import type {
 } from '../../runtime/index.ts'
 import type { Appearance, Device, Orientation } from '../../devices/types.ts'
 import type { ShellPlugin } from '../../plugin/types.ts'
-import { NotificationCenter } from './notifications.ts'
 import { PluginStore } from './plugins.ts'
 
 const STORAGE_KEY = 'web-sim:state'
+/** The plugin that keeps the permissions, when it is loaded. */
+const PERMISSIONS = 'permissions'
 
 type Stored = { deviceId: string; orientation: Orientation; appearance: Appearance }
 
@@ -55,29 +56,17 @@ export class HostStore implements SimHost {
 
   readonly devices: Device[]
   readonly app: AppInfo
-  readonly notificationCenter: NotificationCenter
   readonly plugins: PluginStore
 
   constructor(devices: Device[], defaultDeviceId: string, app: AppInfo, plugins: ShellPlugin[] = []) {
     this.devices = devices
     this.app = app
-    this.notificationCenter = new NotificationCenter({
-      notify: (notification) => this.notify(notification),
-      // Android asks for the permission from Android 13 (API 33); before it, notifications are on from install.
-      allowed: () => {
-        const status = this.getPermission('notifications')
-        const { platform, osVersion } = this.state.device
-        return status === 'granted' || (platform === 'android' && Number(osVersion) < 33 && status !== 'denied')
-      },
-      platform: () => this.state.device.platform,
-      badgeKey: `web-sim:expo-notifications:${this.app.slug}:badge`,
-    })
     this.ui = {
       dialogs: [],
       splash: { visible: false, fadeMs: 0 },
       haptic: null,
       notifications: [],
-      permissions: readJson(this.permissionsKey()) ?? {},
+      permissions: {},
       orientationLock: null,
       navigationBar: { style: 'auto', hidden: false },
       brightness: 0.5,
@@ -93,6 +82,11 @@ export class HostStore implements SimHost {
       appearance: stored?.appearance ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     }
     this.plugins = new PluginStore(plugins, app.slug, () => this.state)
+    // With the permissions plugin, its state is the permissions: its panel and the CLI change them too.
+    if (this.plugins.get(PERMISSIONS) !== undefined) {
+      this.ui.permissions = this.plugins.get(PERMISSIONS) as SystemUi['permissions']
+      this.plugins.subscribe(PERMISSIONS, () => this.setUi({ permissions: this.plugins.get(PERMISSIONS) as SystemUi['permissions'] }))
+    }
   }
 
   getState = (): SimState => this.state
@@ -123,7 +117,7 @@ export class HostStore implements SimHost {
     this.ui.notifications.forEach((queued) => queued.resolve(false))
     this.statusBar = { style: 'auto', hidden: false }
     this.splashPrevented = false
-    this.notificationCenter.startRun()
+    this.plugins.startRun()
     this.setUi({
       dialogs: [],
       notifications: [],
@@ -174,17 +168,19 @@ export class HostStore implements SimHost {
   getPermission = (kind: PermissionKind): PermissionStatus => this.ui.permissions[kind] ?? 'undetermined'
 
   setPermission = (kind: PermissionKind, status: PermissionStatus): void => {
-    const permissions = { ...this.ui.permissions, [kind]: status }
-    if (status === 'undetermined') {
-      delete permissions[kind]
+    if (this.plugins.get(PERMISSIONS) !== undefined) {
+      this.plugins.set(PERMISSIONS, { [kind]: status })
+    } else {
+      this.setUi({ permissions: { ...this.ui.permissions, [kind]: status } })
     }
-    writeJson(this.permissionsKey(), permissions)
-    this.setUi({ permissions })
   }
 
   resetPermissions(): void {
-    writeJson(this.permissionsKey(), {})
-    this.setUi({ permissions: {} })
+    if (this.plugins.get(PERMISSIONS) !== undefined) {
+      this.plugins.reset(PERMISSIONS)
+    } else {
+      this.setUi({ permissions: {} })
+    }
   }
 
   notify = (notification: SimNotification): Promise<boolean> =>
@@ -215,10 +211,6 @@ export class HostStore implements SimHost {
     if (!this.splashPrevented) {
       this.hideSplash()
     }
-  }
-
-  private permissionsKey(): string {
-    return `web-sim:permissions:${this.app.slug}`
   }
 
   private setUi(change: Partial<SystemUi>): void {
@@ -271,13 +263,5 @@ function readJson<T>(key: string): T | null {
     return raw === null ? null : (JSON.parse(raw) as T)
   } catch {
     return null
-  }
-}
-
-function writeJson(key: string, value: unknown): void {
-  try {
-    localStorage.setItem(key, JSON.stringify(value))
-  } catch {
-    // Storage blocked: kept until the tab closes.
   }
 }
