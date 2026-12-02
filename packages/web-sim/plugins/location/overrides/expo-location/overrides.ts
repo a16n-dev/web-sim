@@ -4,7 +4,7 @@ import { simulatedPlatform } from '../../../../src/node/overrides/platformPatch.
 export default defineOverrides('expo-location', [
   {
     versions: '>=58 <59',
-    note: "the platform simulator's position (Apple Park, Google HQ), geocoding from a small table, location permissions",
+    note: "the location panel's position, routes and services switch; geocoding from its preset places; location permissions",
     files: { 'build/ExpoLocation.web.js': './ExpoLocation.ts' },
     patch: [simulatedPlatform('build/Location.js')],
   },

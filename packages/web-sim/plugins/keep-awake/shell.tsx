@@ -34,9 +34,15 @@ export default defineShellPlugin<KeepAwakeState>({
   onPress: (context) => context.set({ screen: 'on', idleSince: Date.now() }),
   actions: {
     /** Wakes the screen, as a press does. */
-    wake: (context) => context.set({ screen: 'on', idleSince: Date.now() }),
+    wake: (context) => {
+      context.set({ screen: 'on', idleSince: Date.now() })
+      return context.state()
+    },
     /** Locks the screen now: black until a press. */
-    lock: (context) => context.set({ screen: 'off' }),
+    lock: (context) => {
+      context.set({ screen: 'off' })
+      return context.state()
+    },
   },
   setup: (context) => {
     context.set({ screen: 'on', idleSince: Date.now() })

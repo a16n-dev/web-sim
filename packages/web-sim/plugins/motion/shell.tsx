@@ -28,19 +28,27 @@ export default defineShellPlugin<MotionState>({
   initialState: INITIAL_MOTION,
   actions: {
     /** A few hundred ms of strong acceleration side to side, as apps' shake-to-undo listens for. */
-    shake: (context) => context.set({ shakeUntil: Date.now() + SHAKE_MS }),
+    shake: (context) => {
+      context.set({ shakeUntil: Date.now() + SHAKE_MS })
+      return context.state()
+    },
     /** Walks for `seconds` (default 10): the accelerometer bobs and the pedometer counts two steps a second. */
     walk: (context, args) => {
       const { seconds = 10 } = (args ?? {}) as { seconds?: number }
       context.set({ walkUntil: Date.now() + seconds * 1000 })
+      return context.state()
     },
     /** Stops a walk or a shake. */
-    stop: (context) => context.set({ walkUntil: 0, shakeUntil: 0 }),
+    stop: (context) => {
+      context.set({ walkUntil: 0, shakeUntil: 0 })
+      return context.state()
+    },
     /** Adds `count` steps to today's. */
     steps: (context, args) => {
       const { count } = args as { count: number }
       const now = Date.now()
       context.set({ steps: stepsToday(context.state(), now) + count, stepsDay: localDay(now) })
+      return context.state()
     },
   },
   setup: (context) => {

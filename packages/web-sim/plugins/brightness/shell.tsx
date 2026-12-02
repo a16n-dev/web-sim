@@ -16,7 +16,10 @@ export default defineShellPlugin<BrightnessState>({
   },
   actions: {
     /** Android: drops the app's window brightness, as `restoreSystemBrightnessAsync` does. */
-    restore: (context) => context.set({ app: null }),
+    restore: (context) => {
+      context.set({ app: null })
+      return context.state()
+    },
   },
   Panel: ({ state, set, run, sim }) => {
     const android = sim.device.platform === 'android'

@@ -1,75 +1,69 @@
 import { CodedError } from 'expo'
-import { getPermission, permissionResponse, platform, type PermissionResponse, requestPermission } from 'web-sim/runtime'
+import { getPermission, permissionResponse, platform, type PermissionResponse, plugin, requestPermission } from 'web-sim/runtime'
+import { distance } from '../../geo.ts'
+import { type Place, PLACES } from '../../places.ts'
+import { currentPosition, INITIAL_LOCATION, type LocationState } from '../../state.ts'
 // @ts-expect-error Resolved inside the package: its web event emitter, which the module's subscribers listen to.
 import { LocationEventEmitter } from './LocationEventEmitter'
 
-type Place = {
-  latitude: number
-  longitude: number
-  altitude: number
-  name: string
-  streetNumber: string | null
-  street: string | null
-  district: string | null
-  city: string
-  subregion: string | null
-  region: string
-  postalCode: string | null
-  country: string
-  isoCountryCode: string
-  timezone: string
-}
+const location = () => plugin<LocationState>('location', INITIAL_LOCATION)
 
-/**
- * Where the platform simulators put the phone: Apple Park in Xcode's Simulator, Google's headquarters in the Android
- * emulator. Geocoding answers from these and a few well-known places.
- */
-const PLACES: Place[] = [
-  { latitude: 37.3349, longitude: -122.009, altitude: 25, name: 'Apple Park', streetNumber: '1', street: 'Apple Park Way', district: null, city: 'Cupertino', subregion: 'Santa Clara County', region: 'CA', postalCode: '95014', country: 'United States', isoCountryCode: 'US', timezone: 'America/Los_Angeles' },
-  { latitude: 37.422, longitude: -122.0841, altitude: 5, name: 'Googleplex', streetNumber: '1600', street: 'Amphitheatre Parkway', district: null, city: 'Mountain View', subregion: 'Santa Clara County', region: 'CA', postalCode: '94043', country: 'United States', isoCountryCode: 'US', timezone: 'America/Los_Angeles' },
-  { latitude: 37.7955, longitude: -122.3937, altitude: 4, name: 'Ferry Building', streetNumber: '1', street: 'Ferry Building', district: 'Embarcadero', city: 'San Francisco', subregion: 'San Francisco County', region: 'CA', postalCode: '94111', country: 'United States', isoCountryCode: 'US', timezone: 'America/Los_Angeles' },
-  { latitude: 40.758, longitude: -73.9855, altitude: 15, name: 'Times Square', streetNumber: '1560', street: 'Broadway', district: 'Midtown', city: 'New York', subregion: 'New York County', region: 'NY', postalCode: '10036', country: 'United States', isoCountryCode: 'US', timezone: 'America/New_York' },
-  { latitude: 51.5007, longitude: -0.1246, altitude: 10, name: 'Westminster', streetNumber: null, street: 'Bridge Street', district: 'Westminster', city: 'London', subregion: 'Greater London', region: 'England', postalCode: 'SW1A 0AA', country: 'United Kingdom', isoCountryCode: 'GB', timezone: 'Europe/London' },
-  { latitude: 48.8584, longitude: 2.2945, altitude: 35, name: 'Tour Eiffel', streetNumber: '5', street: 'Avenue Anatole France', district: '7e Arrondissement', city: 'Paris', subregion: 'Paris', region: 'Île-de-France', postalCode: '75007', country: 'France', isoCountryCode: 'FR', timezone: 'Europe/Paris' },
-  { latitude: 35.6586, longitude: 139.7454, altitude: 20, name: 'Tokyo Tower', streetNumber: '2-8', street: 'Shibakoen 4-chome', district: 'Minato', city: 'Tokyo', subregion: null, region: 'Tokyo', postalCode: '105-0011', country: 'Japan', isoCountryCode: 'JP', timezone: 'Asia/Tokyo' },
-  { latitude: -33.8568, longitude: 151.2153, altitude: 5, name: 'Sydney Opera House', streetNumber: '2', street: 'Bennelong Point', district: null, city: 'Sydney', subregion: null, region: 'NSW', postalCode: '2000', country: 'Australia', isoCountryCode: 'AU', timezone: 'Australia/Sydney' },
-]
+/** How far reverse geocoding looks for a preset place. */
+const GEOCODE_RADIUS = 100_000
 
-type Watches = Map<number, ReturnType<typeof setInterval>>
+type Watches = Map<number, () => void>
 
-/** Android's repeating updates, kept on the window so a second copy of this module sees them. */
+/** Each watch's teardown, kept on the app's window so a second copy of this module sees them. */
 function watches(): Watches {
   const holder = window as unknown as { __webSimLocationWatches?: Watches }
   holder.__webSimLocationWatches ??= new Map()
   return holder.__webSimLocationWatches
 }
 
-function home(): Place {
-  return platform() === 'ios' ? PLACES[0] : PLACES[1]
+function removeWatch(watchId: number) {
+  watches().get(watchId)?.()
+  watches().delete(watchId)
 }
 
-function position(age = 0) {
-  const place = home()
+function report(state: LocationState, age = 0) {
+  const position = currentPosition(state, platform())
   const ios = platform() === 'ios'
+  const moving = position.speed > 0
   return {
     coords: {
-      latitude: place.latitude,
-      longitude: place.longitude,
-      altitude: place.altitude,
-      accuracy: ios ? 5 : 13.4,
+      latitude: position.latitude,
+      longitude: position.longitude,
+      altitude: position.altitude,
+      accuracy: position.accuracy,
       altitudeAccuracy: ios ? 10 : 1,
-      heading: ios ? -1 : 0,
-      speed: ios ? -1 : 0,
+      // iOS has no course or speed while still: it reports -1 for both.
+      heading: ios && !moving ? -1 : position.heading,
+      speed: ios && !moving ? -1 : position.speed,
     },
     timestamp: Date.now() - age,
     ...(platform() === 'android' && { mocked: false }),
   }
 }
 
-function ensureForeground() {
+function heading(state: LocationState) {
+  const { heading } = currentPosition(state, platform())
+  return { trueHeading: heading, magHeading: heading, accuracy: 3 }
+}
+
+function ensureAvailable() {
+  if (!location().get().servicesEnabled) {
+    throw platform() === 'ios'
+      ? new CodedError('ERR_LOCATION_SERVICES_DISABLED', 'Location services are disabled')
+      : new CodedError('ERR_LOCATION_SETTINGS_UNSATISFIED', 'Location request failed due to unsatisfied device settings')
+  }
   if (getPermission('location').status !== 'granted') {
     throw new CodedError('ERR_LOCATION_UNAUTHORIZED', 'Not authorized to use location services')
   }
+}
+
+/** Whether a watch may hear a fix now: services on and permission held, as when it began. */
+function canReport(state: LocationState) {
+  return state.servicesEnabled && getPermission('location').status === 'granted'
 }
 
 function details(foreground: PermissionResponse, background: PermissionResponse) {
@@ -86,14 +80,6 @@ function foregroundResponse() {
 function backgroundResponse() {
   const background = getPermission('location-background')
   return { ...background, ...details(getPermission('location'), background) }
-}
-
-function distance(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }): number {
-  const rad = Math.PI / 180
-  const dLat = (b.latitude - a.latitude) * rad
-  const dLon = (b.longitude - a.longitude) * rad
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLon / 2) ** 2
-  return 12_742_000 * Math.asin(Math.sqrt(h))
 }
 
 function address(place: Place) {
@@ -114,48 +100,84 @@ function address(place: Place) {
   }
 }
 
+type WatchOptions = { timeInterval?: number; distanceInterval?: number }
+
 /**
- * `expo-location` on the simulated phone: a fixed position where the platform's simulator puts it, permissions from
- * the simulator, and geocoding from a small table of places.
+ * `expo-location` on the simulated phone: the location panel's position, which its routes move; its services
+ * switch; permissions from the simulator; and geocoding from the panel's preset places.
  */
 export default {
   async getProviderStatusAsync() {
+    const enabled = location().get().servicesEnabled
     return {
-      locationServicesEnabled: true,
+      locationServicesEnabled: enabled,
       backgroundModeEnabled: getPermission('location-background').granted,
-      ...(platform() === 'android' && { gpsAvailable: true, networkAvailable: true, passiveAvailable: true }),
+      ...(platform() === 'android' && { gpsAvailable: enabled, networkAvailable: enabled, passiveAvailable: true }),
     }
   },
   async hasServicesEnabledAsync() {
-    return true
+    return location().get().servicesEnabled
   },
   async enableNetworkProviderAsync() {},
 
   async getLastKnownPositionAsync(options: { maxAge?: number } = {}) {
-    ensureForeground()
-    const last = position(30_000)
+    ensureAvailable()
+    const last = report(location().get(), 30_000)
     return options.maxAge !== undefined && options.maxAge < 30_000 ? null : last
   },
   async getCurrentPositionAsync() {
-    ensureForeground()
-    return position()
+    ensureAvailable()
+    return report(location().get())
   },
-  async watchPositionImplAsync(watchId: number, options: { timeInterval?: number } = {}) {
-    ensureForeground()
-    const emit = () => LocationEventEmitter.emit('Expo.locationChanged', { watchId, location: position() })
-    setTimeout(emit, 0)
-    // A phone that is not moving reports once on iOS; Android's fused provider keeps reporting at its interval.
-    if (platform() === 'android') {
-      watches().set(watchId, setInterval(emit, Math.max(options.timeInterval ?? 5000, 1000)))
+  /**
+   * Reports at once, then as the position moves at least `distanceInterval` metres. Android's fused provider also
+   * keeps reporting every `timeInterval` (default 5 s) and never more often; iOS has no time interval.
+   */
+  async watchPositionImplAsync(watchId: number, options: WatchOptions = {}) {
+    ensureAvailable()
+    const android = platform() === 'android'
+    const minDistance = options.distanceInterval ?? 0
+    const interval = Math.max(options.timeInterval ?? 5000, android ? 1000 : 0)
+    let last = { at: 0, position: currentPosition(location().get(), platform()) }
+    const emit = (state: LocationState) => {
+      last = { at: Date.now(), position: currentPosition(state, platform()) }
+      LocationEventEmitter.emit('Expo.locationChanged', { watchId, location: report(state) })
     }
+    const first = setTimeout(() => emit(location().get()), 0)
+    const stopWatching = location().watch((next) => {
+      const position = currentPosition(next, platform())
+      const moved = JSON.stringify(position) !== JSON.stringify(last.position) && distance(last.position, position) >= minDistance
+      const waited = !android || Date.now() - last.at >= interval
+      if (canReport(next) && moved && waited) {
+        emit(next)
+      }
+    })
+    const repeat = android ? setInterval(() => canReport(location().get()) && Date.now() - last.at >= interval && emit(location().get()), interval) : undefined
+    removeWatch(watchId)
+    watches().set(watchId, () => {
+      clearTimeout(first)
+      clearInterval(repeat)
+      stopWatching()
+    })
     return watchId
   },
   async removeWatchAsync(watchId: number) {
-    clearInterval(watches().get(watchId))
-    watches().delete(watchId)
+    removeWatch(watchId)
   },
+  /** The compass follows the position's heading: at once, then as it turns. */
   async watchDeviceHeading(headingId: number) {
-    setTimeout(() => LocationEventEmitter.emit('Expo.headingChanged', { watchId: headingId, heading: { trueHeading: 12, magHeading: 0, accuracy: 3 } }), 0)
+    const emit = (state: LocationState) => LocationEventEmitter.emit('Expo.headingChanged', { watchId: headingId, heading: heading(state) })
+    const first = setTimeout(() => emit(location().get()), 0)
+    const stopWatching = location().watch((next, previous) => {
+      if (currentPosition(next, platform()).heading !== currentPosition(previous, platform()).heading) {
+        emit(next)
+      }
+    })
+    removeWatch(headingId)
+    watches().set(headingId, () => {
+      clearTimeout(first)
+      stopWatching()
+    })
   },
 
   async geocodeAsync(query: string) {
@@ -166,9 +188,10 @@ export default {
     })
     return match === undefined ? [] : [{ latitude: match.latitude, longitude: match.longitude, altitude: match.altitude, accuracy: 50 }]
   },
-  async reverseGeocodeAsync(location: { latitude: number; longitude: number }) {
-    const nearest = [...PLACES].sort((a, b) => distance(a, location) - distance(b, location))[0]
-    return distance(nearest, location) < 50_000 ? [address(nearest)] : []
+  /** The nearest of the panel's preset places, within 100 km. */
+  async reverseGeocodeAsync(point: { latitude: number; longitude: number }) {
+    const nearest = [...PLACES].sort((a, b) => distance(a, point) - distance(b, point))[0]
+    return distance(nearest, point) < GEOCODE_RADIUS ? [address(nearest)] : []
   },
 
   async getForegroundPermissionsAsync() {
