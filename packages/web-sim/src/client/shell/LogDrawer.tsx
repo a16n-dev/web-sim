@@ -92,18 +92,18 @@ export function LogDrawer({ tab, height, onResize, onClose }: { tab: string; hei
           value={filters.text}
           onChange={(event) => set({ text: event.target.value })}
         />
-        <select className="ws-select ws-log-select" aria-label="Lowest level" data-tooltip="Lowest level" value={filters.level} onChange={(event) => set({ level: event.target.value as Level })}>
+        <select className="ws-select ws-log-select" aria-label="Lowest level" value={filters.level} onChange={(event) => set({ level: event.target.value as Level })}>
           {LEVELS.map((level) => (
             <option key={level} value={level}>
               {level === 'debug' ? 'All levels' : `${level[0].toUpperCase()}${level.slice(1)} and up`}
             </option>
           ))}
         </select>
-        <select className="ws-select ws-log-select" aria-label="Run" data-tooltip="Run" value={filters.run} onChange={(event) => set({ run: event.target.value as Filters['run'] })}>
+        <select className="ws-select ws-log-select" aria-label="Run" value={filters.run} onChange={(event) => set({ run: event.target.value as Filters['run'] })}>
           <option value="this">This run</option>
           <option value="all">All runs</option>
         </select>
-        <select className="ws-select ws-log-select" aria-label="Caused by" data-tooltip="Caused by" value={filters.actor} onChange={(event) => set({ actor: event.target.value as Filters['actor'] })}>
+        <select className="ws-select ws-log-select" aria-label="Caused by" value={filters.actor} onChange={(event) => set({ actor: event.target.value as Filters['actor'] })}>
           <option value="any">Anyone</option>
           {ACTORS.map((actor) => (
             <option key={actor} value={actor}>
