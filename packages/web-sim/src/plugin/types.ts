@@ -17,6 +17,8 @@ export type PluginContext<S extends PluginState> = {
   emit(event: string, payload?: unknown): void
   /** Listens to events the app's side sends with `plugin(id).emit(event, ...)`. */
   on(event: string, listener: (payload: unknown) => void): () => void
+  /** How many listeners the app's side has for an event, to tell whether the app is listening at all. */
+  listenerCount(event: string): number
   sim(): SimState
   /**
    * Answers the open system dialogs of a kind as the user would, for actions that stand in for the user (a match on
@@ -75,6 +77,11 @@ export type ShellPlugin<S extends PluginState = PluginState> = {
   onPress?: (context: PluginContext<S>) => void
   /** Runs once when the shell starts, for timers and listeners. Returns its cleanup. */
   setup?: (context: PluginContext<S>) => void | (() => void)
+  /**
+   * Runs at each new app run (a launch or reload), after the last run's event listeners are dropped: for what
+   * belongs to one run, such as a pending answer from the app.
+   */
+  appStarted?: (context: PluginContext<S>) => void
 }
 
 export function defineShellPlugin<S extends PluginState>(plugin: ShellPlugin<S>): ShellPlugin<S> {

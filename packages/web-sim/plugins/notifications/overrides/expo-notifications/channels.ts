@@ -1,30 +1,22 @@
-import { app, platform } from 'web-sim/runtime'
+import { platform, plugin } from 'web-sim/runtime'
+import { clone, INITIAL_NOTIFICATIONS, type Json, type NotificationsState } from '../../state.ts'
 
 /**
  * Android's notification channels and channel groups. The package's own non-Android files answer as iOS does
  * (nothing), and its `.android.js` files never load in a browser, so each channel file is replaced with this one,
- * which keeps channels per app in localStorage on Android and does nothing on iOS.
+ * which keeps them in the notifications plugin's state on Android (the panel's push form offers them) and does
+ * nothing on iOS.
  */
-type Json = Record<string, unknown>
+const notifications = () => plugin<NotificationsState>('notifications', INITIAL_NOTIFICATIONS)
 
-function key(name: string): string {
-  return `web-sim:expo-notifications:${app().slug}:${name}`
+type Kind = 'channels' | 'channelGroups'
+
+function read(kind: Kind): Record<string, Json> {
+  return { ...notifications().get()[kind] }
 }
 
-function read(name: string): Record<string, Json> {
-  try {
-    return JSON.parse(localStorage.getItem(key(name)) ?? '{}') as Record<string, Json>
-  } catch {
-    return {}
-  }
-}
-
-function write(name: string, value: Record<string, Json>): void {
-  try {
-    localStorage.setItem(key(name), JSON.stringify(value))
-  } catch {
-    // Storage blocked.
-  }
+function write(kind: Kind, value: Record<string, Json>): void {
+  notifications().set({ [kind]: value })
 }
 
 function channelFrom(id: string, input: Json, existing?: Json): Json {
@@ -63,7 +55,7 @@ export async function setNotificationChannelAsync(channelId: string, channel: Js
     return null
   }
   const channels = read('channels')
-  channels[channelId] = channelFrom(channelId, JSON.parse(JSON.stringify(channel ?? {})) as Json, channels[channelId])
+  channels[channelId] = channelFrom(channelId, clone(channel ?? {}), channels[channelId])
   write('channels', channels)
   return channels[channelId]
 }
@@ -92,25 +84,25 @@ export async function setNotificationChannelGroupAsync(groupId: string, group: J
   if (platform() !== 'android') {
     return null
   }
-  const groups = read('channel-groups')
+  const groups = read('channelGroups')
   groups[groupId] = { id: groupId, name: group?.name ?? null, description: group?.description ?? null, isBlocked: false }
-  write('channel-groups', groups)
+  write('channelGroups', groups)
   return groupWithChannels(groups[groupId])
 }
 
 export async function getNotificationChannelGroupsAsync() {
-  return platform() === 'android' ? Object.values(read('channel-groups')).map(groupWithChannels) : []
+  return platform() === 'android' ? Object.values(read('channelGroups')).map(groupWithChannels) : []
 }
 
 export async function getNotificationChannelGroupAsync(groupId: string) {
-  const group = platform() === 'android' ? read('channel-groups')[groupId] : undefined
+  const group = platform() === 'android' ? read('channelGroups')[groupId] : undefined
   return group === undefined ? null : groupWithChannels(group)
 }
 
 export async function deleteNotificationChannelGroupAsync(groupId: string) {
   if (platform() === 'android') {
-    const groups = read('channel-groups')
+    const groups = read('channelGroups')
     delete groups[groupId]
-    write('channel-groups', groups)
+    write('channelGroups', groups)
   }
 }

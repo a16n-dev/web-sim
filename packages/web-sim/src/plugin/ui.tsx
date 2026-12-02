@@ -1,3 +1,4 @@
+import { Check, ChevronRight, Copy } from 'lucide-react'
 import { type ComponentType, type ReactNode, useEffect, useRef, useState } from 'react'
 import type { LogEntry } from '../runtime/index.ts'
 
@@ -172,10 +173,17 @@ export function NumberField({
   onChange,
   unit,
   digits,
+  min,
+  max,
+  step = 1,
 }: {
   label: string
   value: number
   onChange: (value: number) => void
+  min?: number
+  max?: number
+  /** What the arrow keys add or take away. */
+  step?: number
   /** Shown after the field. */
   unit?: string
   /** Decimal places shown. */
@@ -189,9 +197,10 @@ export function NumberField({
       setText(shown)
     }
   }, [shown, editing])
+  const clamp = (number: number) => Math.min(max ?? Infinity, Math.max(min ?? -Infinity, number))
   const commit = () => {
     setEditing(false)
-    const parsed = Number(text)
+    const parsed = clamp(Number(text))
     if (text.trim() !== '' && Number.isFinite(parsed) && parsed !== value) {
       onChange(parsed)
     } else {
@@ -212,6 +221,11 @@ export function NumberField({
         onKeyDown={(event) => {
           if (event.key === 'Enter') {
             event.currentTarget.blur()
+          } else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+            event.preventDefault()
+            const next = clamp(value + (event.key === 'ArrowUp' ? step : -step))
+            setText(String(next))
+            onChange(next)
           }
         }}
       />
@@ -348,13 +362,22 @@ export function Readout({ rows, columns = 1 }: { rows: [label: string, value: Re
  * A row in a list: a title and a detail line, actions at the end, and what `children` holds (an editor) below it.
  * Pressing the row calls `onPress`.
  */
+/**
+ * A row in a list: a title and a detail line, actions at the end, and what `children` holds (an editor) below it.
+ * Pressing the row calls `onPress`. `lead` goes before the title (a chevron, an icon), `indent` nests it (trees), and
+ * `mono` sets the title in monospace (keys, paths, tokens).
+ */
 export function ListItem({
   title,
   detail,
   badge,
   actions,
   onPress,
+  onClick,
   selected = false,
+  mono = false,
+  indent = 0,
+  lead,
   children,
 }: {
   title: ReactNode
@@ -362,9 +385,15 @@ export function ListItem({
   badge?: string
   actions?: ReactNode
   onPress?: () => void
+  /** The same as `onPress`. */
+  onClick?: () => void
   selected?: boolean
+  mono?: boolean
+  indent?: number
+  lead?: ReactNode
   children?: ReactNode
 }) {
+  const press = onPress ?? onClick
   const item = useRef<HTMLDivElement>(null)
   const open = children !== undefined && children !== false && children !== null
   // An item opened in a scrolling list scrolls into view, editor and all.
@@ -376,12 +405,22 @@ export function ListItem({
   return (
     <div ref={item} className={selected ? 'wsp-item wsp-item-selected' : 'wsp-item'}>
       <div className="wsp-item-row">
-        <button type="button" className="wsp-item-main" onClick={onPress} disabled={onPress === undefined} aria-expanded={onPress === undefined ? undefined : selected}>
-          <span className="wsp-item-title">
-            {title}
-            {badge !== undefined && <span className="wsp-badge">{badge}</span>}
+        <button
+          type="button"
+          className="wsp-item-main"
+          onClick={press}
+          disabled={press === undefined}
+          aria-expanded={press === undefined || !open ? undefined : true}
+          style={indent > 0 ? { paddingLeft: 6 + indent * 14 } : undefined}
+        >
+          {lead !== undefined && <span className="wsp-item-lead">{lead}</span>}
+          <span className="wsp-item-text">
+            <span className={mono ? 'wsp-item-title wsp-mono' : 'wsp-item-title'}>
+              {title}
+              {badge !== undefined && <span className="wsp-badge">{badge}</span>}
+            </span>
+            {detail !== undefined && detail !== null && detail !== '' && <span className="wsp-item-detail">{detail}</span>}
           </span>
-          {detail !== undefined && <span className="wsp-item-detail">{detail}</span>}
         </button>
         {actions !== undefined && <span className="wsp-item-actions">{actions}</span>}
       </div>
@@ -390,7 +429,7 @@ export function ListItem({
   )
 }
 
-export function List({ children, empty = 'None' }: { children: ReactNode; empty?: string }) {
+export function List({ children, empty = 'None' }: { children?: ReactNode; empty?: string }) {
   const hasItems = Array.isArray(children) ? children.flat().some((child) => child !== null && child !== false && child !== undefined) : children !== null && children !== false && children !== undefined
   return <div className="wsp-list">{hasItems ? children : <div className="wsp-empty">{empty}</div>}</div>
 }
@@ -410,4 +449,114 @@ export function Log({ entries, empty = 'None' }: { entries: LogEntry[]; empty?: 
       ))}
     </ol>
   )
+}
+
+/** A titled group inside a panel, with optional controls on the right of its title. */
+export function Section({ title, actions, children }: { title: string; actions?: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="wsp-section">
+      <div className="wsp-section-head">
+        <span className="wsp-section-title">{title}</span>
+        {actions !== undefined && <span className="wsp-actions">{actions}</span>}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+export type TreeNode = {
+  id: string
+  label: string
+  detail?: ReactNode
+  /** Present on folders, even when empty. */
+  children?: TreeNode[]
+}
+
+/**
+ * A tree of folders and leaves, folders expandable. `actions` draws a row's buttons; `onSelect` hears a press on a
+ * row.
+ */
+export function Tree({
+  nodes,
+  selected,
+  onSelect,
+  actions,
+  defaultExpanded = [],
+  empty,
+}: {
+  nodes: TreeNode[]
+  selected?: string | null
+  onSelect?: (node: TreeNode) => void
+  actions?: (node: TreeNode) => ReactNode
+  defaultExpanded?: string[]
+  empty?: string
+}) {
+  const [expanded, setExpanded] = useState<string[]>(defaultExpanded)
+  const toggle = (id: string) => setExpanded((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]))
+  const rows: ReactNode[] = []
+  const walk = (list: TreeNode[], depth: number) => {
+    for (const node of list) {
+      const folder = node.children !== undefined
+      const open = folder && expanded.includes(node.id)
+      rows.push(
+        <ListItem
+          key={node.id}
+          mono
+          indent={depth}
+          title={node.label}
+          detail={node.detail}
+          selected={selected === node.id}
+          lead={
+            folder ? (
+              <ChevronRight size={12} className={open ? 'wsp-tree-chevron wsp-tree-chevron-open' : 'wsp-tree-chevron'} />
+            ) : (
+              <span className="wsp-tree-leaf" />
+            )
+          }
+          onClick={() => {
+            if (folder) {
+              toggle(node.id)
+            }
+            onSelect?.(node)
+          }}
+          actions={actions?.(node)}
+        />,
+      )
+      if (open) {
+        walk(node.children!, depth + 1)
+      }
+    }
+  }
+  walk(nodes, 0)
+  return <List empty={empty}>{rows}</List>
+}
+
+/** A value shown in full, monospaced, with a button that copies it to the computer's clipboard. */
+export function Copyable({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false)
+  return (
+    <div className="wsp-copyable">
+      <span className="wsp-mono wsp-copyable-value">{value}</span>
+      <IconButton
+        icon={copied ? Check : Copy}
+        title={copied ? 'Copied' : `Copy ${label}`}
+        onClick={() => {
+          void navigator.clipboard.writeText(value).then(() => {
+            setCopied(true)
+            setTimeout(() => setCopied(false), 1200)
+          })
+        }}
+      />
+    </div>
+  )
+}
+
+/** Text shown as it is, monospaced and scrollable: a file's contents, a payload. */
+export function CodeBlock({ children }: { children: string }) {
+  return <pre className="wsp-code">{children}</pre>
+}
+
+/** An image, fitted to the panel's width. */
+export function ImagePreview({ src, label }: { src: string; label: string }) {
+  return <img className="wsp-image" src={src} alt={label} />
 }

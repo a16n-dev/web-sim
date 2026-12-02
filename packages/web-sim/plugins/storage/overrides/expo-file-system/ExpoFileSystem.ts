@@ -1,331 +1,41 @@
 import { NativeModule, registerWebModule } from 'expo'
-import { app, getHost, getState, hardware, sessionValue } from 'web-sim/runtime'
+import { getState, hardware } from 'web-sim/runtime'
+import {
+  children,
+  copy,
+  descendants,
+  exists,
+  fromBase64,
+  isDirectory,
+  isFile,
+  isSystemDirectory,
+  makeDirectory,
+  mimeType,
+  move,
+  nameOf,
+  node,
+  own,
+  packageName,
+  parentOf,
+  readFile,
+  remove,
+  requireParent,
+  roots,
+  size,
+  store,
+  toBase64,
+  toPath,
+  toUri,
+  writeFile,
+} from '../../files.ts'
 
 /**
- * The phone's file system, for the `File` / `Directory` / `Paths` API (and, through `fs` below, the legacy API).
- *
- * Files live in memory on the shell, so every copy of this module and every reload of the app sees the same files,
- * and the native API's synchronous calls (`exists`, `textSync`, `list()`) can answer at once. Each change is written
- * through to IndexedDB (`web-sim:expo-file-system:<app slug>`), which fills the memory again when the shell
- * reloads; the async calls wait for that, the sync ones see what has loaded so far.
- *
- * Paths are the device's own: the app's container under `/var/mobile/Containers/Data/Application/<id>` on iOS,
- * `/data/user/0/<package>` on Android.
+ * The phone's file system, for the `File` / `Directory` / `Paths` API (and, through `__webSim` below, the legacy API),
+ * over the storage plugin's file store (`files.ts`), which the storage panel browses and changes too.
  */
-
-type Node = { kind: 'file' | 'directory'; data?: Uint8Array; created: number; modified: number }
-
-type Store = {
-  nodes: Map<string, Node>
-  ready: Promise<void>
-  db: Promise<IDBDatabase | null>
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// Where things are
-
-function hash(text: string, seed: number): number {
-  let h = seed
-  for (let i = 0; i < text.length; i++) {
-    h = Math.imul(h ^ text.charCodeAt(i), 2654435761)
-  }
-  return (h ^ (h >>> 16)) >>> 0
-}
-
-/** A UUID that is the same for an app every time, as its container's is until it is reinstalled. */
-function containerId(salt: string): string {
-  const hex = [1, 2, 3, 4].map((seed) => hash(app().slug + salt, seed).toString(16).padStart(8, '0')).join('').toUpperCase()
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-A${hex.slice(17, 20)}-${hex.slice(20, 32)}`
-}
-
-function packageName(): string {
-  const config = app().config ?? {}
-  return config.android?.package ?? config.ios?.bundleIdentifier ?? app().bundleId
-}
-
-function roots(): { document: string; cache: string; bundle: string } {
-  if (getState().device.platform === 'ios') {
-    const container = `/var/mobile/Containers/Data/Application/${containerId('data')}`
-    return {
-      document: `${container}/Documents`,
-      cache: `${container}/Library/Caches`,
-      bundle: `/var/containers/Bundle/Application/${containerId('bundle')}/${app().name.replace(/[^\w.-]/g, '')}.app`,
-    }
-  }
-  const data = `/data/user/0/${packageName()}`
-  return { document: `${data}/files`, cache: `${data}/cache`, bundle: '/android_asset' }
-}
-
-/** A `file://` URI, or a path, as a normalised absolute path: decoded, no trailing slash, no `.` or `..`. */
-export function toPath(uri: string): string {
-  let path = uri.replace(/^file:\/\//, '').replace(/^asset:\/\//, '/android_asset')
-  try {
-    path = decodeURIComponent(path)
-  } catch {
-    // Already decoded.
-  }
-  const parts: string[] = []
-  for (const part of path.split('/')) {
-    if (part === '' || part === '.') {
-      continue
-    }
-    if (part === '..') {
-      parts.pop()
-    } else {
-      parts.push(part)
-    }
-  }
-  return `/${parts.join('/')}`
-}
-
-export function toUri(path: string, directory: boolean): string {
-  const encoded = path.split('/').map(encodeURIComponent).join('/')
-  return `file://${encoded}${directory && path !== '/' ? '/' : ''}`
-}
-
-function parentOf(path: string): string {
-  return path.slice(0, path.lastIndexOf('/')) || '/'
-}
-
-function nameOf(path: string): string {
-  return path.slice(path.lastIndexOf('/') + 1)
-}
-
-// ---------------------------------------------------------------------------------------------------------------
-// The store
-
-function store(): Store {
-  return sessionValue(`expo-file-system:${app().slug}`, () => {
-    const nodes = new Map<string, Node>()
-    const db = openDatabase()
-    const ready = db.then((database) => (database === null ? undefined : hydrate(database, nodes)))
-    return { nodes, db, ready }
-  })
-}
-
-function openDatabase(): Promise<IDBDatabase | null> {
-  return new Promise((resolve) => {
-    try {
-      const request = getHostWindow().indexedDB.open(`web-sim:expo-file-system:${app().slug}`, 1)
-      request.onupgradeneeded = () => request.result.createObjectStore('nodes')
-      request.onsuccess = () => resolve(request.result)
-      request.onerror = () => resolve(null)
-    } catch {
-      resolve(null)
-    }
-  })
-}
-
-/** The shell's window, which outlives the app's, so the database connection does too. */
-function getHostWindow(): Window {
-  try {
-    return window.parent.__webSimHost === getHost() ? window.parent : window
-  } catch {
-    return window
-  }
-}
-
-function hydrate(database: IDBDatabase, nodes: Map<string, Node>): Promise<void> {
-  return new Promise((resolve) => {
-    const request = database.transaction('nodes').objectStore('nodes').openCursor()
-    request.onsuccess = () => {
-      const cursor = request.result
-      if (cursor === null) {
-        resolve()
-        return
-      }
-      // A change made before the stored files loaded is newer than them.
-      if (!nodes.has(cursor.key as string)) {
-        nodes.set(cursor.key as string, cursor.value as Node)
-      }
-      cursor.continue()
-    }
-    request.onerror = () => resolve()
-  })
-}
-
-/** Writes changes through to IndexedDB. A null node deletes. */
-function persist(changes: [string, Node | null][]): void {
-  void store().db.then((database) => {
-    if (database === null || changes.length === 0) {
-      return
-    }
-    const objects = database.transaction('nodes', 'readwrite').objectStore('nodes')
-    for (const [path, node] of changes) {
-      if (node === null) {
-        objects.delete(path)
-      } else {
-        objects.put(node, path)
-      }
-    }
-  })
-}
-
-/** The roots and the folders above them exist without being created, as the OS made them. */
-function isSystemDirectory(path: string): boolean {
-  return Object.values(roots()).some((root) => root === path || root.startsWith(`${path}/`)) || path === '/'
-}
-
-function node(path: string): Node | undefined {
-  return store().nodes.get(path)
-}
-
-function isFile(path: string): boolean {
-  return node(path)?.kind === 'file'
-}
-
-function isDirectory(path: string): boolean {
-  return node(path)?.kind === 'directory' || isSystemDirectory(path)
-}
-
-function exists(path: string): boolean {
-  return store().nodes.has(path) || isSystemDirectory(path)
-}
-
-/** Every path inside a directory, at any depth. */
-function descendants(path: string): string[] {
-  const prefix = path === '/' ? '/' : `${path}/`
-  return [...store().nodes.keys()].filter((candidate) => candidate.startsWith(prefix))
-}
-
-function children(path: string): string[] {
-  const prefix = path === '/' ? '/' : `${path}/`
-  const names = new Set<string>()
-  for (const candidate of store().nodes.keys()) {
-    if (candidate.startsWith(prefix)) {
-      names.add(candidate.slice(prefix.length).split('/')[0])
-    }
-  }
-  // System folders show inside their parents too.
-  for (const root of Object.values(roots())) {
-    if (root.startsWith(prefix)) {
-      names.add(root.slice(prefix.length).split('/')[0])
-    }
-  }
-  return [...names].sort().map((name) => `${prefix}${name}`)
-}
-
-function requireParent(path: string, intermediates = false): void {
-  const parent = parentOf(path)
-  if (isDirectory(parent)) {
-    return
-  }
-  if (isFile(parent) || !intermediates) {
-    throw new Error(`The parent directory of '${toUri(path, false)}' does not exist`)
-  }
-  makeDirectory(parent, true)
-}
-
-function makeDirectory(path: string, intermediates: boolean): void {
-  requireParent(path, intermediates)
-  if (!exists(path)) {
-    const now = Date.now()
-    const created: Node = { kind: 'directory', created: now, modified: now }
-    store().nodes.set(path, created)
-    persist([[path, created]])
-  }
-}
-
-function writeFile(path: string, data: Uint8Array, append = false): void {
-  if (isDirectory(path)) {
-    throw new Error(`'${toUri(path, true)}' is a directory`)
-  }
-  requireParent(path)
-  const now = Date.now()
-  const previous = node(path)
-  const contents = append && previous?.data ? concat(previous.data, data) : data.slice()
-  const written: Node = { kind: 'file', data: contents, created: previous?.created ?? now, modified: now }
-  store().nodes.set(path, written)
-  persist([[path, written]])
-}
-
-function readFile(path: string): Uint8Array {
-  const file = node(path)
-  if (file?.kind !== 'file') {
-    throw new Error(`Unable to read '${toUri(path, false)}': the file does not exist`)
-  }
-  return file.data ?? new Uint8Array()
-}
-
-function remove(path: string): void {
-  if (isSystemDirectory(path)) {
-    throw new Error(`'${toUri(path, true)}' cannot be deleted`)
-  }
-  const paths = [path, ...descendants(path)]
-  paths.forEach((each) => store().nodes.delete(each))
-  persist(paths.map((each) => [each, null]))
-}
-
-function copy(from: string, to: string, overwrite: boolean): void {
-  if (!exists(from)) {
-    throw new Error(`'${toUri(from, false)}' does not exist`)
-  }
-  if (to === from || to.startsWith(`${from}/`)) {
-    throw new Error(`Cannot copy '${toUri(from, false)}' into itself`)
-  }
-  if (exists(to)) {
-    if (!overwrite) {
-      throw new Error(`'${toUri(to, false)}' already exists`)
-    }
-    remove(to)
-  }
-  requireParent(to)
-  const changes: [string, Node][] = []
-  for (const source of [from, ...descendants(from)]) {
-    const original = node(source) ?? { kind: 'directory', created: Date.now(), modified: Date.now() }
-    const target = to + source.slice(from.length)
-    const copied: Node = { ...original, data: original.data?.slice() }
-    store().nodes.set(target, copied)
-    changes.push([target, copied])
-  }
-  persist(changes)
-}
-
-function move(from: string, to: string, overwrite: boolean): void {
-  copy(from, to, overwrite)
-  remove(from)
-}
-
-function size(path: string): number {
-  if (isFile(path)) {
-    return readFile(path).length
-  }
-  return descendants(path).reduce((total, each) => total + (node(each)?.data?.length ?? 0), 0)
-}
-
-/** A copy made in the app's realm, so `instanceof Uint8Array` and `.buffer` behave in app code. */
-function own(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
-  const copied = new Uint8Array(bytes.length)
-  copied.set(bytes)
-  return copied
-}
-
-function concat(a: Uint8Array, b: Uint8Array): Uint8Array {
-  const joined = new Uint8Array(a.length + b.length)
-  joined.set(a)
-  joined.set(b, a.length)
-  return joined
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Encodings and digests
-
-export function toBase64(bytes: Uint8Array): string {
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  }
-  return btoa(binary)
-}
-
-export function fromBase64(base64: string): Uint8Array {
-  const binary = atob(base64.replace(/^data:[^,]*,/, '').replace(/\s/g, ''))
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i)
-  }
-  return bytes
-}
 
 function toBytes(content: string | Uint8Array | ArrayBuffer, encoding?: string): Uint8Array {
   if (typeof content === 'string') {
@@ -367,17 +77,6 @@ export function md5(bytes: Uint8Array): string {
     .join('')
 }
 
-const MIME_TYPES: Record<string, string> = {
-  txt: 'text/plain', md: 'text/markdown', html: 'text/html', css: 'text/css', csv: 'text/csv', json: 'application/json',
-  js: 'text/javascript', xml: 'application/xml', pdf: 'application/pdf', zip: 'application/zip', png: 'image/png',
-  jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', svg: 'image/svg+xml',
-  mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', mp4: 'video/mp4', mov: 'video/quicktime',
-}
-
-function mimeType(path: string): string {
-  const extension = nameOf(path).split('.').pop()?.toLowerCase() ?? ''
-  return MIME_TYPES[extension] ?? 'application/octet-stream'
-}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Network

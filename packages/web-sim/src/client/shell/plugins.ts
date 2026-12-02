@@ -26,8 +26,24 @@ export class PluginStore implements PluginHost {
       // Stored state over the initial state, so fields a newer plugin adds get their defaults.
       this.states.set(plugin.id, { ...plugin.initialState, ...stored })
     }
-    for (const plugin of plugins) {
+  }
+
+  /** Runs each plugin's `setup`, once the host is in place on the window for the plugins to reach. */
+  start(): void {
+    for (const plugin of this.plugins) {
       plugin.setup?.(this.context(plugin))
+    }
+  }
+
+  /** A new app run: the last run's listeners on the app's side are gone with its window. */
+  startRun(): void {
+    for (const key of [...this.eventListeners.keys()]) {
+      if (key.endsWith('\0app')) {
+        this.eventListeners.delete(key)
+      }
+    }
+    for (const plugin of this.plugins) {
+      plugin.appStarted?.(this.context(plugin))
     }
   }
 
@@ -115,6 +131,8 @@ export class PluginStore implements PluginHost {
     return () => listeners.delete(listener)
   }
 
+  listenerCount = (id: string, event: string, side: Side): number => this.eventListeners.get(`${id}\0${event}\0${side}`)?.size ?? 0
+
   /** Runs a plugin's action, as its panel or the CLI asks. */
   run(id: string, action: string, args?: unknown): unknown {
     const plugin = this.plugin(id)
@@ -132,6 +150,7 @@ export class PluginStore implements PluginHost {
       subscribe: (listener) => this.subscribe(plugin.id, listener),
       emit: (event, payload) => this.emit(plugin.id, event, payload, 'shell'),
       on: (event, listener) => this.on(plugin.id, event, listener, 'shell'),
+      listenerCount: (event) => this.listenerCount(plugin.id, event, 'app'),
       sim: this.sim,
       answerDialog: this.answerDialog,
     }

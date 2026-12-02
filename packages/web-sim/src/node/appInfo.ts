@@ -66,5 +66,15 @@ export function readAppInfo(root: string, fallbackName: string): AppInfo {
     splash,
     usageDescriptions: Object.fromEntries(Object.entries(usageDescriptions).filter(([key, value]) => key.endsWith('UsageDescription') && typeof value === 'string')),
     config: expo,
+    dependencies: readDependencies(root),
   }
+}
+
+function readDependencies(root: string): string[] {
+  const file = path.join(root, 'package.json')
+  if (!existsSync(file)) {
+    return []
+  }
+  const json = JSON.parse(readFileSync(file, 'utf8')) as { dependencies?: Record<string, string>; devDependencies?: Record<string, string> }
+  return Object.keys({ ...json.dependencies, ...json.devDependencies }).sort()
 }
