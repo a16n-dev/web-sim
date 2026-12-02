@@ -3,7 +3,8 @@
  * so without this a drag over a list does nothing, or presses whatever it started on. It also answers the made-up
  * pointer events a script sends, so a swipe from `web-sim` scrolls too.
  *
- * Only vertical drags scroll. A horizontal drag is left to the app, for swipeable rows and pagers.
+ * A horizontal drag scrolls a horizontal list under it (a carousel, a row of chips), settling on a page when the list
+ * has `pagingEnabled`. Where there is none, it is left to the app, for swipeable rows and pagers.
  *
  * On iOS a list goes past its ends as UIScrollView does: it pulls with growing resistance, a fling carries into the
  * edge and bounces, and it springs back when let go. While it is past an end, `onScroll` reports the offset iOS
@@ -91,6 +92,7 @@ export function enableDragScroll(document: Document): () => void {
   }
   const isIos = () => document.documentElement.dataset.webSimPlatform === 'ios'
   let drag: Drag | null = null
+  let sideways: SidewaysDrag | null = null
   /** Lists a finger stopped mid-animation, which carry on settling if the finger lets go without dragging them. */
   let held: HTMLElement[] = []
 
@@ -267,7 +269,87 @@ export function enableDragScroll(document: Document): () => void {
     }
   }
 
+  /** A horizontal list taking a drag: snapping is turned off while the finger moves it, and the start remembered. */
+  const startSideways = (row: HTMLElement, from: Drag, dx: number, event: PointerEvent): SidewaysDrag => {
+    view.cancelAnimationFrame(sidewaysAnimations.get(row) ?? 0)
+    const snap = row.style.scrollSnapType
+    const paging = /mandatory|proximity/.test(view.getComputedStyle(row).scrollSnapType)
+    row.style.scrollSnapType = 'none'
+    document.getSelection()?.removeAllRanges()
+    document.documentElement.style.userSelect = 'none'
+    // A press under the finger gives up once the list it is in scrolls.
+    row.dispatchEvent(new view.Event('scroll'))
+    const state: SidewaysDrag = {
+      pointerId: from.pointerId,
+      row,
+      snap,
+      paging,
+      anchorX: from.startX + Math.sign(dx) * DRAG_SLOP,
+      anchorLeft: row.scrollLeft,
+      samples: [],
+    }
+    moveSideways(state, event)
+    return state
+  }
+
+  const moveSideways = (state: SidewaysDrag, event: PointerEvent) => {
+    const { row } = state
+    markUserScrolling(view)
+    row.scrollLeft = Math.max(0, Math.min(row.scrollWidth - row.clientWidth, state.anchorLeft - (event.clientX - state.anchorX)))
+    state.samples.push({ t: event.timeStamp, x: event.clientX })
+    while (state.samples.length > 2 && event.timeStamp - state.samples[0].t > VELOCITY_WINDOW_MS) {
+      state.samples.shift()
+    }
+  }
+
+  /** Let go, a paging list settles on the nearest page or the next one when flung; any other list glides to a stop. */
+  const endSideways = (state: SidewaysDrag, cancelled: boolean) => {
+    document.documentElement.style.userSelect = ''
+    const { row, samples, paging } = state
+    const first = samples[0]
+    const last = samples.at(-1)
+    const speed = !cancelled && first !== undefined && last !== undefined && last.t > first.t ? -(last.x - first.x) / (last.t - first.t) : 0
+    const max = row.scrollWidth - row.clientWidth
+    const start = row.scrollLeft
+    let x = start
+    let v = speed
+    const began = view.performance.now()
+    let previous = began
+    const page = row.clientWidth
+    const target = paging && page > 0
+      ? Math.max(0, Math.min(max, page * (Math.abs(speed) > PAGE_FLING_SPEED ? (speed > 0 ? Math.floor(start / page) + 1 : Math.ceil(start / page) - 1) : Math.round(start / page))))
+      : null
+    const step = (now: number) => {
+      let settled: boolean
+      if (target !== null) {
+        const t = Math.min(1, (now - began) / PAGE_SETTLE_MS)
+        x = start + (target - start) * (1 - (1 - t) ** 3)
+        settled = t === 1
+      } else {
+        const elapsed = Math.min(now - previous, 64)
+        v *= FLING_DECAY_PER_MS ** elapsed
+        x = Math.max(0, Math.min(max, x + v * elapsed))
+        settled = Math.abs(v) < FLING_MIN_SPEED || x === 0 || x === max
+      }
+      previous = now
+      markUserScrolling(view)
+      row.scrollLeft = x
+      if (settled) {
+        sidewaysAnimations.delete(row)
+        row.style.scrollSnapType = state.snap
+      } else {
+        sidewaysAnimations.set(row, view.requestAnimationFrame(step))
+      }
+    }
+    sidewaysAnimations.set(row, view.requestAnimationFrame(step))
+  }
+  const sidewaysAnimations = new WeakMap<HTMLElement, number>()
+
   const onMove = (event: PointerEvent) => {
+    if (sideways !== null && event.pointerId === sideways.pointerId) {
+      moveSideways(sideways, event)
+      return
+    }
     if (drag === null || event.pointerId !== drag.pointerId) {
       return
     }
@@ -277,7 +359,13 @@ export function enableDragScroll(document: Document): () => void {
       if (Math.hypot(dx, dy) < DRAG_SLOP) {
         return
       }
-      const scroller = Math.abs(dy) > Math.abs(dx) ? verticalScroller(drag.target, scrollers) : null
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        const row = horizontalScroller(drag.target)
+        sideways = row === null ? null : startSideways(row, drag, dx, event)
+        drag = null
+        return
+      }
+      const scroller = verticalScroller(drag.target, scrollers)
       if (scroller === null) {
         drag = null
         return
@@ -366,6 +454,11 @@ export function enableDragScroll(document: Document): () => void {
   }
 
   const onUp = (event: PointerEvent) => {
+    if (sideways !== null && event.pointerId === sideways.pointerId) {
+      endSideways(sideways, event.type !== 'pointerup')
+      sideways = null
+      return
+    }
     const stopped = held
     held = []
     for (const scroller of stopped) {
@@ -426,6 +519,32 @@ function rubberBand(distance: number, size: number): number {
 
 function unrubberBand(moved: number, size: number): number {
   return (size / RUBBER_BAND) * (1 / (1 - Math.min(moved, size * 0.99) / size) - 1)
+}
+
+type SidewaysDrag = {
+  pointerId: number
+  row: HTMLElement
+  /** The list's own `scroll-snap-type`, put back once it settles. */
+  snap: string
+  paging: boolean
+  anchorX: number
+  anchorLeft: number
+  samples: { t: number; x: number }[]
+}
+
+/** A release this fast (points per millisecond) turns a paging list's page even short of halfway, as UIScrollView does. */
+const PAGE_FLING_SPEED = 0.3
+const PAGE_SETTLE_MS = 300
+
+/** The horizontal list a sideways drag moves: the nearest one with more to show across. */
+function horizontalScroller(start: Element): HTMLElement | null {
+  const view = start.ownerDocument.defaultView
+  for (let element: Element | null = start; element !== null && view !== null; element = element.parentElement) {
+    if (element instanceof view.HTMLElement && /(auto|scroll)/.test(view.getComputedStyle(element).overflowX) && element.scrollWidth > element.clientWidth) {
+      return element
+    }
+  }
+  return null
 }
 
 /** Where a list is with the finger at `raw`, past an end by less than the finger is. */
