@@ -1,5 +1,5 @@
 import { CodedError, NativeModule, registerWebModule } from 'expo'
-import { getHost, getState, subscribe, type Orientation as SimOrientation } from 'web-sim/runtime'
+import { getHost, getState, shellWindow, subscribe, type Orientation as SimOrientation } from 'web-sim/runtime'
 
 /**
  * expo-screen-orientation's native module, on the simulated device: a lock rotates the device and holds it there,
@@ -25,14 +25,6 @@ type Kept = { lock: number; held: SimOrientation | null; platformLock?: number[]
 declare global {
   interface Window {
     __webSimScreenOrientation?: Kept
-  }
-}
-
-function shellWindow(): Window {
-  try {
-    return window.parent.__webSimHost !== undefined ? window.parent : window
-  } catch {
-    return window
   }
 }
 
