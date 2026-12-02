@@ -1,6 +1,6 @@
 # Libraries that see the device's platform: design proposal
 
-Status: proposal, waiting on Alex's decision (2026-12-03). Nothing is built yet.
+Status: option C approved and built (2026-12-03). expo-router 58's bundled React Navigation is the first package opted in.
 
 ## Summary
 
@@ -155,10 +155,21 @@ Test plan for the first opt-in (expo-router's React Navigation): `examples/expo-
 Pixel 9, light and dark. Stack header and back button against Xcode's Simulator (see the iOS reference shots),
 swipe-back, tabs, a modal, deep link reload, then `web-sim doctor`.
 
-## Decision needed
+## Decisions
 
-1. Go with C (opt-in per package), or keep A?
-2. First built-in opt-in: expo-router's bundled React Navigation, plus standalone `@react-navigation/*` at the same
-   versions. Anything else you'd want in the first pass?
-3. Should workspace packages in a monorepo count as app code by default (they are the project's own code), rather
-   than needing `devicePlatform` in the config?
+1. Option C: opt-in per package and version range.
+2. First built-in opt-in: expo-router 58's bundled React Navigation (`build/react-navigation/`). Standalone
+   `@react-navigation/*` waits until an app that uses it is tested.
+3. Workspace packages stay dependencies unless listed in `devicePlatform`; revisit if a monorepo needs it by default.
+
+## What was built
+
+- `platform: 'device' | { device: paths }` on an override rule, and `devicePlatform: string[]` in the config.
+- Opted-in files import `react-native` as app code does (`app.ts`), read `process.env.EXPO_OS` from the simulator
+  when the app runs, and load the device's `.ios` / `.android` image variants (React Navigation's iOS back chevron is
+  `back-icon@3x.ios.png`). All three are decided at run time, so the pre-bundle serves both platforms.
+- The pre-bundle's hash now covers the `react-native` shims and the override-applying code, so editing them rebuilds it.
+- `web-sim doctor` says which packages see the device's platform.
+- Checked: a stack header in `examples/expo-default` on iPhone 17 Pro (centred title, chevron with the previous
+  screen's title) and Pixel 9 (Material header); a large production app signs in and switches tabs on both, looking as
+  it did before (it hides React Navigation's headers).
