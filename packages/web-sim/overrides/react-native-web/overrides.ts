@@ -23,7 +23,7 @@ function clampOpacity(prop: string, value: string): string {
 export default defineOverrides('react-native-web', [
   {
     versions: '>=0.19 <0.22',
-    note: 'system font, press timing, paged scroll view children, Appearance.setColorScheme, TextInput keyboardAppearance, scrolling cancels a press, opacity, layout events when a view moves or mounts at zero size, and their target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
+    note: 'system font, flex: 0, press timing, paged scroll view children, Appearance.setColorScheme, TextInput keyboardAppearance, scrolling cancels a press, opacity, layout events when a view moves or mounts at zero size, and their target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
     files: {
       'dist/exports/RefreshControl/index.js': './RefreshControl.tsx',
       'dist/modules/useElementLayout/index.js': './useElementLayout.ts',
@@ -36,7 +36,10 @@ export default defineOverrides('react-native-web', [
             .replace("var SYSTEM_FONT_STACK = '", "var SYSTEM_FONT_STACK = 'var(--web-sim-system-font),")
             .replace(/\} else if \(prop === 'fontFamily'\) \{[\s\S]*?\} else if \(prop === 'textDecorationLine'\) \{/, FONT_FAMILY)
             .replace('var value = style[prop];', `var value = style[prop];\n${clampOpacity('prop', 'value')}`)
-            .replace('(style[prop], prop)', '(value, prop)'),
+            .replace('(style[prop], prop)', '(value, prop)')
+            // `flex: 0` is Yoga's: inflexible, sized by its own size or content (`0 0 auto`). CSS's `flex: 0` is
+            // `0 1 0%`, which collapses a view with no height to nothing.
+            .replace(/if \(value === -1\) \{/, 'if (value === 0) {\n        resolvedStyle.flexGrow = 0;\n        resolvedStyle.flexShrink = 0;\n        resolvedStyle.flexBasis = \'auto\';\n      } else if (value === -1) {'),
       },
       // React Native styles gradients with `experimental_backgroundImage`, which is not a CSS property.
       {
@@ -90,13 +93,14 @@ export default defineOverrides('react-native-web', [
       // With `pagingEnabled` react-native-web wraps each child in a view for `scroll-snap-align`, which React
       // Native doesn't. The wrapper is a column, so in a horizontal list the child no longer stretches to the list's
       // height and a page sized `height: '100%'` (a carousel's) comes out 0 tall. Laid out along the scroll
-      // direction, the wrapper passes the stretch through.
+      // direction, the wrapper passes the stretch through. It is marked `data-web-sim-page`, so a page's onLayout
+      // measures from the list's content, as React Native's does, not from the wrapper (useElementLayout.ts).
       {
         file: /^dist\/(cjs\/)?exports\/ScrollView\/index\.js$/,
         replace: (source) =>
           source.replace(
             'pagingEnabled && styles.pagingEnabledChild]',
-            "pagingEnabled && styles.pagingEnabledChild, pagingEnabled && horizontal && { flexDirection: 'row' }]",
+            "pagingEnabled && styles.pagingEnabledChild, pagingEnabled && horizontal && { flexDirection: 'row' }],\n          dataSet: pagingEnabled && !isSticky ? { webSimPage: 'true' } : undefined",
           ),
       },
       // A text input's `keyboardAppearance` goes on its element, for the keyboard plugin to draw the keyboard light

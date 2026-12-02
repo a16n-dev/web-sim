@@ -1,0 +1,66 @@
+{
+  "name": "aspect-ratio-stretch",
+  "status": "fixed",
+  "note": "A view with a height and an aspectRatio takes its width from the ratio, as in Yoga, instead of stretching across its column (and the same for a width in a row). Both as StyleSheet classes and inline.",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {
+        "flex": 1
+      },
+      "children": [
+        {
+          "id": 2,
+          "kind": "view",
+          "style": {
+            "height": 100,
+            "aspectRatio": 2
+          },
+          "sheet": true,
+          "children": []
+        },
+        {
+          "id": 3,
+          "kind": "view",
+          "style": {
+            "height": 100,
+            "aspectRatio": 2
+          },
+          "children": []
+        },
+        {
+          "id": 4,
+          "kind": "view",
+          "style": {
+            "flexDirection": "row",
+            "height": 300
+          },
+          "children": [
+            {
+              "id": 5,
+              "kind": "view",
+              "style": {
+                "width": 100,
+                "aspectRatio": 2
+              },
+              "sheet": true,
+              "children": []
+            },
+            {
+              "id": 6,
+              "kind": "view",
+              "style": {
+                "width": 100,
+                "aspectRatio": 2
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

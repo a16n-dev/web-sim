@@ -1,0 +1,25 @@
+{
+  "name": "open-wrap-single-line",
+  "status": "open",
+  "note": "A wrapping column with one line and alignContent: flex-end: Yoga keeps the line at the start (x = 0), CSS moves it to the end (x = 402).",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {
+        "flexWrap": "wrap",
+        "alignContent": "flex-end"
+      },
+      "children": [
+        {
+          "id": 2,
+          "kind": "view",
+          "style": {},
+          "children": []
+        }
+      ]
+    }
+  }
+}

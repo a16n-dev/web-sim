@@ -1,0 +1,33 @@
+{
+  "name": "absolute-inline-in-row",
+  "status": "fixed",
+  "note": "An absolutely positioned child whose position is inline (a Reanimated animated style) spans its row with left and right set, instead of shrinking to fit-content (fad7f10).",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {
+        "flex": 1,
+        "flexDirection": "row"
+      },
+      "sheet": true,
+      "children": [
+        {
+          "id": 2,
+          "kind": "view",
+          "style": {},
+          "inline": {
+            "position": "absolute",
+            "left": 0,
+            "right": 0,
+            "top": 0,
+            "bottom": 0
+          },
+          "children": []
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "open-reversed-offset",
+  "status": "open",
+  "note": "right: 100 on a child of a row-reverse moves it right in Yoga (x = 502), left in CSS (x = 302).",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {
+        "flexDirection": "row-reverse"
+      },
+      "children": [
+        {
+          "id": 3,
+          "kind": "view",
+          "style": {
+            "right": 100
+          },
+          "children": []
+        }
+      ]
+    }
+  }
+}

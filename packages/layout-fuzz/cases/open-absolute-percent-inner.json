@@ -1,0 +1,32 @@
+{
+  "name": "open-absolute-percent-inner",
+  "status": "open",
+  "note": "An absolute child's percentage width resolves against the parent's size less its padding in Yoga (YGErrataAbsolutePercentAgainstInnerSize): 33% of 302 is 99.7. CSS uses the padding box, 33% of 402.",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {
+        "paddingRight": 100
+      },
+      "children": [
+        {
+          "id": 3,
+          "kind": "view",
+          "style": {},
+          "children": [],
+          "sheet": true,
+          "inline": {
+            "position": "absolute",
+            "top": 0,
+            "bottom": 0,
+            "width": "33%",
+            "height": "50%"
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,40 @@
+{
+  "name": "open-row-child-stretch",
+  "status": "open",
+  "note": "Unexplained: in a row, a child with alignSelf: flex-start holding an empty view is 402 wide in Yoga and 0 in the simulator. Without alignSelf both are 0.",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {},
+      "children": [
+        {
+          "id": 2,
+          "kind": "view",
+          "style": {
+            "flexDirection": "row"
+          },
+          "children": [
+            {
+              "id": 3,
+              "kind": "view",
+              "style": {
+                "alignSelf": "flex-start"
+              },
+              "children": [
+                {
+                  "id": 4,
+                  "kind": "view",
+                  "style": {},
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

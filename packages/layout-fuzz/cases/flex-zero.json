@@ -1,0 +1,51 @@
+{
+  "name": "flex-zero",
+  "status": "fixed",
+  "note": "flex: 0 is inflexible in Yoga, sized by its content: the view holding a 100-tall child is 100 tall, not 0. In CSS flex: 0 is 0 1 0%.",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {},
+      "children": [
+        {
+          "id": 2,
+          "kind": "view",
+          "style": {
+            "flex": 0
+          },
+          "children": [
+            {
+              "id": 3,
+              "kind": "view",
+              "style": {
+                "height": 100
+              },
+              "children": []
+            }
+          ]
+        },
+        {
+          "id": 4,
+          "kind": "view",
+          "style": {
+            "flex": 0
+          },
+          "sheet": true,
+          "children": [
+            {
+              "id": 5,
+              "kind": "view",
+              "style": {
+                "height": 100
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

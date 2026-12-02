@@ -1,0 +1,48 @@
+{
+  "name": "paging-page-onlayout",
+  "status": "fixed",
+  "note": "A page of a paged ScrollView reports onLayout from the list's content, as in React Native, not from react-native-web's snap wrapper around it: the second page is at x = 402, not 0.",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {
+        "flex": 1
+      },
+      "children": [
+        {
+          "id": 2,
+          "kind": "scroll",
+          "horizontal": true,
+          "paging": true,
+          "style": {
+            "height": 300,
+            "flexGrow": 0
+          },
+          "children": [
+            {
+              "id": 3,
+              "kind": "view",
+              "style": {
+                "width": 402,
+                "height": "100%"
+              },
+              "children": []
+            },
+            {
+              "id": 4,
+              "kind": "view",
+              "style": {
+                "width": 402,
+                "height": "100%"
+              },
+              "children": []
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

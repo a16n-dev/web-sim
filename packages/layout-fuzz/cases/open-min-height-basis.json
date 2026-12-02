@@ -1,0 +1,25 @@
+{
+  "name": "open-min-height-basis",
+  "status": "open",
+  "note": "A child with flexBasis 24 and minHeight 100: Yoga sizes the parent from the unclamped basis (24 tall) while the child is 100; CSS sizes the parent to 100.",
+  "case": {
+    "width": 402,
+    "height": 874,
+    "root": {
+      "id": 1,
+      "kind": "view",
+      "style": {},
+      "children": [
+        {
+          "id": 4,
+          "kind": "view",
+          "style": {
+            "minHeight": 100,
+            "flexBasis": 24
+          },
+          "children": []
+        }
+      ]
+    }
+  }
+}
