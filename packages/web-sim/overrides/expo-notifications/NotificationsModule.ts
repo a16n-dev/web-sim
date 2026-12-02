@@ -107,7 +107,8 @@ function normalizeContent(input: Json): Json {
 const NotificationsModule = {
   // Events: the emitter's, the handler's and the push token's, all through the shell.
   addListener(event: string, listener: (payload: unknown) => void) {
-    const remove = center()?.addListener(event, listener) ?? (() => undefined)
+    // Payloads come from the shell's window: cloned into this one, so they are this window's objects and arrays.
+    const remove = center()?.addListener(event, (payload) => listener(clone(payload))) ?? (() => undefined)
     return { remove }
   },
   removeListener() {},
