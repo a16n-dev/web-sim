@@ -14,6 +14,8 @@ export default defineShellPlugin<PermissionsState>({
   title: 'Permissions',
   icon: ShieldCheck,
   initialState: INITIAL_PERMISSIONS,
+  // A permission changing is worth seeing in the plain `web-sim logs`.
+  logState: 'info',
   actions: {
     /** Every permission back to not asked, as the toolbar's reset does. */
     reset: (context) => context.set(INITIAL_PERMISSIONS),

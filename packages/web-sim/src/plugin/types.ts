@@ -1,5 +1,6 @@
 import type { ComponentType } from 'react'
 import type { Device, Insets, Orientation, Platform } from '../devices/types.ts'
+import type { EventInput, Level } from '../node/events/shared.ts'
 import type { Dialog, DialogResult, SimState } from '../runtime/index.ts'
 
 export type PluginState = Record<string, unknown>
@@ -25,6 +26,13 @@ export type PluginContext<S extends PluginState> = {
    * the biometric prompt). Returns how many it answered.
    */
   answerDialog(kind: Dialog['kind'], result: DialogResult): number
+  /** Runs one of this plugin's actions, as part of whatever this context is doing. */
+  run(action: string, args?: unknown): unknown
+  /**
+   * Adds an event to the simulator's log, such as `push.received`; the kind is put under the plugin's id
+   * (`notifications.push.received`). Who caused it comes from the context: the panel, the CLI, the plugin's setup.
+   */
+  log(kind: string, summary: string, data?: unknown, options?: Pick<EventInput, 'level' | 'span'> & { maxString?: number }): void
 }
 
 /** What plugins draw in the status bar. Later plugins' items win. */
@@ -81,6 +89,13 @@ export type ShellPlugin<S extends PluginState = PluginState> = {
   platforms?: Platform[]
   initialState: S
   persist?: boolean
+  /**
+   * The level of the `<plugin>.state` event logged for each change to the state, or false for none. Default `debug`:
+   * shown by `web-sim logs <plugin>`, hidden from the plain `web-sim logs`.
+   */
+  logState?: Level | false
+  /** State keys whose changes are never logged, for values that change many times a second. */
+  logIgnore?: string[]
   Panel?: ComponentType<PanelProps<S>>
   /** Named operations, run by the panel and by `web-sim run <plugin> <action> [json]`. */
   actions?: Record<string, (context: PluginContext<S>, args: unknown) => unknown>

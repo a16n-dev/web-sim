@@ -35,6 +35,7 @@ export default defineShellPlugin<NetworkState>({
       <Field label="IP address">
         <TextField label="IP address" value={state.ipAddress} onChange={(ipAddress) => set({ ipAddress })} />
       </Field>
+      <Toggle label="Log bodies" checked={state.captureBodies} onChange={(captureBodies) => set({ captureBodies })} />
     </>
   ),
 })

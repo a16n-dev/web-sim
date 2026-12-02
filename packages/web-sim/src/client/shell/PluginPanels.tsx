@@ -2,6 +2,7 @@ import { ChevronRight, RotateCcw } from 'lucide-react'
 import { useState, useSyncExternalStore } from 'react'
 import type { ShellPlugin } from '../../plugin/types.ts'
 import type { SimState } from '../../runtime/index.ts'
+import { USER } from './events.ts'
 import type { PluginStore } from './plugins.ts'
 
 const COLLAPSED_KEY = 'web-sim:panels-collapsed'
@@ -48,7 +49,8 @@ function PanelSection({
   const subscribe = (listener: () => void) => store.subscribe(plugin.id, listener)
   const state = useSyncExternalStore(subscribe, () => store.get(plugin.id)!)
   const { Panel, icon: Icon } = plugin
-  const context = store.context(plugin)
+  // What the panel changes is the user's.
+  const context = store.context(plugin, USER)
   return (
     <section className="ws-panel" data-plugin={plugin.id}>
       <header className="ws-panel-head">
