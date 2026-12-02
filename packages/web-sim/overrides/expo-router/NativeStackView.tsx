@@ -5,6 +5,7 @@ import { NavigationContext } from '../../core'
 // @ts-expect-error -- the file this one replaces
 import { NativeStackView as Original } from 'web-sim:original'
 import { requestAutoHidden } from '../../plugins/home-indicator/requests.ts'
+import { requestStatusBarStyle, type ScreenStatusBarStyle } from './statusBarRequests.ts'
 
 type Navigation = {
   isFocused(): boolean
@@ -13,15 +14,16 @@ type Navigation = {
 
 type Props = {
   state: { index: number; routes: { key: string; name: string }[] }
-  descriptors: Record<string, { options: { autoHideHomeIndicator?: boolean } }>
+  descriptors: Record<string, { options: { autoHideHomeIndicator?: boolean; statusBarStyle?: ScreenStatusBarStyle } }>
 }
 
 /** How many native stacks this one sits in. */
 const Depth = createContext(0)
 
 /**
- * The web native stack as it is, which ignores `autoHideHomeIndicator`, plus what iOS does with that option: the
- * focused screen of the deepest focused stack decides whether the home indicator auto-hides.
+ * The web native stack as it is, which ignores `autoHideHomeIndicator` and `statusBarStyle`, plus what iOS does with
+ * them: the focused screen of the deepest focused stack decides whether the home indicator auto-hides, and the deepest
+ * focused screen that sets a status bar style sets it.
  */
 export function NativeStackView(props: Props) {
   const depth = use(Depth)
@@ -29,11 +31,22 @@ export function NativeStackView(props: Props) {
   const focused = useParentFocused(parent)
   const id = useId()
   const route = props.state.routes[props.state.index]
-  const autoHidden = route === undefined ? undefined : props.descriptors[route.key]?.options.autoHideHomeIndicator
+  const options = route === undefined ? undefined : props.descriptors[route.key]?.options
+  const autoHidden = options?.autoHideHomeIndicator
+  const statusBarStyle = options?.statusBarStyle
   useEffect(() => {
     requestAutoHidden(id, { depth, focused, autoHidden, source: route?.name ?? '' })
   }, [id, depth, focused, autoHidden, route?.name])
-  useEffect(() => () => requestAutoHidden(id, null), [id])
+  useEffect(() => {
+    requestStatusBarStyle(id, { depth, focused, style: statusBarStyle })
+  }, [id, depth, focused, statusBarStyle])
+  useEffect(
+    () => () => {
+      requestAutoHidden(id, null)
+      requestStatusBarStyle(id, null)
+    },
+    [id],
+  )
   return (
     <Depth value={depth + 1}>
       <Original {...props} />

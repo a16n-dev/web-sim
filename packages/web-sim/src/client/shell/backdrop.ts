@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useState } from 'react'
 
-/** How often the content under the home indicator is looked at again. */
+/** How often the content under a bar is looked at again. */
 const SAMPLE_MS = 300
 
 /**
@@ -12,16 +12,29 @@ const TO_LIGHT = 0.15
 
 type Rgba = [r: number, g: number, b: number, a: number]
 
+/** Where to look, as fractions of the target's box: across its middle, unless the caller says. */
+const ACROSS: ReadonlyArray<readonly [x: number, y: number]> = [
+  [0.2, 0.5],
+  [0.5, 0.5],
+  [0.8, 0.5],
+]
+
 /**
- * The colour iOS gives the home indicator: dark over light content, light over dark, as the content under it
- * changes. Reads what is drawn under `target` (the indicator) a few times a second: the shell's own UI over the app
+ * The colour iOS gives the home indicator, and the status bar in its default style: dark over light content, light
+ * over dark, as the content under it changes. Reads what is drawn at `points` of `target` a few times a second: the shell's own UI over the app
  * (the keyboard, sheets), then the app's elements, then the screen. Each layer's background colour counts as far as it
  * is opaque; an image counts by its average colour once it has been read. Content it can't read (a cross-origin image,
  * a canvas) leaves the colour as it was.
  *
- * `null` when there is nothing to follow (no indicator), so the caller falls back to the status bar's colour.
+ * `null` when there is nothing to follow (not enabled, or nothing read yet), so the caller falls back to the
+ * appearance's colour.
  */
-export function useBackdropTone(target: RefObject<HTMLElement | null>, enabled: boolean, base: string): 'light' | 'dark' | null {
+export function useBackdropTone(
+  target: RefObject<HTMLElement | null>,
+  enabled: boolean,
+  base: string,
+  points: ReadonlyArray<readonly [x: number, y: number]> = ACROSS,
+): 'light' | 'dark' | null {
   const [tone, setTone] = useState<'light' | 'dark' | null>(null)
   useEffect(() => {
     if (!enabled) {
@@ -38,9 +51,8 @@ export function useBackdropTone(target: RefObject<HTMLElement | null>, enabled: 
       if (rect.width === 0) {
         return
       }
-      const y = rect.top + rect.height / 2
-      const points = [rect.left + rect.width * 0.2, rect.left + rect.width / 2, rect.left + rect.width * 0.8]
-      const values = points.map((x) => luminanceAt(element.ownerDocument, x, y, base)).filter((value): value is number => value !== null)
+      const values = points
+        .map(([x, y]) => luminanceAt(element.ownerDocument, rect.left + rect.width * x, rect.top + rect.height * y, base)).filter((value): value is number => value !== null)
       if (values.length === 0) {
         return
       }
@@ -55,7 +67,7 @@ export function useBackdropTone(target: RefObject<HTMLElement | null>, enabled: 
     sample()
     const timer = setInterval(sample, SAMPLE_MS)
     return () => clearInterval(timer)
-  }, [target, enabled, base])
+  }, [target, enabled, base, points])
   return tone
 }
 

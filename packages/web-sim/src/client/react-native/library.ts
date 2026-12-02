@@ -74,7 +74,7 @@ export const BackHandler = {
 type BarStyle = 'default' | 'light-content' | 'dark-content'
 
 const STYLE_FOR_BAR: Record<BarStyle, StatusBarStyle> = {
-  default: 'auto',
+  default: 'default',
   'light-content': 'light',
   'dark-content': 'dark',
 }

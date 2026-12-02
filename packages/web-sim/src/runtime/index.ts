@@ -20,7 +20,19 @@ export type SimState = {
   appearance: Appearance
 }
 
-export type StatusBarStyle = 'light' | 'dark' | 'auto'
+/**
+ * The colour of a system bar's content. `light` is light content, for dark backgrounds. `auto` follows the
+ * appearance (light content in dark mode), as expo-status-bar's and react-native-screens' `auto` resolve it.
+ * `default` is iOS's `UIStatusBarStyleDefault`: since iOS 17 the status bar picks light or dark from the content under
+ * it, so the shell reads that content; Android, and the navigation bar, treat it as `auto`.
+ */
+export type StatusBarStyle = 'light' | 'dark' | 'auto' | 'default'
+
+/**
+ * What the app asks of the status bar. `screenStyle` is the focused navigator screen's `statusBarStyle`: while one is
+ * set it wins over the `StatusBar` components' `style`, as a view controller's preference does on iOS.
+ */
+export type StatusBarUpdate = { style?: StatusBarStyle; hidden?: boolean; screenStyle?: StatusBarStyle | null }
 
 export type DialogButton = { text: string; style?: 'default' | 'cancel' | 'destructive' }
 
@@ -150,7 +162,7 @@ export interface SimHost {
   getState(): SimState
   subscribe(listener: () => void): () => void
   /** What the app's status bar components ask for. The last call wins. */
-  setStatusBar(update: { style?: StatusBarStyle; hidden?: boolean }): void
+  setStatusBar(update: StatusBarUpdate): void
   app: AppInfo
   showDialog(dialog: Dialog): Promise<DialogResult>
   haptic(kind: HapticKind, call?: HapticCall): void
@@ -333,7 +345,7 @@ export function hardware(device: Device = getState().device): DeviceHardware & {
   }
 }
 
-export function setStatusBar(update: { style?: StatusBarStyle; hidden?: boolean }): void {
+export function setStatusBar(update: StatusBarUpdate): void {
   getHost().setStatusBar(update)
 }
 
