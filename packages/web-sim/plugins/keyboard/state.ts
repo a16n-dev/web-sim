@@ -75,15 +75,10 @@ export const TIMING = {
 } as const
 
 /**
- * The events between the two halves. The app sends `focus`, `blur`, `text` and `physical-key`; the shell sends
- * `edit` and `dismiss`, and React Native's own keyboard events (`keyboardWillShow` and the rest) with their payload.
+ * What the shell's keys ask the app's half to do to the focused field (the `edit` event). The app's half sends
+ * `focus`, `blur`, `text` and `physical-key` back; the shell also sends `dismiss`, `sync`, and React Native's keyboard
+ * events (`keyboardWillShow` and the rest) with their payloads.
  */
-export type AppToShell =
-  | { event: 'focus'; config: FieldConfig; textBefore: string }
-  | { event: 'blur' }
-  | { event: 'text'; textBefore: string }
-  | { event: 'physical-key'; key: string }
-
 export type Edit =
   | { type: 'insert'; text: string }
   | { type: 'delete' }
@@ -91,4 +86,3 @@ export type Edit =
   /** Replaces the `length` characters before the caret: a suggestion taking the place of the word being typed. */
   | { type: 'replace'; length: number; text: string }
 
-export const KEYBOARD_EVENTS = ['keyboardWillShow', 'keyboardDidShow', 'keyboardWillHide', 'keyboardDidHide'] as const
