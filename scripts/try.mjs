@@ -23,7 +23,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true })
 const page = await browser.newPage({ viewport: { width: 1200, height: 1000 }, colorScheme: process.env.SCHEME ?? (appearance === 'dark' ? 'dark' : 'light') })
 const logs = []
 page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('404')) logs.push(`[error] ${m.text().slice(0, 300)}`) })
-page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message.slice(0, 300)}`))
+page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message.slice(0, 300)}\n${(e.stack ?? "").split("\n").slice(1, 6).join("\n")}`))
 await page.addInitScript(`if(!sessionStorage.getItem('init')){sessionStorage.setItem('init','1');localStorage.clear();localStorage.setItem('web-sim:panels-open','false');localStorage.setItem('web-sim:state', JSON.stringify({deviceId:'${device}',orientation:'portrait',appearance:'${appearance}'})); sessionStorage.setItem('web-sim:app-path','${appPath}')}`)
 await page.goto(`http://localhost:${port}/`)
 const app = () => page.frames().find((f) => f !== page.mainFrame())

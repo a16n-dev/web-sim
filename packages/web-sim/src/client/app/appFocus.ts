@@ -47,6 +47,10 @@ function onFocusEvent(event: FocusEvent): void {
 }
 
 function dispatchFocus(target: Element, type: string, bubbles: boolean, relatedTarget: Element | null): void {
+  // A frame being torn down (the device switched) loses its globals while React still restores focus in it.
+  if (typeof FocusEvent !== 'function') {
+    return
+  }
   target.dispatchEvent(new FocusEvent(type, { bubbles, composed: true, relatedTarget }))
 }
 

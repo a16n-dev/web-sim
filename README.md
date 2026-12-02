@@ -139,6 +139,11 @@ packages/web-sim/plugins/battery/
   panel and CLI run, `statusBar` items (battery, connection, airplane mode), `screen` effects (a CSS filter on the
   drawn screen, or blocking its input, as brightness and auto-lock do), `onPress` for presses on the screen, and
   `setup` for timers.
+- **Drawing on the screen**: a shell module can export an `Overlay` beside its `Panel`. It's drawn inside the
+  device's screen, over the app and under the system bars and dialogs, with the plugin's `state`, `context` and
+  `run`, and the `device`, `orientation`, `screen` size and `insets`. It takes no presses itself; what it draws sets
+  `pointer-events: auto` to, and should `preventDefault` on `mousedown` so the app's field keeps its focus. The
+  keyboard is one.
 - **Overrides** read and change the same state through `plugin(id, fallback)` from `web-sim/runtime`: `get()`,
   `set(patch)`, `watch((next, previous) => ...)` for listeners, `use()` in components, and `emit` / `on` for events
   that aren't state (a shake, a scanned barcode). An override's relative imports find files beside it first, so it
@@ -178,6 +183,7 @@ Built in:
 | `locale` | Languages, region, time zone, 12 / 24-hour clock, measurement system, temperature unit, first weekday | `expo-localization`, `useLocales` and `useCalendars`; the app's `Date` and `Intl` follow the time zone and language |
 | `storage` | The keychain's items and the app's files, browsed and edited | `expo-secure-store` and `expo-file-system` (File/Directory and legacy). Actions `setSecureItem`, `deleteSecureItem`, `writeFile`, `readFile`, `deleteFile`, `clear` |
 | `permissions` | Each permission the app's packages ask for: not asked / granted / denied | Every module's permission checks and prompts. Actions `reset`, `grantAll` |
+| `keyboard` | Show on focus (off is a hardware keyboard), suggestions, Android number row, typing speed; the focused field and keyboard; Type and Dismiss | The on-screen keyboard over the app when a field focuses: iOS 26 or Gboard, light and dark, portrait and landscape; the computer's keys light the matching key. React Native's `Keyboard` events (iOS `Will`/`Did`, Android `Did`), `dismiss`, `isVisible`, `metrics`, `KeyboardAvoidingView`, ScrollView `keyboardShouldPersistTaps`, `react-native-keyboard-controller`. Actions `type {text, speed?}`, `dismiss`, `press {key}` |
 
 ## Configuration
 
