@@ -32,10 +32,17 @@
       "react-dom/*": [
         "./node_modules/@types/react-dom/*"
       ],
+      "react-native": [
+        "./node_modules/react-native/types_generated/index.d.ts",
+        "./node_modules/react-native/types/index.d.ts"
+      ],
       "*": [
         "./node_modules/*",
         "./node_modules/@types/*",
         "../../examples/expo-modules/node_modules/*"
+      ],
+      "semver": [
+        "./node_modules/@types/semver"
       ]
     }
   },
