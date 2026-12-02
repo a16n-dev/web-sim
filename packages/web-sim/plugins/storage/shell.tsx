@@ -1,6 +1,6 @@
 import { HardDrive, Lock, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
-import { app } from 'web-sim/runtime'
+import { app, getHost } from 'web-sim/runtime'
 import {
   Button,
   CodeBlock,
@@ -92,7 +92,12 @@ function Preview({ path }: { path: string }) {
   }
   const data = readFile(path)
   const mime = mimeType(path)
-  const modified = new Date(node(path)?.modified ?? 0).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+  const timeZone = getHost().plugins.get('locale')?.timeZone
+  const modified = new Date(node(path)?.modified ?? 0).toLocaleString('en-US', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    ...(typeof timeZone === 'string' ? { timeZone } : {}),
+  })
   const text = mime.startsWith('image/') ? null : asText(data)
   return (
     <Field label={nameOf(path)} value={`${bytes(data.length)} · ${modified}`}>

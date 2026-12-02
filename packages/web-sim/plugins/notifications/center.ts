@@ -11,6 +11,8 @@ const MAX_DELAY_MS = 2 ** 31 - 1
 
 type Context = PluginContext<NotificationsState>
 
+const CALENDAR_TRIGGERS = ['daily', 'weekly', 'monthly', 'yearly', 'calendar']
+
 /**
  * The phone's delivery of notifications, in the shell: a timer for each scheduled request in the state (so a request
  * scheduled before an app reload still fires, and one scheduled before a shell reload is re-armed), the app's
@@ -29,6 +31,8 @@ export class NotificationCenter {
   start(): () => void {
     const removals = [
       this.context.subscribe(() => this.sync()),
+      // Calendar triggers keep the phone's wall-clock time when its time zone changes.
+      getHost().plugins.subscribe('locale', () => this.rezone()),
       this.context.on('present', (request) => void this.deliver(clone(request as NotificationRequest))),
       this.context.on('handled', (payload) => {
         const { id, behavior } = payload as { id: string; behavior: Json }
@@ -49,6 +53,21 @@ export class NotificationCenter {
     this.pending.forEach((resolve) => resolve(null))
     this.pending.clear()
     this.context.set({ lastResponse: null })
+  }
+
+  private rezone(): void {
+    const { scheduled } = this.context.state()
+    const now = Date.now()
+    const moved = scheduled.map((item) => {
+      if (!CALENDAR_TRIGGERS.includes(String(item.request.trigger?.type))) {
+        return item
+      }
+      const next = nextDate(item.request.trigger!, now)
+      return next === null || next === item.next ? item : { ...item, next }
+    })
+    if (moved.some((item, index) => item !== scheduled[index])) {
+      this.context.set({ scheduled: moved })
+    }
   }
 
   /** Arms a timer for each scheduled request, and drops the timers of those cancelled. */
