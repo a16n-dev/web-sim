@@ -1,11 +1,18 @@
-
-
 /**
  * Scrolls the app's lists by dragging, as a finger does on a phone. Browsers only scroll with a wheel or trackpad,
  * so without this a drag over a list does nothing, or presses whatever it started on. It also answers the made-up
  * pointer events a script sends, so a swipe from `web-sim` scrolls too.
  *
  * Only vertical drags scroll. A horizontal drag is left to the app, for swipeable rows and pagers.
+ *
+ * On iOS a list goes past its ends as UIScrollView does: it pulls with growing resistance, a fling carries into the
+ * edge and bounces, and it springs back when let go. While it is past an end, `onScroll` reports the offset iOS
+ * would, below zero or past the end of the content. A RefreshControl refreshes when pulled far enough, and holds its
+ * spinner open while `refreshing`. Android stops at the ends.
+ *
+ * The overscroll is drawn as space before or after the content (the scroll view's `::before` and `::after`), not
+ * by moving the content, which would change how far the browser lets the element scroll. The refresh spinner is
+ * that space's background.
  */
 
 /** How far a press moves before it counts as a drag, as a finger's tap tolerates. */
@@ -15,6 +22,16 @@ const VELOCITY_WINDOW_MS = 100
 /** Per millisecond, how much of its speed a fling keeps, which is close to iOS's normal deceleration. */
 const FLING_DECAY_PER_MS = 0.998
 const FLING_MIN_SPEED = 0.02
+/** UIScrollView's rubber band: past an end, the content moves this much of the way the finger does, less the further it goes. */
+const RUBBER_BAND = 0.55
+/** The spring that brings an overscrolled list back, critically damped: per millisecond, settled in about 400ms. */
+const SPRING_OMEGA = 0.012
+/** How far past the top a RefreshControl is pulled before it refreshes, in points the content has moved. */
+const REFRESH_PULL = 90
+/** The space a refreshing RefreshControl holds open above the content. */
+const REFRESH_HEIGHT = 60
+/** After a pull starts a refresh, how long the space stays open for the app to set `refreshing`, as React Native allows a render. */
+const REFRESH_PENDING_MS = 300
 
 type Drag = {
   pointerId: number
@@ -23,8 +40,31 @@ type Drag = {
   startY: number
   scroller: HTMLElement | null
   anchorY: number
-  anchorTop: number
+  /** The unbanded position the drag started from: where the list would be with no resistance. */
+  anchorRaw: number
+  /** The top end of the drag's rubber band, fixed for the drag so a refresh starting under the finger doesn't jump. */
+  low: number
   samples: { t: number; y: number }[]
+}
+
+/** What a scroll view has beyond the browser's own scrolling: the space drawn past its ends, and its RefreshControl. */
+type Scroller = {
+  padTop: number
+  padBottom: number
+  animation: number
+  /** `pulling` shows the spinner's ticks as the list is pulled, `refreshing` spins it, `ending` hides it as the space closes. */
+  refresh: 'pulling' | 'refreshing' | 'ending'
+  /** Until when a refresh started by a pull holds its space open without `refreshing` set. */
+  pendingUntil: number
+  image: string
+}
+
+declare global {
+  interface HTMLElement {
+    /** The space drawn before and after a scroll view's content, which its `onScroll` leaves out (overrides/react-native-web). */
+    __webSimPadTop?: number
+    __webSimPadBottom?: number
+  }
 }
 
 export function enableDragScroll(document: Document): () => void {
@@ -32,16 +72,177 @@ export function enableDragScroll(document: Document): () => void {
   if (view === null) {
     return () => undefined
   }
-  let drag: Drag | null = null
-  let fling = 0
+  const style = document.createElement('style')
+  style.textContent = `
+[data-web-sim-overscroll] { overflow-anchor: none; }
+[data-web-sim-overscroll]::before, [data-web-sim-overscroll]::after { content: ''; display: block; flex-shrink: 0; pointer-events: none; }
+[data-web-sim-overscroll]::before { height: var(--web-sim-pad-top, 0px); background: var(--web-sim-refresh-image, none) center / auto no-repeat; }
+[data-web-sim-overscroll]::after { height: var(--web-sim-pad-bottom, 0px); }`
+  document.head.append(style)
 
-  const stopFling = () => {
-    view.cancelAnimationFrame(fling)
-    fling = 0
+  const scrollers = new WeakMap<HTMLElement, Scroller>()
+  const stateOf = (scroller: HTMLElement): Scroller => {
+    let state = scrollers.get(scroller)
+    if (state === undefined) {
+      state = { padTop: 0, padBottom: 0, animation: 0, refresh: 'pulling', pendingUntil: 0, image: '' }
+      scrollers.set(scroller, state)
+    }
+    return state
+  }
+  const isIos = () => document.documentElement.dataset.webSimPlatform === 'ios'
+  let drag: Drag | null = null
+  /** Lists a finger stopped mid-animation, which carry on settling if the finger lets go without dragging them. */
+  let held: HTMLElement[] = []
+
+  /** The RefreshControl around a scroll view, which react-native-web renders as its parent. */
+  const refreshControl = (scroller: HTMLElement): HTMLElement | null => {
+    const parent = scroller.parentElement
+    return isIos() && parent?.dataset.webSimRefresh === 'enabled' ? parent : null
+  }
+  const refreshHeld = (scroller: HTMLElement): boolean => {
+    const control = refreshControl(scroller)
+    return control !== null && (control.dataset.webSimRefreshing === 'true' || view.performance.now() < stateOf(scroller).pendingUntil)
+  }
+
+  /** How far the list goes each way at rest, as iOS's content offset: below zero while a refresh holds space above it. */
+  const bounds = (scroller: HTMLElement) => {
+    const state = stateOf(scroller)
+    const content = scroller.scrollHeight - state.padTop - state.padBottom
+    return { low: refreshHeld(scroller) ? -REFRESH_HEIGHT : 0, high: Math.max(0, content - scroller.clientHeight) }
+  }
+  const bounces = (scroller: HTMLElement): boolean => {
+    if (!isIos()) {
+      return false
+    }
+    const mode = scroller.dataset.webSimBounce
+    return mode === 'content' ? bounds(scroller).high > 0 || refreshControl(scroller) !== null : mode !== 'none'
+  }
+  /** Where the list is, as iOS's content offset. */
+  const positionOf = (scroller: HTMLElement) => scroller.scrollTop - stateOf(scroller).padTop
+
+  const moveTo = (scroller: HTMLElement, y: number) => {
+    const state = stateOf(scroller)
+    const { high } = bounds(scroller)
+    const inset = refreshHeld(scroller) ? REFRESH_HEIGHT : 0
+    const padTop = Math.max(inset, -y, 0)
+    const padBottom = Math.max(0, y - high)
+    if (padTop !== state.padTop || padBottom !== state.padBottom) {
+      state.padTop = padTop
+      state.padBottom = padBottom
+      scroller.__webSimPadTop = padTop
+      scroller.__webSimPadBottom = padBottom
+      scroller.style.setProperty('--web-sim-pad-top', `${padTop}px`)
+      scroller.style.setProperty('--web-sim-pad-bottom', `${padBottom}px`)
+    }
+    if (padTop === 0 && state.refresh === 'ending') {
+      state.refresh = 'pulling'
+    }
+    showSpinner(scroller, state)
+    if (padTop > 0 || padBottom > 0) {
+      scroller.dataset.webSimOverscroll = ''
+    } else {
+      delete scroller.dataset.webSimOverscroll
+    }
+    const before = scroller.scrollTop
+    scroller.scrollTop = y + padTop
+    // Moving into the space past an end leaves scrollTop alone, so the browser sends no scroll event of its own.
+    if (scroller.scrollTop === before) {
+      scroller.dispatchEvent(new view.Event('scroll'))
+    }
+  }
+
+  const showSpinner = (scroller: HTMLElement, state: Scroller) => {
+    const control = refreshControl(scroller)
+    let image = ''
+    if (control !== null && state.padTop > 0 && state.refresh !== 'ending') {
+      const color = control.dataset.webSimRefreshTint || 'rgb(142, 142, 147)'
+      const title = control.dataset.webSimRefreshTitle
+      const titleColor = control.dataset.webSimRefreshTitleColor || color
+      const spinning = state.refresh === 'refreshing'
+      const ticks = spinning ? 8 : Math.ceil(8 * Math.min(1, state.padTop / REFRESH_PULL))
+      image = ticks === 0 ? '' : spinnerImage(color, ticks, spinning, title, titleColor)
+    }
+    if (image !== state.image) {
+      state.image = image
+      if (image === '') {
+        scroller.style.removeProperty('--web-sim-refresh-image')
+      } else {
+        scroller.style.setProperty('--web-sim-refresh-image', image)
+      }
+    }
+  }
+
+  const stop = (scroller: HTMLElement) => {
+    const state = stateOf(scroller)
+    view.cancelAnimationFrame(state.animation)
+    state.animation = 0
+  }
+
+  /**
+   * Moves a list on from where it is at a speed (points per millisecond): a fling that slows inside the content, and a
+   * spring past an end, which a fling runs into and bounces off, and which brings a list let go past an end back.
+   */
+  const animate = (scroller: HTMLElement, speed: number, target?: number) => {
+    stop(scroller)
+    const state = stateOf(scroller)
+    let y = positionOf(scroller)
+    let v = speed
+    let previous = view.performance.now()
+    const step = (now: number) => {
+      const elapsed = Math.min(now - previous, 64)
+      previous = now
+      const { low, high } = bounds(scroller)
+      const bouncy = bounces(scroller)
+      let settled = false
+      for (let t = 0; t < elapsed && !settled; t += 1) {
+        const dt = Math.min(1, elapsed - t)
+        if (target !== undefined || y < low || y > high) {
+          const edge = target ?? (y < low ? low : high)
+          if (!bouncy && target === undefined) {
+            y = edge
+            settled = true
+            break
+          }
+          v += (-SPRING_OMEGA * SPRING_OMEGA * (y - edge) - 2 * SPRING_OMEGA * v) * dt
+          const next = y + v * dt
+          // A spring that brings the list back stops at the end, not past it.
+          if ((target === undefined && Math.sign(next - edge) !== Math.sign(y - edge)) || (Math.abs(next - edge) < 0.5 && Math.abs(v) < 0.02)) {
+            y = edge
+            settled = true
+          } else {
+            y = next
+          }
+        } else {
+          v *= FLING_DECAY_PER_MS ** dt
+          y += v * dt
+          if (!bouncy && (y < low || y > high)) {
+            y = Math.max(low, Math.min(high, y))
+            settled = true
+          } else if (y >= low && y <= high && Math.abs(v) < FLING_MIN_SPEED) {
+            settled = true
+          }
+        }
+      }
+      markUserScrolling(view)
+      moveTo(scroller, y)
+      state.animation = settled ? 0 : view.requestAnimationFrame(step)
+    }
+    state.animation = view.requestAnimationFrame(step)
+  }
+
+  /** Lets a list that is past its ends, or holding a refresh it no longer has, settle back. */
+  const settle = (scroller: HTMLElement) => {
+    if (drag?.scroller === scroller || stateOf(scroller).animation !== 0) {
+      return
+    }
+    const { low, high } = bounds(scroller)
+    const y = positionOf(scroller)
+    if (y < low || y > high || stateOf(scroller).padTop > Math.max(0, -y)) {
+      animate(scroller, 0)
+    }
   }
 
   const onDown = (event: PointerEvent) => {
-    stopFling()
     if (!event.isPrimary || event.button !== 0 || !(event.target instanceof view.Element)) {
       return
     }
@@ -52,8 +253,17 @@ export function enableDragScroll(document: Document): () => void {
       startY: event.clientY,
       scroller: null,
       anchorY: 0,
-      anchorTop: 0,
+      anchorRaw: 0,
+      low: 0,
       samples: [],
+    }
+    // A finger on a moving list stops it.
+    held = []
+    for (let element: Element | null = event.target; element !== null; element = element.parentElement) {
+      if (element instanceof view.HTMLElement && scrollers.get(element)?.animation) {
+        stop(element)
+        held.push(element)
+      }
     }
   }
 
@@ -67,16 +277,23 @@ export function enableDragScroll(document: Document): () => void {
       if (Math.hypot(dx, dy) < DRAG_SLOP) {
         return
       }
-      const scroller = Math.abs(dy) > Math.abs(dx) ? verticalScroller(drag.target) : null
+      const scroller = Math.abs(dy) > Math.abs(dx) ? verticalScroller(drag.target, scrollers) : null
       if (scroller === null) {
         drag = null
         return
+      }
+      stop(scroller)
+      const state = stateOf(scroller)
+      if (state.refresh === 'ending') {
+        state.refresh = 'pulling'
       }
       drag.scroller = scroller
       // The list follows the finger from where it crossed the slop, not from this move, which can be far past it:
       // a replayed swipe's first move is one recorded sample, often 100 pt or more from the start.
       drag.anchorY = drag.startY + Math.sign(dy) * DRAG_SLOP
-      drag.anchorTop = scroller.scrollTop
+      const { low, high } = bounds(scroller)
+      drag.low = low
+      drag.anchorRaw = unband(positionOf(scroller), low, high, scroller.clientHeight)
       document.getSelection()?.removeAllRanges()
       document.documentElement.style.userSelect = 'none'
       // The list takes the touch from the press it started as, even at its top or bottom where it can't move (a
@@ -84,8 +301,13 @@ export function enableDragScroll(document: Document): () => void {
       // when a scroll view around it scrolls.
       scroller.dispatchEvent(new view.Event('scroll'))
     }
+    const scroller = drag.scroller
+    const { high } = bounds(scroller)
+    const raw = drag.anchorRaw - (event.clientY - drag.anchorY)
+    const y = bounces(scroller) ? band(raw, drag.low, high, scroller.clientHeight) : Math.max(drag.low, Math.min(high, raw))
     markUserScrolling(view)
-    drag.scroller.scrollTop = drag.anchorTop - (event.clientY - drag.anchorY)
+    moveTo(scroller, y)
+    pullToRefresh(scroller, y)
     const now = event.timeStamp
     drag.samples.push({ t: now, y: event.clientY })
     while (drag.samples.length > 2 && now - drag.samples[0].t > VELOCITY_WINDOW_MS) {
@@ -93,7 +315,64 @@ export function enableDragScroll(document: Document): () => void {
     }
   }
 
+  /** A RefreshControl pulled far enough refreshes while the finger is still down, as UIRefreshControl does. */
+  const pullToRefresh = (scroller: HTMLElement, y: number) => {
+    const control = refreshControl(scroller)
+    const state = stateOf(scroller)
+    if (control === null || state.refresh !== 'pulling' || control.dataset.webSimRefreshing === 'true' || -y < REFRESH_PULL) {
+      return
+    }
+    state.refresh = 'refreshing'
+    state.pendingUntil = view.performance.now() + REFRESH_PENDING_MS
+    // If the app doesn't set `refreshing`, the space closes once the wait is over.
+    view.setTimeout(() => {
+      if (control.dataset.webSimRefreshing !== 'true') {
+        endRefresh(scroller)
+      }
+    }, REFRESH_PENDING_MS + 16)
+    showSpinner(scroller, state)
+    control.dispatchEvent(new view.CustomEvent('websimrefresh'))
+  }
+
+  const endRefresh = (scroller: HTMLElement) => {
+    const state = stateOf(scroller)
+    state.pendingUntil = 0
+    if (state.refresh === 'refreshing') {
+      state.refresh = state.padTop > 0 ? 'ending' : 'pulling'
+      showSpinner(scroller, state)
+    }
+    settle(scroller)
+  }
+
+  /** The RefreshControl override says when `refreshing` changes, from a pull or from the app. */
+  const onRefreshing = (event: Event) => {
+    const control = event.target
+    const scroller = control instanceof view.HTMLElement ? control.firstElementChild : null
+    if (!(scroller instanceof view.HTMLElement) || refreshControl(scroller) === null) {
+      return
+    }
+    const state = stateOf(scroller)
+    if (control instanceof view.HTMLElement && control.dataset.webSimRefreshing === 'true') {
+      state.refresh = 'refreshing'
+      // Set by the app rather than a pull, the spinner shows if the list is at its top.
+      if (drag?.scroller !== scroller && state.animation === 0 && positionOf(scroller) <= 0) {
+        animate(scroller, 0, -REFRESH_HEIGHT)
+      } else {
+        showSpinner(scroller, state)
+      }
+    } else {
+      endRefresh(scroller)
+    }
+  }
+
   const onUp = (event: PointerEvent) => {
+    const stopped = held
+    held = []
+    for (const scroller of stopped) {
+      if (scroller !== drag?.scroller) {
+        settle(scroller)
+      }
+    }
     if (drag === null || event.pointerId !== drag.pointerId) {
       return
     }
@@ -105,28 +384,14 @@ export function enableDragScroll(document: Document): () => void {
     document.documentElement.style.userSelect = ''
     const first = samples[0]
     const last = samples.at(-1)
-    if (event.type === 'pointerup' && first !== undefined && last !== undefined && last.t > first.t) {
-      startFling(scroller, -(last.y - first.y) / (last.t - first.t))
+    const { low, high } = bounds(scroller)
+    const y = positionOf(scroller)
+    if (y < low || y > high) {
+      // Let go past an end, the list springs back.
+      animate(scroller, 0)
+    } else if (event.type === 'pointerup' && first !== undefined && last !== undefined && last.t > first.t) {
+      animate(scroller, -(last.y - first.y) / (last.t - first.t))
     }
-  }
-
-  const startFling = (scroller: HTMLElement, startSpeed: number) => {
-    let speed = startSpeed
-    let previous = view.performance.now()
-    // Kept apart from scrollTop, which rounds to whole pixels and would swallow a slow fling's small steps.
-    let position = scroller.scrollTop
-    const end = scroller.scrollHeight - scroller.clientHeight
-    const step = (now: number) => {
-      const elapsed = now - previous
-      previous = now
-      speed *= FLING_DECAY_PER_MS ** elapsed
-      position = Math.max(0, Math.min(end, position + speed * elapsed))
-      markUserScrolling(view)
-      scroller.scrollTop = position
-      const atEdge = position === 0 || position === end
-      fling = Math.abs(speed) < FLING_MIN_SPEED || atEdge ? 0 : view.requestAnimationFrame(step)
-    }
-    fling = view.requestAnimationFrame(step)
   }
 
   // Dragging an image starts the browser's own drag and drop, which cancels the pointer partway through.
@@ -141,33 +406,91 @@ export function enableDragScroll(document: Document): () => void {
   document.addEventListener('pointercancel', onUp, options)
   document.addEventListener('dragstart', onDragStart, { capture: true })
   document.addEventListener('wheel', onWheel, options)
+  document.addEventListener('websimrefreshing', onRefreshing, { capture: true })
   return () => {
     document.removeEventListener('wheel', onWheel, options)
-    stopFling()
     document.removeEventListener('pointerdown', onDown, options)
     document.removeEventListener('pointermove', onMove, options)
     document.removeEventListener('pointerup', onUp, options)
     document.removeEventListener('pointercancel', onUp, options)
     document.removeEventListener('dragstart', onDragStart, { capture: true })
+    document.removeEventListener('websimrefreshing', onRefreshing, { capture: true })
+    style.remove()
   }
+}
+
+/** UIScrollView's resistance: `distance` past an end moves the content this far, never as far as `size`. */
+function rubberBand(distance: number, size: number): number {
+  return (1 - 1 / ((distance * RUBBER_BAND) / size + 1)) * size
+}
+
+function unrubberBand(moved: number, size: number): number {
+  return (size / RUBBER_BAND) * (1 / (1 - Math.min(moved, size * 0.99) / size) - 1)
+}
+
+/** Where a list is with the finger at `raw`, past an end by less than the finger is. */
+function band(raw: number, low: number, high: number, size: number): number {
+  if (raw < low) {
+    return low - rubberBand(low - raw, size)
+  }
+  if (raw > high) {
+    return high + rubberBand(raw - high, size)
+  }
+  return raw
+}
+
+function unband(y: number, low: number, high: number, size: number): number {
+  if (y < low) {
+    return low - unrubberBand(low - y, size)
+  }
+  if (y > high) {
+    return high + unrubberBand(y - high, size)
+  }
+  return y
 }
 
 /**
  * The list a vertical drag moves: the nearest one with more to show, or else the nearest scroll view at all, which
  * on a phone bounces under the finger even when its content fits.
  */
-function verticalScroller(start: Element): HTMLElement | null {
+function verticalScroller(start: Element, scrollers: WeakMap<HTMLElement, Scroller>): HTMLElement | null {
   const view = start.ownerDocument.defaultView
   let fits: HTMLElement | null = null
   for (let element: Element | null = start; element !== null && view !== null; element = element.parentElement) {
     if (element instanceof view.HTMLElement && /(auto|scroll)/.test(view.getComputedStyle(element).overflowY)) {
-      if (element.scrollHeight > element.clientHeight) {
+      const state = scrollers.get(element)
+      const pads = state === undefined ? 0 : state.padTop + state.padBottom
+      if (element.scrollHeight - pads > element.clientHeight) {
         return element
       }
       fits ??= element
     }
   }
   return fits
+}
+
+/**
+ * iOS's activity indicator as an image: eight ticks round a circle, drawn one by one from the top as a list is
+ * pulled, then turning.
+ */
+function spinnerImage(color: string, ticks: number, spinning: boolean, title: string | undefined, titleColor: string): string {
+  const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+  const lines = Array.from({ length: ticks }, (_, i) => {
+    const opacity = spinning ? 1 - i * 0.11 : 1
+    // Spinning, the brightest tick leads clockwise and the rest trail behind it.
+    const angle = spinning ? -i * 45 : i * 45
+    return `<line x1='14' y1='5' x2='14' y2='9.5' stroke='${escape(color)}' stroke-width='2.4' stroke-linecap='round' opacity='${opacity.toFixed(2)}' transform='rotate(${angle} 14 14)'/>`
+  }).join('')
+  const turn = spinning
+    ? `<animateTransform attributeName='transform' type='rotate' calcMode='discrete' dur='0.8s' repeatCount='indefinite' values='${Array.from({ length: 8 }, (_, i) => `${i * 45} 14 14`).join(';')}'/>`
+    : ''
+  const height = title ? 50 : 28
+  const width = title ? 240 : 28
+  const label = title
+    ? `<text x='${width / 2}' y='45' text-anchor='middle' font-family='-apple-system, system-ui, sans-serif' font-size='13' fill='${escape(titleColor)}'>${escape(title)}</text>`
+    : ''
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='${width}' height='${height}'><g transform='translate(${width / 2 - 14} 0)'><g>${lines}${turn}</g></g>${label}</svg>`
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`
 }
 
 /** How long a mark lasts, which covers the scroll events a browser sends just after the last movement. */
