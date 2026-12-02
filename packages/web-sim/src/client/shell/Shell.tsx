@@ -413,7 +413,7 @@ function DevicePicker({ devices, value, onChange }: { devices: Device[]; value: 
     ['Android', devices.filter((device) => device.platform === 'android')],
   ]
   return (
-    <select className="ws-select" value={value} onChange={(event) => onChange(event.target.value)} aria-label="Device" data-tooltip="Device">
+    <select className="ws-select" value={value} onChange={(event) => onChange(event.target.value)} aria-label="Device">
       {groups
         .filter(([, members]) => members.length > 0)
         .map(([label, members]) => (
