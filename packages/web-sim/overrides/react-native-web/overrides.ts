@@ -23,8 +23,11 @@ function clampOpacity(prop: string, value: string): string {
 export default defineOverrides('react-native-web', [
   {
     versions: '>=0.19 <0.22',
-    note: 'system font, press timing, scrolling cancels a press, opacity, layout event target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
-    files: { 'dist/exports/RefreshControl/index.js': './RefreshControl.tsx' },
+    note: 'system font, press timing, scrolling cancels a press, opacity, layout events when a view moves or mounts at zero size, and their target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
+    files: {
+      'dist/exports/RefreshControl/index.js': './RefreshControl.tsx',
+      'dist/modules/useElementLayout/index.js': './useElementLayout.ts',
+    },
     patch: [
       {
         file: /^dist\/(cjs\/)?exports\/StyleSheet\/compiler\/createReactDOMStyle\.js$/,
@@ -96,9 +99,10 @@ export default defineOverrides('react-native-web', [
               'return e.target.scrollHeight - (e.target.__webSimPadTop || 0) - (e.target.__webSimPadBottom || 0);',
             ),
       },
-      // React Native gives layout events the view as `target`; react-native-web only sets `nativeEvent.target`.
+      // React Native gives layout events the view as `target`; react-native-web only sets `nativeEvent.target`. The
+      // module build is replaced outright (useElementLayout.ts); this is for the CommonJS one.
       {
-        file: /^dist\/(cjs\/)?modules\/useElementLayout\/index\.js$/,
+        file: /^dist\/cjs\/modules\/useElementLayout\/index\.js$/,
         replace: (source) =>
           source.replace(
             'onLayout(event);',
