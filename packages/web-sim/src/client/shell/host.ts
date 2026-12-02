@@ -11,6 +11,7 @@ import type {
   StatusBarStyle,
 } from '../../runtime/index.ts'
 import type { Appearance, Device, Orientation } from '../../devices/types.ts'
+import { NotificationCenter } from './notifications.ts'
 
 const STORAGE_KEY = 'web-sim:state'
 
@@ -50,10 +51,22 @@ export class HostStore implements SimHost {
 
   readonly devices: Device[]
   readonly app: AppInfo
+  readonly notificationCenter: NotificationCenter
 
   constructor(devices: Device[], defaultDeviceId: string, app: AppInfo) {
     this.devices = devices
     this.app = app
+    this.notificationCenter = new NotificationCenter({
+      notify: (notification) => this.notify(notification),
+      // Android asks for the permission from Android 13 (API 33); before it, notifications are on from install.
+      allowed: () => {
+        const status = this.getPermission('notifications')
+        const { platform, osVersion } = this.state.device
+        return status === 'granted' || (platform === 'android' && Number(osVersion) < 33 && status !== 'denied')
+      },
+      platform: () => this.state.device.platform,
+      badgeKey: `web-sim:expo-notifications:${this.app.slug}:badge`,
+    })
     this.ui = {
       dialogs: [],
       splash: { visible: false, fadeMs: 0 },
@@ -103,6 +116,7 @@ export class HostStore implements SimHost {
     this.ui.notifications.forEach((queued) => queued.resolve(false))
     this.statusBar = { style: 'auto', hidden: false }
     this.splashPrevented = false
+    this.notificationCenter.startRun()
     this.setUi({
       dialogs: [],
       notifications: [],
@@ -124,6 +138,8 @@ export class HostStore implements SimHost {
   setNavigationBar = (update: { style?: StatusBarStyle; hidden?: boolean }): void => {
     this.setUi({ navigationBar: { ...this.ui.navigationBar, ...update } })
   }
+
+  getNavigationBar = (): { style: StatusBarStyle; hidden: boolean } => this.ui.navigationBar
 
   showDialog = (dialog: Dialog): Promise<DialogResult> =>
     new Promise((resolve) => {

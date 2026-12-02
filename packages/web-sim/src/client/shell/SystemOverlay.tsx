@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { Appearance, Device, DialogButton, DialogResult, Platform } from '../../runtime/index.ts'
 import type { HostStore, QueuedDialog, QueuedNotification, SystemUi } from './host.ts'
 import { permissionPrompt, type PromptButton } from './permissionCopy.ts'
+import { SystemSheet } from './SystemSheets.tsx'
 
 /**
  * The system UI an OS draws over apps: the splash screen, alerts, action sheets, permission prompts, biometric
@@ -124,6 +125,10 @@ function DialogView({
       return <ActionSheet platform={platform} title={dialog.title} message={dialog.message} buttons={dialog.buttons} respond={respond} />
     case 'biometric':
       return <Biometric platform={platform} app={app} reason={dialog.reason} cancelLabel={dialog.cancelLabel} respond={respond} />
+    case 'store-review':
+    case 'share':
+    case 'compose':
+      return <SystemSheet dialog={dialog} platform={platform} respond={respond} />
   }
 }
 
