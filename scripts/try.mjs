@@ -25,6 +25,7 @@ const app = () => page.frames().find((f) => f !== page.mainFrame())
 for (const step of JSON.parse(stepsJson)) {
   if (step.wait) await page.waitForTimeout(step.wait)
   if (step.app) { await app().locator(`[data-testid="${step.app.slice(1)}"]`).first().click(); await page.waitForTimeout(400) }
+  if (step.tap) { await app().getByText(step.tap, { exact: true }).first().click(); await page.waitForTimeout(500) }
   if (step.shell) { await page.getByText(step.shell, { exact: true }).first().click(); await page.waitForTimeout(400) }
   if (step.shot) await page.screenshot({ path: `${SP}/${step.shot}.png`, clip: { x: 350, y: 52, width: 500, height: 948 } })
   if (step.page) await page.screenshot({ path: `${SP}/${step.page}.png` })

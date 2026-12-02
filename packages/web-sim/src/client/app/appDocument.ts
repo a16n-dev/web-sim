@@ -1,4 +1,5 @@
 import { getState, subscribe } from '../../runtime/index.ts'
+import rnwHash from 'react-native-web/dist/exports/StyleSheet/compiler/hash'
 import { ANDROID_FONTS, installFonts } from './fonts.ts'
 
 /**
@@ -16,6 +17,17 @@ if (device.platform === 'android') {
   document.head.append(fonts)
 }
 
+/** react-native-web's class for a style value, as its compiler names it in development. */
+const rnwClass = (property: string, value: string) => `r-${property}-${rnwHash(property + value)}`
+
+/**
+ * Yoga measures a row's children against the width the row has, so text in a non-shrinking child wraps at the
+ * screen's edge. CSS sizes a flex item at its longest unwrapped line, so the same child overflows the row, and a
+ * centred row pushes it off the screen's left edge. `fit-content` is Yoga's measure: as wide as the content, at most
+ * the space there is. `:where` keeps it below any width the app sets.
+ */
+const rows = [rnwClass('flexDirection', 'row'), rnwClass('flexDirection', 'row-reverse')].map((name) => `.${name}`).join(', ')
+
 const style = document.createElement('style')
 style.textContent = `
 html, body, #root { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
@@ -23,6 +35,7 @@ body { font-family: var(--web-sim-system-font); -webkit-font-smoothing: antialia
 #root { display: flex; flex-direction: column; }
 ::-webkit-scrollbar { display: none; }
 * { scrollbar-width: none; }
+:where(${rows}) > :where(*) { width: fit-content; }
 `
 document.head.append(style)
 installFonts(device.platform)
