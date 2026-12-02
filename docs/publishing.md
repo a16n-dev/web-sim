@@ -27,50 +27,22 @@ cd path/to/app && pnpm dlx /tmp/web-sim/a16n-web-sim-0.1.0.tgz dev
 
 `pnpm dlx` caches by tarball path, so give each new tarball its own name (or clear `~/Library/Caches/pnpm/dlx`).
 
-## Proposed release flow
+## Release flow
 
-Publish on every push to `main` that touches `packages/web-sim`, as `0.1.<run number>` on the `latest` tag.
+`.github/workflows/publish.yml` publishes on every push to `main` that touches `packages/web-sim`, as `0.1.<run number>` on the `latest` tag.
 Nothing to remember, and `pnpm dlx` picks it up within a day (pnpm's `dlx-cache-max-age`; `pnpm dlx
 --config.dlx-cache-max-age=0 @a16n/web-sim dev` gets it at once). Pushing main is already a deliberate step here, so
 it doubles as the release.
 
 It uses npm's trusted publishing (GitHub's OIDC token), so there's no npm token to store as a secret.
 
-One-time setup, by Alex:
+Set up once (done for 0.1.0):
 
 1. Publish the first version by hand, since npm sets up trusted publishing on a package that exists:
    `cd packages/web-sim && npm publish --access public` (signed in as an owner of `@a16n`).
 2. On npmjs.com, the package's Settings, Trusted publishing: GitHub Actions, repository `a16n-dev/web-sim`, workflow
    `publish.yml`.
-3. Add the workflow below.
-
-```yaml
-# .github/workflows/publish.yml
-name: Publish
-on:
-  push:
-    branches: [main]
-    paths: [packages/web-sim/**]
-permissions:
-  contents: read
-  id-token: write
-jobs:
-  publish:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          registry-url: https://registry.npmjs.org
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: npm version --no-git-tag-version 0.1.${{ github.run_number }}
-        working-directory: packages/web-sim
-      - run: npm publish --provenance --access public
-        working-directory: packages/web-sim
-```
+3. Add `.github/workflows/publish.yml`.
 
 If teammates should get changes more deliberately later, the same workflow can publish to a `next` tag instead, with
 `latest` moved by hand (`npm dist-tag add @a16n/web-sim@<version> latest`).

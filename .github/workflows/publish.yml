@@ -1,0 +1,28 @@
+# Publishes @a16n/web-sim as 0.1.<run number> on every push to main that changes it. npm trusts this workflow
+# (trusted publishing), so there's no token. See docs/publishing.md.
+name: Publish
+on:
+  push:
+    branches: [main]
+    paths: [packages/web-sim/**]
+permissions:
+  contents: read
+  id-token: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@latest
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: npm version --no-git-tag-version 0.1.${{ github.run_number }}
+        working-directory: packages/web-sim
+      - run: npm publish --provenance --access public
+        working-directory: packages/web-sim
