@@ -11,11 +11,14 @@ import { ResizeHandles, SizeFields } from './Resizer.tsx'
 import { useStatusTime } from './statusTime.ts'
 import { SystemBars } from './SystemBars.tsx'
 import { HapticIndicator, SystemOverlay } from './SystemOverlay.tsx'
+import { LogButton, LogDrawer } from './LogDrawer.tsx'
 
 const PATH_KEY = 'web-sim:app-path'
 const STAGE_PADDING = 48
 const PANELS_KEY = 'web-sim:panels-open'
 const PANELS_WIDTH = 300
+const LOG_OPEN_KEY = 'web-sim:log-open'
+const LOG_HEIGHT_KEY = 'web-sim:log-height'
 
 export function Shell({ host }: { host: HostStore }) {
   const state = useSyncExternalStore(host.subscribe, host.getState)
@@ -31,6 +34,21 @@ export function Shell({ host }: { host: HostStore }) {
   const hasPanels = host.plugins.plugins.some((plugin) => plugin.Panel !== undefined)
   const [panelsOpen, setPanelsOpen] = useState(() => readFlag(PANELS_KEY, true))
   const showPanels = hasPanels && panelsOpen
+  const [logOpen, setLogOpen] = useState(() => readFlag(LOG_OPEN_KEY, false))
+  const [logHeight, setLogHeight] = useState(() => readNumber(LOG_HEIGHT_KEY, 260))
+  const toggleLog = () => {
+    setLogOpen(!logOpen)
+    writeFlag(LOG_OPEN_KEY, !logOpen)
+  }
+  const resizeLog = (height: number) => {
+    const clamped = Math.round(Math.min(window.innerHeight * 0.7, Math.max(120, height)))
+    setLogHeight(clamped)
+    try {
+      localStorage.setItem(LOG_HEIGHT_KEY, String(clamped))
+    } catch {
+      // Storage blocked.
+    }
+  }
   const frameRef = useRef<HTMLIFrameElement>(null)
   const deviceRef = useRef<HTMLDivElement>(null)
 
@@ -91,7 +109,7 @@ export function Shell({ host }: { host: HostStore }) {
 
   const layout = frameLayout(device, orientation)
   const screen = screenSize(device, orientation)
-  const fitScale = useFitScale(layout.frame, showPanels ? PANELS_WIDTH : 0)
+  const fitScale = useFitScale(layout.frame, showPanels ? PANELS_WIDTH : 0, logOpen ? logHeight : 0)
   // While a resize drag lasts the scale holds still, so the edge being dragged stays under the pointer.
   const [heldScale, setHeldScale] = useState<number | null>(null)
   const scale = heldScale ?? fitScale
@@ -140,6 +158,7 @@ export function Shell({ host }: { host: HostStore }) {
           <IconButton label="Reload app" onClick={reload}>
             <ReloadIcon />
           </IconButton>
+          <LogButton tab={host.events.tab} open={logOpen} onToggle={toggleLog} />
           {hasPanels && (
             <IconButton
               label={panelsOpen ? 'Hide panels' : 'Show panels'}
@@ -165,6 +184,7 @@ export function Shell({ host }: { host: HostStore }) {
         </div>
       </header>
       <div className="ws-body">
+      <div className="ws-stage-column">
       <main className="ws-stage">
         {/* A transform does not shrink the box it takes in the layout, so this box is the scaled size. */}
         <div className="ws-device-slot" style={{ width: layout.frame.width * scale, height: layout.frame.height * scale }}>
@@ -270,6 +290,8 @@ export function Shell({ host }: { host: HostStore }) {
         </div>
         </div>
       </main>
+      {logOpen && <LogDrawer tab={host.events.tab} height={logHeight} onResize={resizeLog} onClose={toggleLog} />}
+      </div>
       {showPanels && <PluginPanels store={host.plugins} sim={state} />}
       </div>
     </div>
@@ -280,6 +302,15 @@ function readFlag(key: string, fallback: boolean): boolean {
   try {
     const value = localStorage.getItem(key)
     return value === null ? fallback : value === 'true'
+  } catch {
+    return fallback
+  }
+}
+
+function readNumber(key: string, fallback: number): number {
+  try {
+    const value = Number(localStorage.getItem(key))
+    return Number.isFinite(value) && value > 0 ? value : fallback
   } catch {
     return fallback
   }
@@ -326,7 +357,7 @@ function usePlatformReady(platform: Platform): Platform | null {
 }
 
 /** Scales the device down to fit the stage, never up. */
-function useFitScale(frame: { width: number; height: number }, sidebar: number): number {
+function useFitScale(frame: { width: number; height: number }, sidebar: number, drawer: number): number {
   const [viewport, setViewport] = useState({ width: window.innerWidth, height: window.innerHeight })
   useLayoutEffect(() => {
     const onResize = () => setViewport({ width: window.innerWidth, height: window.innerHeight })
@@ -337,7 +368,7 @@ function useFitScale(frame: { width: number; height: number }, sidebar: number):
   return Math.min(
     1,
     (viewport.width - sidebar - STAGE_PADDING * 2) / frame.width,
-    (viewport.height - toolbar - STAGE_PADDING * 2) / frame.height,
+    (viewport.height - toolbar - drawer - STAGE_PADDING * 2) / frame.height,
   )
 }
 
