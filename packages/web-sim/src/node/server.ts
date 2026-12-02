@@ -50,6 +50,7 @@ export async function loadContext(projectRoot: string): Promise<SimContext> {
       ...(config.stub ?? []).map((name) => defineOverrides(name, [{ versions: '*', stub: true, note: 'stub in web-sim.config' }])),
     ],
   )
+  registry.devicePlatformPackages = new Set(config.devicePlatform ?? [])
   for (const plugin of plugins) {
     if (plugin.dir !== null) {
       registry.addHashedDir(plugin.dir)
@@ -57,7 +58,7 @@ export async function loadContext(projectRoot: string): Promise<SimContext> {
   }
   const devices = [...DEVICES, ...(config.devices ?? [])]
   const defaultDevice = devices.find((device) => device.id === (config.defaultDevice ?? DEFAULT_DEVICE_ID)) ?? devices[0]
-  const scope = new PlatformScope(projectRoot, defaultDevice.platform, config.resolveNativeFiles ?? true)
+  const scope = new PlatformScope(projectRoot, defaultDevice.platform, config.resolveNativeFiles ?? true, (file) => registry.seesDevicePlatform(file))
   return { project, registry, scope, plugins }
 }
 

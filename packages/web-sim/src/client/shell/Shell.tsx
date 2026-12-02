@@ -184,8 +184,11 @@ export function Shell({ host }: { host: HostStore }) {
     }
   }, [host, homeIndicatorContent])
 
-  // A transform does not shrink the box it takes in the layout, so this box is the scaled size. It renders in the
-  // stage, or in the phone's own window while it is popped out.
+  // The device is drawn at `scale` with CSS zoom, not a transform. Zoom reaches into the app's frame as its
+  // devicePixelRatio, so the app lays out and snaps its edges to real screen pixels, as Yoga rounds to the phone's
+  // pixel grid. A scale transform lays the app out at the browser's own ratio and scales the drawing: an edge lands
+  // between two screen pixels and is blended, and what scrolls behind a bar shows through as a hairline at its edge.
+  // The slot is the scaled size. It renders in the stage, or in the phone's own window while it is popped out.
   const deviceSlot = (
     <div className="ws-device-slot" style={{ width: layout.frame.width * scale, height: layout.frame.height * scale }}>
     {device.resizable !== undefined && (
@@ -204,7 +207,7 @@ export function Shell({ host }: { host: HostStore }) {
         height: layout.frame.height,
         borderRadius: layout.frame.radius,
         background: device.frame.color,
-        transform: `scale(${scale})`,
+        zoom: scale,
       }}
     >
       {layout.buttons.map((button, index) => (

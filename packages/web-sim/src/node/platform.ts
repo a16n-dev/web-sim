@@ -24,7 +24,9 @@ const DEEP_IMPORTS: Record<string, string> = {
  * The platform split. App code is resolved and run as if on the simulated device: `.ios.tsx` (or `.android.tsx`),
  * then `.native.tsx`, then `.tsx`, falling back to `.web.tsx` only when nothing else exists, and `Platform.OS` and
  * `process.env.EXPO_OS` report the device's platform. Dependencies keep their web builds and see `web`, because
- * their native branches call native modules that do not exist here.
+ * their native branches call native modules that do not exist here, unless an override's `platform: 'device'` (or
+ * the config's `devicePlatform`) says a package's branches are look and feel: then its `react-native` is the app's,
+ * and its `process.env.EXPO_OS` the device's platform, while its files still resolve as web.
  *
  * One dev server serves one platform at a time. Switching it drops every transformed app module, so the app reloads
  * with the other platform's files.
@@ -35,11 +37,23 @@ export class PlatformScope {
 
   readonly projectRoot: string
   readonly resolveNativeFiles: boolean
+  /** Whether a dependency's file sees the device's platform (`platform: 'device'` overrides, `devicePlatform`). */
+  readonly libraryOnDevice: (file: string) => boolean
 
-  constructor(projectRoot: string, initial: Platform, resolveNativeFiles: boolean) {
+  constructor(projectRoot: string, initial: Platform, resolveNativeFiles: boolean, libraryOnDevice: (file: string) => boolean = () => false) {
     this.projectRoot = projectRoot
     this.resolveNativeFiles = resolveNativeFiles
     this.platform = initial
+    this.libraryOnDevice = libraryOnDevice
+  }
+
+  /** What `react-native` resolves to for an import from `importer`. */
+  reactNativeFor(importer: string | undefined): string {
+    if (importer === undefined) {
+      return RN_LIBRARY_SHIM
+    }
+    const file = importer.split('?')[0]
+    return this.isAppSource(file) || this.libraryOnDevice(file) ? RN_APP_SHIM : RN_LIBRARY_SHIM
   }
 
   isAppSource(file: string): boolean {
@@ -86,7 +100,7 @@ export class PlatformScope {
       },
       async resolveId(source, importer, options) {
         if (source === 'react-native') {
-          return importer !== undefined && scope.isAppSource(importer.split('?')[0]) ? RN_APP_SHIM : RN_LIBRARY_SHIM
+          return scope.reactNativeFor(importer)
         }
         if (source.startsWith('react-native/') && !source.endsWith('.json')) {
           return deepImportId(source)
@@ -121,10 +135,11 @@ export class PlatformScope {
   }
 
   esbuildPlugin(): EsbuildPlugin {
+    const scope = this
     return {
       name: 'web-sim-platform',
       setup(build) {
-        build.onResolve({ filter: /^react-native$/ }, () => ({ path: RN_LIBRARY_SHIM }))
+        build.onResolve({ filter: /^react-native$/ }, ({ importer }) => ({ path: scope.reactNativeFor(importer || undefined) }))
         build.onResolve({ filter: /^react-native\/.+/ }, ({ path: source }) =>
           source.endsWith('.json') ? undefined : { path: source, namespace: 'web-sim-rn-deep' },
         )

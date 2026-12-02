@@ -3,6 +3,7 @@ import path from 'node:path'
 import { type Loader, type Plugin as EsbuildPlugin, transform } from 'esbuild'
 import type { Plugin } from 'vite'
 import { RUNTIME_ENTRY } from '../paths.ts'
+import { devicePlatformSource } from './platformPatch.ts'
 import { applyPatches, type FileOverride, type OverrideRegistry } from './registry.ts'
 
 const ORIGINAL = 'web-sim:original'
@@ -34,7 +35,13 @@ export function overridesEsbuild(registry: OverrideRegistry): EsbuildPlugin {
       }))
       build.onLoad({ filter: /[\\/]node_modules[\\/]/ }, ({ path: file }) => {
         const override = registry.overrideForFile(file)
-        return override === null ? undefined : loadOverride(file, override)
+        const loaded = override === null ? undefined : loadOverride(file, override)
+        if (!registry.seesDevicePlatform(file) || !/\.[cm]?[jt]sx?$/.test(file) || (override !== null && override.kind !== 'patch')) {
+          return loaded
+        }
+        const source = loaded?.contents ?? readFileSync(file, 'utf8')
+        const contents = devicePlatformSource(source, file)
+        return contents === source ? loaded : { contents, loader: loaderFor(file), resolveDir: path.dirname(file) }
       })
     },
   }
@@ -93,7 +100,12 @@ export function overridesPlugin(registry: OverrideRegistry): Plugin {
       const file = id.split('?')[0]
       const override = registry.overrideForFile(file)
       if (override === null) {
-        return null
+        if (!registry.seesDevicePlatform(file) || !/\.[cm]?[jt]sx?$/.test(file)) {
+          return null
+        }
+        const source = readFileSync(file, 'utf8')
+        const contents = devicePlatformSource(source, file)
+        return contents === source ? null : contents
       }
       switch (override.kind) {
         case 'replace':
@@ -101,8 +113,10 @@ export function overridesPlugin(registry: OverrideRegistry): Plugin {
           return compile(readFileSync(override.file, 'utf8'), override.file)
         case 'stub':
           return `${STUB_FACTORY}\nexport default createStub(${JSON.stringify(override.info.name)});`
-        case 'patch':
-          return applyPatches(readFileSync(file, 'utf8'), override)
+        case 'patch': {
+          const source = applyPatches(readFileSync(file, 'utf8'), override)
+          return registry.seesDevicePlatform(file) ? devicePlatformSource(source, file) : source
+        }
       }
     },
   }

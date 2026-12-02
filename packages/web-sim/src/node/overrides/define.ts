@@ -27,6 +27,17 @@ export type OverrideRule = {
   patch?: SourcePatch[]
   /** Replace the whole package with a stub where every call does nothing: for native-only modules with no web build. */
   stub?: boolean
+  /**
+   * `'device'`: the package sees the simulated device's platform, as app code does. Its `react-native` import gets a
+   * `Platform` that reports `ios` or `android` (with `Platform.select` and `Platform.Version` to match) and its
+   * `process.env.EXPO_OS` is the device's platform. It still loads its web files (`.web.js`, then plain), so no
+   * native module is reached. `{ device: [...] }` limits that to some of its files: paths from the package's root,
+   * where one ending in `/` covers a folder, or patterns over that path.
+   *
+   * For packages whose platform branches are look and feel (sizes, fonts, layout), not for ones whose
+   * `Platform.OS === 'web'` checks pick the only path that works in a browser.
+   */
+  platform?: 'device' | { device: (string | RegExp)[] }
   /** Why this override exists, shown by `web-sim doctor`. */
   note?: string
 }

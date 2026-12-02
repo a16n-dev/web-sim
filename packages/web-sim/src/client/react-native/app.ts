@@ -1,4 +1,4 @@
-import ReactNative, { PixelRatio as WebPixelRatio, StatusBar as LibraryStatusBar } from 'react-native'
+import ReactNative, { Dimensions, PixelRatio as WebPixelRatio, StatusBar as LibraryStatusBar } from 'react-native'
 import { getState } from '../../runtime/index.ts'
 
 export * from 'react-native'
@@ -31,6 +31,22 @@ export const PixelRatio = {
   get: () => device.pixelRatio,
   getPixelSizeForLayoutSize: (size: number) => Math.round(size * device.pixelRatio),
   roundToNearestPixel: (size: number) => Math.round(size * device.pixelRatio) / device.pixelRatio,
+}
+
+/**
+ * `Dimensions`' scale is the phone's pixel ratio. react-native-web reads the frame's devicePixelRatio, which is the
+ * screen's ratio times the shell's zoom. Patched in place, so react-native-web's own `useWindowDimensions` sees it.
+ */
+const libraryGet = Dimensions.get.bind(Dimensions)
+const scaled = new WeakMap<object, ReturnType<typeof Dimensions.get>>()
+Dimensions.get = (dimension) => {
+  const measured = libraryGet(dimension)
+  let result = scaled.get(measured)
+  if (result === undefined) {
+    result = { ...measured, scale: device.pixelRatio }
+    scaled.set(measured, result)
+  }
+  return result
 }
 
 /** On Android the status bar's height is a constant the app reads. */
