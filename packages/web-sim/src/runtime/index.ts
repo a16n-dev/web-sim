@@ -6,6 +6,7 @@ import type { CameraFacing, CameraFeed, CapturedPhoto } from './media.ts'
 
 export type { Appearance, Cutout, Device, DeviceHardware, Insets, Orientation, Platform } from '../devices/types.ts'
 export type { Actor, EventInput, Level, SimEvent } from '../node/events/shared.ts'
+export * from './clock.ts'
 export * from './media.ts'
 export * from './records.ts'
 export * from './timezone.ts'

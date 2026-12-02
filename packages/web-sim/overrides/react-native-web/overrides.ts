@@ -53,10 +53,10 @@ export default defineOverrides('react-native-web', [
           source
             .replace('var DEFAULT_LONG_PRESS_DELAY_MS = 450; // 500 - 50', 'var DEFAULT_LONG_PRESS_DELAY_MS = 500;')
             .replace('var DEFAULT_PRESS_DELAY_MS = 50;', 'var DEFAULT_PRESS_DELAY_MS = 0;\nvar MIN_PRESS_DURATION_MS = 130;')
-            .replace('  _activate(event) {', '  _activate(event) {\n    this._activatedAt = Date.now();')
+            .replace('  _activate(event) {', '  _activate(event) {\n    this._activatedAt = performance.now();')
             .replace(
               'var delayPressEnd = normalizeDelay(this._config.delayPressEnd);',
-              'var delayPressEnd = Math.max(normalizeDelay(this._config.delayPressEnd), MIN_PRESS_DURATION_MS - (Date.now() - this._activatedAt));',
+              'var delayPressEnd = Math.max(normalizeDelay(this._config.delayPressEnd), MIN_PRESS_DURATION_MS - (performance.now() - this._activatedAt));',
             )
             // A press the responder system took away (a list scrolling under the finger) is cancelled, as on a
             // device. react-native-web presses on the browser's click, which still comes when the pointer is let go

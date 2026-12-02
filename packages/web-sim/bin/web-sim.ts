@@ -33,6 +33,8 @@ Controlling the open simulator tab (the dev server must be running):
                      web-sim set sim device=iphone-resizable width=430 height=700
   run <plugin> <action> [json]
                    Run a plugin's action: web-sim run battery animate '{"to":0.05,"seconds":5}'
+                     web-sim run clock set '{"time":"2026-12-25T08:00"}'
+                     web-sim run clock advance '{"hours":1}'
     --port <n>       The dev server's port
 
 The event log (kept by the dev server, also after the tab closes):
