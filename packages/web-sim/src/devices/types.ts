@@ -66,6 +66,11 @@ export type Device = {
   navigation: 'home-indicator' | 'home-button' | 'gesture' | 'three-button'
   /** What the device reports about its hardware and OS build. */
   hardware?: DeviceHardware
+  /**
+   * A generic device whose screen can be resized, as Chrome's responsive mode: by dragging its edges or typing a
+   * size. `screen` is its starting size; the bounds are in portrait points.
+   */
+  resizable?: { min: { width: number; height: number }; max: { width: number; height: number } }
   /** How the drawn frame looks. */
   frame: {
     /** The bezel's width around the screen, in points. */

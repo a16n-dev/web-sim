@@ -17,7 +17,15 @@ import { PluginStore } from './plugins.ts'
 
 const STORAGE_KEY = 'web-sim:state'
 
-type Stored = { deviceId: string; orientation: Orientation; appearance: Appearance }
+type Size = { width: number; height: number }
+
+type Stored = {
+  deviceId: string
+  orientation: Orientation
+  appearance: Appearance
+  /** Resizable devices' sizes, by device id, in portrait points. */
+  sizes?: Record<string, Size>
+}
 
 export type StatusBarState = { style: StatusBarStyle; hidden: boolean }
 
@@ -51,6 +59,7 @@ export class HostStore implements SimHost {
   private statusBar: StatusBarState = { style: 'auto', hidden: false }
   private ui: SystemUi
   private nextId = 1
+  private sizes: Record<string, Size>
   private splashPrevented = false
 
   readonly devices: Device[]
@@ -83,12 +92,13 @@ export class HostStore implements SimHost {
       brightness: 0.5,
     }
     const stored = readStored()
+    this.sizes = stored?.sizes ?? {}
     const device =
       devices.find((candidate) => candidate.id === stored?.deviceId) ??
       devices.find((candidate) => candidate.id === defaultDeviceId) ??
       devices[0]
     this.state = {
-      device,
+      device: this.sized(device),
       orientation: stored?.orientation ?? 'portrait',
       appearance: stored?.appearance ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
     }
@@ -228,9 +238,36 @@ export class HostStore implements SimHost {
 
   setDevice(id: string): void {
     const device = this.devices.find((candidate) => candidate.id === id)
-    if (device !== undefined && device !== this.state.device) {
-      this.update({ device })
+    if (device !== undefined && device.id !== this.state.device.id) {
+      this.update({ device: this.sized(device) })
     }
+  }
+
+  /** A resizable device with the size it was last given. */
+  private sized(device: Device): Device {
+    const size = device.resizable === undefined ? undefined : this.sizes[device.id]
+    return size === undefined ? device : { ...device, screen: size }
+  }
+
+  /**
+   * Resizes a resizable device's screen, in portrait points, within its bounds. Other devices keep their size.
+   * Returns the size it got.
+   */
+  setScreenSize(size: Size): Size {
+    const { device } = this.state
+    if (device.resizable === undefined) {
+      return device.screen
+    }
+    const { min, max } = device.resizable
+    const clamped = {
+      width: Math.round(Math.min(max.width, Math.max(min.width, size.width))),
+      height: Math.round(Math.min(max.height, Math.max(min.height, size.height))),
+    }
+    if (clamped.width !== device.screen.width || clamped.height !== device.screen.height) {
+      this.sizes = { ...this.sizes, [device.id]: clamped }
+      this.update({ device: { ...device, screen: clamped } })
+    }
+    return clamped
   }
 
   setOrientation(orientation: Orientation): void {
@@ -248,6 +285,7 @@ export class HostStore implements SimHost {
         deviceId: this.state.device.id,
         orientation: this.state.orientation,
         appearance: this.state.appearance,
+        sizes: this.sizes,
       }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(stored))
     } catch {

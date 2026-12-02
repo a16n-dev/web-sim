@@ -203,3 +203,8 @@ in app code becomes an import of the asset's URL.
 Each device is data (`src/devices/types.ts`): the screen in points, pixel ratio, corner radius, cutout (Dynamic
 Island, notch, punch-hole or none), insets per orientation, status bar height, navigation (home indicator, home
 button, gesture bar, three buttons), and the frame's bezel and colour. Frames are drawn in CSS, not images.
+
+**Resizable devices** (`iphone-resizable`, `android-resizable`) work like Chrome's responsive mode: drag the
+device's right edge, bottom edge or corner, or type a size in the toolbar (arrow keys step by 1, shift by 10). The
+size is kept per device, and `web-sim set sim width=430 height=700` sets it from the CLI. A config device becomes
+resizable with `resizable: { min, max }`.

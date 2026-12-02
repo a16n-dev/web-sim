@@ -182,6 +182,42 @@ export const DEVICES: Device[] = [
     },
     frame: { bezel: 10, color: '#22252a' },
   },
+  {
+    id: 'iphone-resizable',
+    label: 'iPhone (resizable)',
+    platform: 'ios',
+    osVersion: '26.0',
+    screen: { width: 393, height: 852 },
+    pixelRatio: 3,
+    cornerRadius: 55,
+    cutout: { kind: 'island', width: 125, height: 37, top: 11 },
+    insets: {
+      portrait: { top: 59, right: 0, bottom: 34, left: 0 },
+      landscape: { top: 0, right: 59, bottom: 21, left: 59 },
+    },
+    statusBarHeight: 59,
+    navigation: 'home-indicator',
+    resizable: { min: { width: 280, height: 400 }, max: { width: 1032, height: 1376 } },
+    frame: { bezel: 8, color: '#2b2b2e' },
+  },
+  {
+    id: 'android-resizable',
+    label: 'Android (resizable)',
+    platform: 'android',
+    osVersion: '35',
+    screen: { width: 412, height: 915 },
+    pixelRatio: 2.625,
+    cornerRadius: 40,
+    cutout: { kind: 'punch-hole', diameter: 22, top: 15 },
+    insets: {
+      portrait: { top: 52, right: 0, bottom: 24, left: 0 },
+      landscape: { top: 0, right: 0, bottom: 24, left: 52 },
+    },
+    statusBarHeight: 52,
+    navigation: 'gesture',
+    resizable: { min: { width: 280, height: 400 }, max: { width: 1032, height: 1376 } },
+    frame: { bezel: 8, color: '#22252a' },
+  },
 ]
 
 export const DEFAULT_DEVICE_ID = 'iphone-17-pro'

@@ -1,4 +1,8 @@
 #!/usr/bin/env node
+import { type ChildProcess, spawn } from 'node:child_process'
+import { watch } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { DEVICES } from '../src/devices/catalog.ts'
 import { diagnose, printDiagnosis } from '../src/node/doctor.ts'
@@ -25,6 +29,7 @@ Controlling the open simulator tab (the dev server must be running):
                    Change a plugin's state. Values are JSON when they parse, else strings:
                      web-sim set battery level=0.15 power=charging
                      web-sim set sim device=pixel-9 appearance=dark
+                     web-sim set sim device=iphone-resizable width=430 height=700
   run <plugin> <action> [json]
                    Run a plugin's action: web-sim run battery animate '{"to":0.05,"seconds":5}'
     --port <n>       The dev server's port
@@ -51,8 +56,14 @@ const [command] = positionals
 switch (command) {
   case 'dev': {
     const port = values.port === undefined ? undefined : Number(values.port)
-    await runDevServer(root, { port })
-    if (values.open) {
+    if (process.env.WEB_SIM_SERVER !== '1') {
+      // The server runs in a child process, started again when web-sim's own code changes: Node can't reload modules
+      // it has loaded, and a server left running across an edit to web-sim would mix old code with new files.
+      superviseServer()
+    } else {
+      await runDevServer(root, { port })
+    }
+    if (values.open && process.env.WEB_SIM_SERVER !== '1') {
       const { exec } = await import('node:child_process')
       exec(`open http://localhost:${port ?? 5310}/`)
     }
@@ -134,4 +145,51 @@ async function control(command: ControlCommand): Promise<void> {
     fail(reply.error ?? 'failed')
   }
   console.log(JSON.stringify(reply.result, null, 2))
+}
+
+/** Runs `web-sim dev` in a child process, and runs it again when web-sim's Node code (`src/node`, `src/devices`) changes. */
+function superviseServer(): void {
+  const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+  let child: ChildProcess | null = null
+  const start = () => {
+    child = spawn(process.execPath, [...process.execArgv, ...process.argv.slice(1)], {
+      stdio: 'inherit',
+      env: { ...process.env, WEB_SIM_SERVER: '1' },
+    })
+    child.on('exit', (code, signal) => {
+      if (signal === null && !restarting) {
+        process.exit(code ?? 0)
+      }
+    })
+  }
+  let restarting = false
+  let timer: NodeJS.Timeout | undefined
+  const restart = (file: string) => {
+    clearTimeout(timer)
+    timer = setTimeout(() => {
+      console.log(`\x1b[36mweb-sim\x1b[0m ${file} changed, starting the server again`)
+      restarting = true
+      const running = child
+      if (running === null || running.exitCode !== null) {
+        restarting = false
+        start()
+        return
+      }
+      running.once('exit', () => {
+        restarting = false
+        start()
+      })
+      running.kill()
+    }, 200)
+  }
+  for (const dir of ['src/node', 'src/devices']) {
+    watch(path.join(packageRoot, dir), { recursive: true }, (_, file) => restart(path.join(dir, file ?? '')))
+  }
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.on(signal, () => {
+      child?.kill(signal)
+      process.exit(0)
+    })
+  }
+  start()
 }

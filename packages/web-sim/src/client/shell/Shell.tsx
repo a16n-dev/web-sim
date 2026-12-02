@@ -6,6 +6,7 @@ import { pressBack } from '../../runtime/index.ts'
 import { frameLayout, screenSize } from './geometry.ts'
 import type { HostStore } from './host.ts'
 import { PluginPanels } from './PluginPanels.tsx'
+import { ResizeHandles, SizeFields } from './Resizer.tsx'
 import { SystemBars } from './SystemBars.tsx'
 import { HapticIndicator, SystemOverlay } from './SystemOverlay.tsx'
 
@@ -86,7 +87,13 @@ export function Shell({ host }: { host: HostStore }) {
 
   const layout = frameLayout(device, orientation)
   const screen = screenSize(device, orientation)
-  const scale = useFitScale(layout.frame, showPanels ? PANELS_WIDTH : 0)
+  const fitScale = useFitScale(layout.frame, showPanels ? PANELS_WIDTH : 0)
+  // While a resize drag lasts the scale holds still, so the edge being dragged stays under the pointer.
+  const [heldScale, setHeldScale] = useState<number | null>(null)
+  const scale = heldScale ?? fitScale
+  /** Resizes from a size in the current orientation. */
+  const resize = (size: { width: number; height: number }) =>
+    host.setScreenSize(orientation === 'portrait' ? size : { width: size.height, height: size.width })
   const content = statusBar.style === 'auto' ? (appearance === 'dark' ? 'light' : 'dark') : statusBar.style
 
   return (
@@ -143,7 +150,14 @@ export function Shell({ host }: { host: HostStore }) {
           )}
         </div>
         <div className="ws-toolbar-meta">
-          {device.screen.width} × {device.screen.height} @{device.pixelRatio}x
+          {device.resizable !== undefined ? (
+            <SizeFields size={screen} onResize={resize} />
+          ) : (
+            <>
+              {device.screen.width} × {device.screen.height}
+            </>
+          )}{' '}
+          @{device.pixelRatio}x
         </div>
       </header>
       <div className="ws-body">
@@ -151,6 +165,15 @@ export function Shell({ host }: { host: HostStore }) {
         {/* A transform does not shrink the box it takes in the layout, so this box is the scaled size. */}
         <div className="ws-device-slot" style={{ width: layout.frame.width * scale, height: layout.frame.height * scale }}>
         <HapticIndicator ui={ui} />
+        {device.resizable !== undefined && (
+          <ResizeHandles
+            size={screen}
+            scale={scale}
+            slot={{ width: layout.frame.width * scale, height: layout.frame.height * scale }}
+            onResize={resize}
+            onDragChange={(dragging) => setHeldScale(dragging ? scale : null)}
+          />
+        )}
         <div
           ref={deviceRef}
           className="ws-device"

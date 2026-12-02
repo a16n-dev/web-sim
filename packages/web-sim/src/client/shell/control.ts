@@ -23,7 +23,7 @@ export function listenForControl(host: HostStore): void {
 
 function simState(host: HostStore) {
   const { device, orientation, appearance } = host.getState()
-  return { device: device.id, platform: device.platform, orientation, appearance }
+  return { device: device.id, platform: device.platform, orientation, appearance, width: device.screen.width, height: device.screen.height }
 }
 
 async function perform(host: HostStore, command: ControlCommand): Promise<unknown> {
@@ -45,7 +45,13 @@ async function perform(host: HostStore, command: ControlCommand): Promise<unknow
       return { sim: simState(host), ...Object.fromEntries(plugins.plugins.map((plugin) => [plugin.id, plugins.get(plugin.id)])) }
     case 'set':
       if (command.plugin === 'sim') {
-        const { device, orientation, appearance } = command.patch as { device?: string; orientation?: Orientation; appearance?: Appearance }
+        const { device, orientation, appearance, width, height } = command.patch as {
+          device?: string
+          orientation?: Orientation
+          appearance?: Appearance
+          width?: number
+          height?: number
+        }
         if (device !== undefined) {
           if (!host.devices.some((candidate) => candidate.id === device)) {
             throw new Error(`No device '${device}'. Devices: ${host.devices.map((candidate) => candidate.id).join(', ')}`)
@@ -57,6 +63,13 @@ async function perform(host: HostStore, command: ControlCommand): Promise<unknow
         }
         if (appearance !== undefined) {
           host.setAppearance(appearance)
+        }
+        if (width !== undefined || height !== undefined) {
+          const { screen, resizable } = host.getState().device
+          if (resizable === undefined) {
+            throw new Error(`${host.getState().device.id} has a fixed size. Resizable devices: ${host.devices.filter((candidate) => candidate.resizable).map((candidate) => candidate.id).join(', ')}`)
+          }
+          host.setScreenSize({ width: width ?? screen.width, height: height ?? screen.height })
         }
         return simState(host)
       }

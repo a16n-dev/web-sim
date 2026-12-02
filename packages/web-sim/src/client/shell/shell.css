@@ -562,3 +562,27 @@ body {
 .ws-camera-review { display: flex; justify-content: space-between; }
 .ws-ios-alert-buttons-stacked .ws-ios-alert-button { flex: none; }
 .ws-status-generation { font-weight: 600; letter-spacing: -0.3px; }
+
+/* Resizable devices: the drag handles around the device and the size fields in the toolbar (Resizer.tsx). */
+.ws-resize { position: absolute; z-index: 3; border-radius: 4px; background: var(--ws-border); }
+.ws-resize:hover, .ws-resize:active { background: #0a84ff; }
+.ws-resize-x { top: 0; width: 6px; cursor: ew-resize; }
+.ws-resize-y { left: 0; height: 6px; cursor: ns-resize; }
+.ws-resize-xy { width: 12px; height: 12px; border-radius: 3px; cursor: nwse-resize; }
+.ws-toolbar-meta { display: flex; align-items: center; gap: 4px; }
+.ws-size-fields { display: inline-flex; align-items: center; gap: 2px; }
+.ws-size-times { color: var(--ws-muted); }
+.ws-size-field {
+  width: 46px;
+  height: 26px;
+  box-sizing: border-box;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid var(--ws-border);
+  background: transparent;
+  color: var(--ws-text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.ws-size-field:focus { outline: 2px solid #0a84ff; outline-offset: -1px; }
