@@ -23,7 +23,8 @@ function clampOpacity(prop: string, value: string): string {
 export default defineOverrides('react-native-web', [
   {
     versions: '>=0.19 <0.22',
-    note: 'system font, press timing, scrolling cancels a press, opacity, layout event target',
+    note: 'system font, press timing, scrolling cancels a press, opacity, layout event target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
+    files: { 'dist/exports/RefreshControl/index.js': './RefreshControl.tsx' },
     patch: [
       {
         file: /^dist\/(cjs\/)?exports\/StyleSheet\/compiler\/createReactDOMStyle\.js$/,
@@ -72,14 +73,28 @@ export default defineOverrides('react-native-web', [
             ),
       },
       // A scroll view's `keyboardShouldPersistTaps` goes on its element, for the keyboard plugin's taps
-      // (plugins/keyboard/taps.ts). `true` and `false` are its old spellings of `always` and `never`.
+      // (plugins/keyboard/taps.ts). `true` and `false` are its old spellings of `always` and `never`. So do
+      // `bounces` and `alwaysBounceVertical`, for iOS's overscroll (src/client/app/touch.ts): `none` never bounces,
+      // `content` only when there is more to scroll.
       {
         file: /^dist\/(cjs\/)?exports\/ScrollView\/index\.js$/,
         replace: (source) =>
           source.replace(
             /var props = (.*)\(\{\}, other\), \{\}, \{/,
-            "var persistTaps = this.props.keyboardShouldPersistTaps;\n    var props = $1({}, other), {}, {\n      dataSet: Object.assign({}, other.dataSet, { keyboardShouldPersistTaps: persistTaps === true ? 'always' : persistTaps === false || persistTaps == null ? 'never' : persistTaps }),",
+            "var persistTaps = this.props.keyboardShouldPersistTaps;\n    var props = $1({}, other), {}, {\n      dataSet: Object.assign({}, other.dataSet, { keyboardShouldPersistTaps: persistTaps === true ? 'always' : persistTaps === false || persistTaps == null ? 'never' : persistTaps, webSimBounce: other.bounces === false ? 'none' : other.alwaysBounceVertical === false ? 'content' : undefined }),",
           ),
+      },
+      // Past an end on iOS the list is drawn with space before or after its content, which its offset and size
+      // leave out, so the offset goes below zero or past the end as on a device.
+      {
+        file: /^dist\/(cjs\/)?exports\/ScrollView\/ScrollViewBase\.js$/,
+        replace: (source) =>
+          source
+            .replace('return e.target.scrollTop;', 'return e.target.scrollTop - (e.target.__webSimPadTop || 0);')
+            .replace(
+              'return e.target.scrollHeight;',
+              'return e.target.scrollHeight - (e.target.__webSimPadTop || 0) - (e.target.__webSimPadBottom || 0);',
+            ),
       },
       // React Native gives layout events the view as `target`; react-native-web only sets `nativeEvent.target`.
       {
