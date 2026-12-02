@@ -131,7 +131,9 @@ fetch gives it. A host that can't be reached fails with React Native's `TypeErro
 reason is in the log. WebSockets to other servers go the same way, without the page's `Origin` and with the phone's
 cookies and the headers React Native takes as the constructor's third argument (`{ headers }`), and are logged as
 `network.websocket`. The cookie jar is kept in the app's `node_modules/.cache/web-sim/cookies.json`, so like a
-phone's it outlives the app and the dev server. `proxy: false` in `web-sim.config.ts` turns it all off.
+phone's it outlives the app and the dev server. The network panel lists it by domain and clears it, all of it or one
+domain's, as do `web-sim run network cookies` and `web-sim run network clearCookies ['{"domain":"…"}']`; a clear is
+logged as `network.cookies.cleared`. `proxy: false` in `web-sim.config.ts` turns it all off.
 
 ### Appearance
 

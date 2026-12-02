@@ -24,6 +24,15 @@ export const PROXY_PATH = '/__web-sim/proxy'
  * Native's third constructor argument), `&offline=1` a socket the network panel has cut off.
  */
 export const WEBSOCKET_PATH = '/__web-sim/websocket'
+/**
+ * The cookie jar, for the network panel: GET lists it by domain (names, paths, expiry; no values, which the event log
+ * keeps out too), DELETE clears it, or one domain's with `?domain=`. Each change is also sent to the shell as the
+ * `web-sim:cookies` message, with the same list.
+ */
+export const COOKIES_PATH = '/__web-sim/cookies'
+
+/** A cookie as the panel and the CLI see it. */
+export type CookieSummary = { name: string; path: string; expires: number | null }
 
 /** Headers that belong to one hop, which a proxy doesn't pass on. */
 const HOP_BY_HOP = new Set([
@@ -55,6 +64,8 @@ class CookieJar {
   private readonly hosts = new Map<string, Map<string, Cookie>>()
   private saving: ReturnType<typeof setTimeout> | null = null
   private readonly file: string | null
+  /** Called after each change to what the jar holds. */
+  onChange: (() => void) | null = null
 
   constructor(file: string | null) {
     this.file = file
@@ -122,7 +133,36 @@ class CookieJar {
     }
     if (setCookies.length > 0) {
       this.save()
+      this.onChange?.()
     }
+  }
+
+  /** The cookies held now, by domain, expired ones left out. */
+  list(): Record<string, CookieSummary[]> {
+    const now = Date.now()
+    const domains: Record<string, CookieSummary[]> = {}
+    for (const [domain, jar] of [...this.hosts].sort(([a], [b]) => a.localeCompare(b))) {
+      const cookies = [...jar.values()]
+        .filter((cookie) => cookie.expires === null || cookie.expires > now)
+        .map(({ name, path, expires }) => ({ name, path, expires }))
+      if (cookies.length > 0) {
+        domains[domain] = cookies
+      }
+    }
+    return domains
+  }
+
+  /** Empties the jar, or one domain's cookies. Returns how many cookies it held. */
+  clear(domain?: string): number {
+    const domains = domain === undefined ? [...this.hosts.keys()] : [domain.replace(/^\./, '').toLowerCase()]
+    let count = 0
+    for (const name of domains) {
+      count += this.hosts.get(name)?.size ?? 0
+      this.hosts.delete(name)
+    }
+    this.save()
+    this.onChange?.()
+    return count
   }
 
   header(url: URL): string | null {
@@ -166,6 +206,17 @@ export function appProxy(jarFile: string | null = null): Plugin {
   return {
     name: 'web-sim:proxy',
     configureServer(server) {
+      jar.onChange = () => server.ws.send('web-sim:cookies', jar.list())
+      server.middlewares.use(COOKIES_PATH, (req: IncomingMessage, res: ServerResponse) => {
+        res.setHeader('Content-Type', 'application/json')
+        if (req.method === 'DELETE') {
+          const domain = new URL(req.url ?? '', 'http://localhost').searchParams.get('domain') ?? undefined
+          const cleared = jar.clear(domain)
+          res.end(JSON.stringify({ cleared, domains: jar.list() }))
+        } else {
+          res.end(JSON.stringify(jar.list()))
+        }
+      })
       server.httpServer?.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
         if (req.url?.startsWith(WEBSOCKET_PATH)) {
           tunnelWebSocket(req, socket as Socket, head, jar)
