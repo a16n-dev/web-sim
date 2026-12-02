@@ -25,6 +25,8 @@
 }
 
 html, body, #root { height: 100%; margin: 0; }
+/* The shell is exactly the window: only its regions (stage, panels, log) scroll, never the page. */
+html, body { overflow: hidden; }
 
 body {
   background: var(--ws-bg);
@@ -381,6 +383,7 @@ body {
 .ws-icon-button[aria-pressed="true"] { background: var(--ws-hover); }
 
 .ws-panels {
+  position: relative;
   width: 300px;
   flex: none;
   overflow-y: auto;
@@ -420,7 +423,7 @@ body {
 
 .wsp-slider { width: 100%; margin: 0; accent-color: #0a84ff; }
 
-.wsp-toggle { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+.wsp-toggle { position: relative; display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
 .wsp-toggle input { position: absolute; opacity: 0; pointer-events: none; }
 .wsp-switch {
   width: 32px;
@@ -756,15 +759,15 @@ body {
 .ws-log-badge { position: absolute; top: 1px; right: 0; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #ff3b30; color: white; font-size: 9px; font-weight: 700; line-height: 14px; text-align: center; pointer-events: none; }
 .ws-log { position: relative; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--ws-toolbar); border-top: 1px solid var(--ws-border); font-size: 12px; }
 .ws-log-edge { position: absolute; top: -3px; left: 0; right: 0; height: 6px; cursor: ns-resize; z-index: 2; touch-action: none; }
-.ws-log-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--ws-border); min-width: 0; }
-.ws-log-search { width: 160px; flex: none; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--ws-border); background: var(--ws-bg); color: var(--ws-text); font: inherit; }
-.ws-log-select { height: 26px; font-size: 12px; }
-.ws-log-sources { display: flex; gap: 4px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.ws-log-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--ws-border); min-width: 0; flex-wrap: wrap; }
+.ws-log-search { width: 160px; flex: 0 1 160px; min-width: 100px; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--ws-border); background: var(--ws-bg); color: var(--ws-text); font: inherit; }
+.ws-log-select { flex: none; height: 26px; font-size: 12px; }
+.ws-log-sources { display: flex; gap: 4px; flex: 1 1 80px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 .ws-log-chip { flex: none; height: 22px; padding: 0 8px; border-radius: 11px; border: 1px solid var(--ws-border); background: transparent; color: var(--ws-text); font: inherit; font-size: 11px; cursor: pointer; }
 .ws-log-chip:hover { background: var(--ws-hover); }
 .ws-log-chip[aria-pressed="true"] { background: var(--ws-text); color: var(--ws-bg); border-color: transparent; }
 .ws-log-chip-count { opacity: 0.6; font-variant-numeric: tabular-nums; }
-.ws-log-actions { display: flex; gap: 2px; flex: none; }
+.ws-log-actions { display: flex; gap: 2px; flex: none; margin-left: auto; }
 .ws-log-icon { width: 26px; height: 26px; color: var(--ws-muted); }
 .ws-log-body { flex: 1; display: flex; min-height: 0; }
 .ws-log-rows-wrap { position: relative; flex: 1; min-width: 0; display: flex; }
