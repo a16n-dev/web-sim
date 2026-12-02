@@ -78,7 +78,8 @@ body {
   color: inherit;
   cursor: pointer;
 }
-.ws-icon-button:hover { background: var(--ws-hover); }
+.ws-icon-button:hover:not(:disabled) { background: var(--ws-hover); }
+.ws-icon-button:disabled { opacity: 0.35; cursor: default; }
 
 .ws-stage {
   flex: 1;
@@ -115,7 +116,7 @@ body {
 .ws-screen { position: absolute; overflow: hidden; isolation: isolate; }
 .ws-app-frame { display: block; border: 0; background: transparent; }
 
-.ws-system { position: absolute; inset: 0; pointer-events: none; }
+.ws-system { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
 
 .ws-status { position: absolute; top: 0; left: 0; right: 0; }
 .ws-status-time { font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.2px; }
@@ -179,3 +180,110 @@ body {
   cursor: pointer;
 }
 .ws-nav-button:hover { background: rgba(127, 127, 127, 0.2); }
+
+/* System UI drawn over the app */
+.ws-overlay { position: absolute; inset: 0; pointer-events: none; z-index: 2; font-family: -apple-system, "SF Pro Text", system-ui, sans-serif; }
+.ws-overlay.ws-android { font-family: Roboto, "Google Sans", system-ui, sans-serif; }
+.ws-overlay > * { pointer-events: auto; }
+.ws-overlay button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+
+.ws-splash { position: absolute; inset: 0; display: grid; place-items: center; z-index: 3; }
+
+.ws-scrim { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; background: rgba(0, 0, 0, 0.2); animation: ws-fade 0.18s ease; }
+.ws-android .ws-scrim { background: rgba(0, 0, 0, 0.32); }
+.ws-scrim-center { justify-content: center; }
+.ws-scrim-bottom { justify-content: flex-end; }
+.ws-scrim-clear { background: transparent; gap: 16px; }
+@keyframes ws-fade { from { opacity: 0; } }
+@keyframes ws-pop { from { transform: scale(1.1); opacity: 0; } }
+@keyframes ws-rise { from { transform: translateY(100%); } }
+
+/* iOS alert */
+.ws-ios-alert {
+  width: 270px; border-radius: 14px; overflow: hidden; text-align: center;
+  background: rgba(242, 242, 247, 0.82); backdrop-filter: blur(30px) saturate(1.8); color: #000;
+  animation: ws-pop 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.ws-dark .ws-ios-alert { background: rgba(44, 44, 46, 0.82); color: #fff; }
+.ws-ios-alert-text { padding: 19px 16px 18px; }
+.ws-ios-alert-title { font-size: 17px; font-weight: 600; line-height: 22px; }
+.ws-ios-alert-message { font-size: 13px; line-height: 17px; margin-top: 4px; }
+.ws-ios-alert-input { margin-top: 14px; width: 100%; box-sizing: border-box; padding: 6px 7px; border-radius: 7px; border: 0.5px solid rgba(60,60,67,0.3); font: inherit; font-size: 13px; background: #fff; color: #000; outline: none; }
+.ws-dark .ws-ios-alert-input { background: #1c1c1e; color: #fff; border-color: rgba(84,84,88,0.65); }
+.ws-ios-alert-buttons { display: flex; border-top: 0.5px solid rgba(60, 60, 67, 0.29); }
+.ws-ios-alert-buttons > * + * { border-left: 0.5px solid rgba(60, 60, 67, 0.29) !important; }
+.ws-ios-alert-buttons-stacked { display: flex; flex-direction: column; }
+.ws-ios-alert-buttons-stacked > * { border-top: 0.5px solid rgba(60, 60, 67, 0.29) !important; }
+.ws-ios-alert-button { flex: 1; height: 44px; font-size: 17px !important; color: #007aff !important; }
+.ws-dark .ws-ios-alert-button { color: #0a84ff !important; }
+.ws-ios-alert-button:active { background: rgba(0,0,0,0.06) !important; }
+.ws-bold { font-weight: 600 !important; }
+.ws-destructive { color: #ff3b30 !important; }
+
+/* iOS action sheet */
+.ws-ios-sheet { width: calc(100% - 16px); margin-bottom: 34px; display: flex; flex-direction: column; gap: 8px; animation: ws-rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.ws-ios-sheet-group { display: flex; flex-direction: column; border-radius: 14px; overflow: hidden; background: rgba(242, 242, 247, 0.85) !important; backdrop-filter: blur(30px) saturate(1.8); }
+.ws-dark .ws-ios-sheet-group { background: rgba(44, 44, 46, 0.85) !important; }
+.ws-ios-sheet-header { padding: 14px 16px; text-align: center; color: #8a8a8e; font-size: 13px; }
+.ws-ios-sheet-title { font-weight: 600; }
+.ws-ios-sheet-button { height: 57px; font-size: 20px !important; color: #007aff !important; border-top: 0.5px solid rgba(60, 60, 67, 0.29) !important; }
+.ws-ios-sheet-group > .ws-ios-sheet-button:first-child { border-top: 0 !important; }
+
+/* Material 3 dialog and sheet */
+.ws-m3-dialog {
+  width: min(312px, calc(100% - 48px)); box-sizing: border-box; padding: 24px; border-radius: 28px;
+  background: #ece6f0; color: #1d1b20; animation: ws-pop 0.2s ease;
+}
+.ws-dark .ws-m3-dialog, .ws-dark .ws-m3-sheet { background: #2b2930; color: #e6e0e9; }
+.ws-m3-permission { text-align: center; }
+.ws-m3-permission-icon { color: #6750a4; font-size: 22px; margin-bottom: 12px; }
+.ws-m3-title { font-size: 24px; line-height: 32px; margin-bottom: 16px; }
+.ws-m3-permission .ws-m3-title { font-size: 20px; line-height: 28px; }
+.ws-m3-message { font-size: 14px; line-height: 20px; color: #49454f; letter-spacing: 0.25px; }
+.ws-dark .ws-m3-message { color: #cac4d0; }
+.ws-m3-input { width: 100%; box-sizing: border-box; margin-top: 16px; padding: 14px 16px; border: 1px solid #79747e; border-radius: 4px; font: inherit; font-size: 16px; background: transparent; color: inherit; outline-color: #6750a4; }
+.ws-m3-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 24px; }
+.ws-m3-actions-stacked { display: flex; flex-direction: column; gap: 8px; margin-top: 24px; }
+.ws-m3-actions-stacked .ws-m3-button { background: rgba(103, 80, 164, 0.12) !important; height: 48px; border-radius: 24px; }
+.ws-m3-button { height: 40px; padding: 0 12px !important; border-radius: 20px; font-size: 14px !important; font-weight: 500 !important; letter-spacing: 0.1px; color: #6750a4 !important; }
+.ws-dark .ws-m3-button { color: #d0bcff !important; }
+.ws-m3-button:hover { background: rgba(103, 80, 164, 0.08) !important; }
+.ws-m3-sheet { width: 100%; box-sizing: border-box; padding: 8px 24px 40px; border-radius: 28px 28px 0 0; background: #f7f2fa; color: #1d1b20; animation: ws-rise 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.ws-m3-sheet-handle { width: 32px; height: 4px; border-radius: 2px; background: #79747e; margin: 14px auto 18px; opacity: 0.5; }
+.ws-m3-sheet-title { font-size: 22px; line-height: 28px; margin-bottom: 8px; }
+.ws-m3-sheet-item { display: block; width: 100%; text-align: left; height: 56px; font-size: 16px !important; }
+.ws-biometric-sheet { text-align: center; padding-top: 32px; }
+.ws-fingerprint { width: 64px; height: 64px; margin: 24px auto 12px; border-radius: 50%; display: grid; place-items: center; color: #6750a4; background: rgba(103, 80, 164, 0.12); }
+
+/* Face ID */
+.ws-faceid { width: 160px; height: 160px; border-radius: 34px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; background: rgba(200, 200, 205, 0.7); backdrop-filter: blur(30px); color: #1c1c1e; font-size: 15px; font-weight: 500; animation: ws-pop 0.25s ease; }
+.ws-dark .ws-faceid { background: rgba(60, 60, 64, 0.7); color: #fff; }
+
+/* The simulator's own controls, styled apart from the OS */
+.ws-sim-controls { display: flex; gap: 6px; justify-content: center; margin-top: 16px; }
+.ws-sim-controls button { padding: 6px 10px !important; border-radius: 999px; background: #1f6feb !important; color: #fff !important; font: 600 11px/1.2 -apple-system, system-ui, sans-serif !important; box-shadow: 0 2px 8px rgba(0,0,0,0.25); }
+.ws-sim-controls button + button { background: #3d3d42 !important; }
+
+/* Notification banners */
+.ws-banners { position: absolute; left: 8px; right: 8px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
+.ws-banner { pointer-events: auto; display: flex; gap: 10px; align-items: flex-start; text-align: left; padding: 12px !important; animation: ws-drop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.1); }
+@keyframes ws-drop { from { transform: translateY(-120%); opacity: 0; } }
+.ws-banner-ios { border-radius: 24px; background: rgba(245, 245, 247, 0.78) !important; backdrop-filter: blur(30px) saturate(1.8); box-shadow: 0 8px 30px rgba(0,0,0,0.18); color: #000 !important; }
+.ws-dark .ws-banner-ios { background: rgba(40, 40, 42, 0.78) !important; color: #fff !important; }
+.ws-banner-android { border-radius: 24px; background: #f3edf7 !important; box-shadow: 0 4px 16px rgba(0,0,0,0.18); color: #1d1b20 !important; }
+.ws-dark .ws-banner-android { background: #2b2930 !important; color: #e6e0e9 !important; }
+.ws-banner-icon { width: 38px; height: 38px; border-radius: 9px; background: #8e8e93; flex: none; object-fit: cover; }
+.ws-banner-android .ws-banner-icon { width: 24px; height: 24px; border-radius: 50%; }
+.ws-banner-text { display: flex; flex-direction: column; min-width: 0; flex: 1; font-size: 15px; line-height: 20px; }
+.ws-banner-meta { display: flex; justify-content: space-between; font-weight: 600; }
+.ws-banner-android .ws-banner-meta { font-weight: 400; font-size: 12px; opacity: 0.75; }
+.ws-banner-time { font-weight: 400; opacity: 0.5; font-size: 13px; }
+.ws-banner-title { font-weight: 600; }
+.ws-banner-body { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+
+/* Haptic indicator */
+.ws-stage { position: relative; }
+.ws-haptic { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 999px; background: var(--ws-toolbar); border: 1px solid var(--ws-border); color: var(--ws-muted); font-size: 12px; font-weight: 500; animation: ws-fade 0.15s ease; z-index: 1; }
+.ws-haptic-dot { width: 7px; height: 7px; border-radius: 50%; background: #ff9f0a; }
+.ws-ios-sheet-button.ws-destructive, .ws-m3-sheet-item.ws-destructive { color: #ff3b30 !important; }
+.ws-ios-sheet > button.ws-ios-sheet-group { justify-content: center; align-items: center; }

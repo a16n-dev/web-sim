@@ -3,7 +3,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { AppRegistry } from 'react-native'
 import { loadEntry, mode, routes, routesDir } from 'virtual:web-sim/app-config'
-import { getState } from '../../runtime/index.ts'
+import { getHost, getState } from '../../runtime/index.ts'
 import { routeContext } from './routeContext.ts'
 import { enableDragScroll, showFingerCursor } from './touch.ts'
 
@@ -11,6 +11,11 @@ enableDragScroll(document)
 showFingerCursor(document)
 
 const rootElement = document.getElementById('root')!
+
+/** Once the app has drawn its first frame, the splash screen hides, unless the app holds it. */
+function reportFirstRender() {
+  requestAnimationFrame(() => requestAnimationFrame(() => getHost().appRendered()))
+}
 
 async function start() {
   if (mode === 'router' && routes !== null && routesDir !== null) {
@@ -21,6 +26,7 @@ async function start() {
         <ExpoRoot context={context as never} />
       </CrashReport>,
     )
+    reportFirstRender()
     return
   }
   const module = await loadEntry!()
@@ -33,6 +39,7 @@ async function start() {
   if (key !== undefined && rootElement.childElementCount === 0) {
     AppRegistry.runApplication(key, { rootTag: rootElement, initialProps: {} } as never)
   }
+  reportFirstRender()
 }
 
 type CrashReportState = { error: Error | null; componentStack: string }

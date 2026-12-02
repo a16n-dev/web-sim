@@ -70,6 +70,8 @@ export async function createSimServer(context: SimContext, port: number): Promis
   const vite: InlineConfig = {
     configFile: false,
     root: project.root,
+    // One pre-bundle per port, so two simulators can serve one app at once.
+    cacheDir: path.join(project.root, 'node_modules', '.vite', `web-sim-${port}`),
     appType: 'custom',
     clearScreen: false,
     plugins: [

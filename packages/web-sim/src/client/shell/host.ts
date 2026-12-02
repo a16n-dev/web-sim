@@ -1,4 +1,15 @@
-import type { SimHost, SimState, StatusBarStyle } from '../../runtime/index.ts'
+import type {
+  AppInfo,
+  Dialog,
+  DialogResult,
+  HapticKind,
+  PermissionKind,
+  PermissionStatus,
+  SimHost,
+  SimNotification,
+  SimState,
+  StatusBarStyle,
+} from '../../runtime/index.ts'
 import type { Appearance, Device, Orientation } from '../../devices/types.ts'
 
 const STORAGE_KEY = 'web-sim:state'
@@ -6,6 +17,24 @@ const STORAGE_KEY = 'web-sim:state'
 type Stored = { deviceId: string; orientation: Orientation; appearance: Appearance }
 
 export type StatusBarState = { style: StatusBarStyle; hidden: boolean }
+
+export type QueuedDialog = { id: number; dialog: Dialog; resolve: (result: DialogResult) => void }
+
+export type QueuedNotification = SimNotification & { key: number; resolve: (tapped: boolean) => void }
+
+/**
+ * The system UI the shell draws over the app. A new object on every change, so React sees it change.
+ */
+export type SystemUi = {
+  dialogs: QueuedDialog[]
+  splash: { visible: boolean; fadeMs: number }
+  /** The latest haptic, which the shell shows as a buzz of the device. */
+  haptic: { kind: HapticKind; id: number } | null
+  notifications: QueuedNotification[]
+  permissions: Partial<Record<PermissionKind, PermissionStatus>>
+  orientationLock: Orientation | null
+  navigationBar: { style: StatusBarStyle; hidden: boolean }
+}
 
 /**
  * The simulator's state, kept by the shell and read by the app through `window.__webSimHost`. The device,
@@ -15,11 +44,25 @@ export class HostStore implements SimHost {
   private listeners = new Set<() => void>()
   private state: SimState
   private statusBar: StatusBarState = { style: 'auto', hidden: false }
+  private ui: SystemUi
+  private nextId = 1
+  private splashPrevented = false
 
   readonly devices: Device[]
+  readonly app: AppInfo
 
-  constructor(devices: Device[], defaultDeviceId: string) {
+  constructor(devices: Device[], defaultDeviceId: string, app: AppInfo) {
     this.devices = devices
+    this.app = app
+    this.ui = {
+      dialogs: [],
+      splash: { visible: false, fadeMs: 0 },
+      haptic: null,
+      notifications: [],
+      permissions: readJson(this.permissionsKey()) ?? {},
+      orientationLock: null,
+      navigationBar: { style: 'auto', hidden: false },
+    }
     const stored = readStored()
     const device =
       devices.find((candidate) => candidate.id === stored?.deviceId) ??
@@ -49,9 +92,109 @@ export class HostStore implements SimHost {
     }
   }
 
-  /** A new app run starts with the status bar as the OS draws it. */
-  resetStatusBar(): void {
+  getUi = (): SystemUi => this.ui
+
+  /**
+   * A new app run: the status bar as the OS draws it, the splash screen up, and no dialogs or banners left from the
+   * last run.
+   */
+  startRun(): void {
+    this.ui.dialogs.forEach((queued) => queued.resolve({ button: -1 }))
+    this.ui.notifications.forEach((queued) => queued.resolve(false))
     this.statusBar = { style: 'auto', hidden: false }
+    this.splashPrevented = false
+    this.setUi({
+      dialogs: [],
+      notifications: [],
+      splash: { visible: this.app.splash !== null, fadeMs: 0 },
+      orientationLock: null,
+      navigationBar: { style: 'auto', hidden: false },
+    })
+  }
+
+  setOrientationLock = (lock: Orientation | null): void => {
+    this.setUi({ orientationLock: lock })
+    if (lock !== null && lock !== this.state.orientation) {
+      this.setOrientation(lock)
+    }
+  }
+
+  getOrientationLock = (): Orientation | null => this.ui.orientationLock
+
+  setNavigationBar = (update: { style?: StatusBarStyle; hidden?: boolean }): void => {
+    this.setUi({ navigationBar: { ...this.ui.navigationBar, ...update } })
+  }
+
+  showDialog = (dialog: Dialog): Promise<DialogResult> =>
+    new Promise((resolve) => {
+      const queued: QueuedDialog = { id: this.nextId++, dialog, resolve }
+      this.setUi({ dialogs: [...this.ui.dialogs, queued] })
+    })
+
+  respondToDialog(id: number, result: DialogResult): void {
+    const queued = this.ui.dialogs.find((candidate) => candidate.id === id)
+    if (queued !== undefined) {
+      this.setUi({ dialogs: this.ui.dialogs.filter((candidate) => candidate !== queued) })
+      queued.resolve(result)
+    }
+  }
+
+  haptic = (kind: HapticKind): void => {
+    this.setUi({ haptic: { kind, id: this.nextId++ } })
+  }
+
+  getPermission = (kind: PermissionKind): PermissionStatus => this.ui.permissions[kind] ?? 'undetermined'
+
+  setPermission = (kind: PermissionKind, status: PermissionStatus): void => {
+    const permissions = { ...this.ui.permissions, [kind]: status }
+    if (status === 'undetermined') {
+      delete permissions[kind]
+    }
+    writeJson(this.permissionsKey(), permissions)
+    this.setUi({ permissions })
+  }
+
+  resetPermissions(): void {
+    writeJson(this.permissionsKey(), {})
+    this.setUi({ permissions: {} })
+  }
+
+  notify = (notification: SimNotification): Promise<boolean> =>
+    new Promise((resolve) => {
+      const queued: QueuedNotification = { ...notification, key: this.nextId++, resolve }
+      this.setUi({ notifications: [...this.ui.notifications, queued] })
+    })
+
+  dismissNotification(key: number, tapped: boolean): void {
+    const queued = this.ui.notifications.find((candidate) => candidate.key === key)
+    if (queued !== undefined) {
+      this.setUi({ notifications: this.ui.notifications.filter((candidate) => candidate !== queued) })
+      queued.resolve(tapped)
+    }
+  }
+
+  preventAutoHideSplash = (): void => {
+    this.splashPrevented = true
+  }
+
+  hideSplash = (options?: { fade?: boolean; duration?: number }): void => {
+    if (this.ui.splash.visible) {
+      this.setUi({ splash: { visible: false, fadeMs: options?.fade === false ? 0 : (options?.duration ?? 250) } })
+    }
+  }
+
+  appRendered = (): void => {
+    if (!this.splashPrevented) {
+      this.hideSplash()
+    }
+  }
+
+  private permissionsKey(): string {
+    return `web-sim:permissions:${this.app.slug}`
+  }
+
+  private setUi(change: Partial<SystemUi>): void {
+    this.ui = { ...this.ui, ...change }
     this.emit()
   }
 
@@ -91,10 +234,22 @@ export class HostStore implements SimHost {
 }
 
 function readStored(): Stored | null {
+  return readJson<Stored>(STORAGE_KEY)
+}
+
+function readJson<T>(key: string): T | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    return raw === null ? null : (JSON.parse(raw) as Stored)
+    const raw = localStorage.getItem(key)
+    return raw === null ? null : (JSON.parse(raw) as T)
   } catch {
     return null
+  }
+}
+
+function writeJson(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Storage blocked: kept until the tab closes.
   }
 }

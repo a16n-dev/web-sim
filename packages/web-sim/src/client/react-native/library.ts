@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { AccessibilityInfo as WebAccessibilityInfo, View } from 'react-native-web'
-import { addBackListener, setStatusBar, type StatusBarStyle } from '../../runtime/index.ts'
+import { addBackListener, setStatusBar, showDialog, type DialogButton, type StatusBarStyle } from '../../runtime/index.ts'
 
 export * from 'react-native-web'
 
@@ -88,3 +88,70 @@ StatusBar.pushStackEntry = (props: { barStyle?: BarStyle; hidden?: boolean }) =>
 StatusBar.popStackEntry = () => undefined
 StatusBar.replaceStackEntry = (_: unknown, props: { barStyle?: BarStyle; hidden?: boolean }) =>
   StatusBar.pushStackEntry(props)
+
+type AlertButton = { text?: string; onPress?: (value?: string) => void; style?: 'default' | 'cancel' | 'destructive' }
+
+function toDialogButtons(buttons: AlertButton[] | undefined): AlertButton[] {
+  return buttons !== undefined && buttons.length > 0 ? buttons : [{ text: 'OK' }]
+}
+
+/**
+ * `Alert` draws the platform's alert in the shell; react-native-web's does nothing. Android shows at most three
+ * buttons, as it does on a device.
+ */
+export const Alert = {
+  alert(title: string, message?: string, buttons?: AlertButton[], options?: { cancelable?: boolean; onDismiss?: () => void }) {
+    const list = toDialogButtons(buttons)
+    void showDialog({
+      kind: 'alert',
+      title,
+      message,
+      buttons: list.map((button): DialogButton => ({ text: button.text ?? 'OK', style: button.style })),
+    }).then(({ button }) => {
+      if (button < 0) {
+        options?.onDismiss?.()
+        return
+      }
+      list[button]?.onPress?.()
+    })
+  },
+  prompt(
+    title: string,
+    message?: string,
+    callbackOrButtons?: ((text: string) => void) | AlertButton[],
+    type: 'plain-text' | 'secure-text' | 'login-password' | 'default' = 'plain-text',
+    defaultValue?: string,
+  ) {
+    const list: AlertButton[] =
+      typeof callbackOrButtons === 'function'
+        ? [{ text: 'Cancel', style: 'cancel' }, { text: 'OK', onPress: (text) => callbackOrButtons(text ?? '') }]
+        : toDialogButtons(callbackOrButtons)
+    void showDialog({
+      kind: 'alert',
+      title,
+      message,
+      buttons: list.map((button): DialogButton => ({ text: button.text ?? 'OK', style: button.style })),
+      input: { secure: type === 'secure-text', defaultValue },
+    }).then(({ button, text }) => list[button]?.onPress?.(text ?? ''))
+  },
+}
+
+export const ActionSheetIOS = {
+  showActionSheetWithOptions(
+    options: { options: string[]; cancelButtonIndex?: number; destructiveButtonIndex?: number | number[]; title?: string; message?: string },
+    callback: (index: number) => void,
+  ) {
+    const destructive = new Set([options.destructiveButtonIndex ?? []].flat())
+    void showDialog({
+      kind: 'action-sheet',
+      title: options.title,
+      message: options.message,
+      buttons: options.options.map((text, index) => ({
+        text,
+        style: index === options.cancelButtonIndex ? 'cancel' : destructive.has(index) ? 'destructive' : 'default',
+      })),
+    }).then(({ button }) => callback(button < 0 ? (options.cancelButtonIndex ?? -1) : button))
+  },
+  showShareActionSheetWithOptions: () => undefined,
+  dismissActionSheet: () => undefined,
+}

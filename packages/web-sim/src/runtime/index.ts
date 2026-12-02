@@ -15,6 +15,74 @@ export type SimState = {
 
 export type StatusBarStyle = 'light' | 'dark' | 'auto'
 
+export type DialogButton = { text: string; style?: 'default' | 'cancel' | 'destructive' }
+
+/** What a permission is for. The shell words its prompt from this, as each OS words its own. */
+export type PermissionKind =
+  | 'camera'
+  | 'microphone'
+  | 'photos'
+  | 'location'
+  | 'location-background'
+  | 'contacts'
+  | 'calendar'
+  | 'reminders'
+  | 'notifications'
+  | 'tracking'
+  | 'motion'
+  | 'face-id'
+
+export type PermissionStatus = 'undetermined' | 'granted' | 'denied'
+
+/**
+ * A system dialog the shell draws over the app, in the platform's style.
+ *
+ * - `alert`: `Alert.alert`, with an optional text field (`Alert.prompt`).
+ * - `action-sheet`: iOS's action sheet, or Android's bottom sheet.
+ * - `permission`: the OS's permission prompt. Button 0 denies; 1 allows; for location, 2 allows once.
+ * - `biometric`: Face ID, Touch ID or Android's biometric prompt. The shell adds controls for what the sensor sees.
+ *   Button 0 is a match, 1 a failed match, 2 a cancel.
+ */
+export type Dialog =
+  | {
+      kind: 'alert'
+      title: string
+      message?: string
+      buttons: DialogButton[]
+      input?: { secure?: boolean; defaultValue?: string; placeholder?: string }
+    }
+  | { kind: 'action-sheet'; title?: string; message?: string; buttons: DialogButton[] }
+  | { kind: 'permission'; permission: PermissionKind; message?: string }
+  | { kind: 'biometric'; reason?: string; cancelLabel?: string }
+
+export type DialogResult = { button: number; text?: string }
+
+export type HapticKind =
+  | 'light'
+  | 'medium'
+  | 'heavy'
+  | 'soft'
+  | 'rigid'
+  | 'selection'
+  | 'success'
+  | 'warning'
+  | 'error'
+
+export type SimNotification = { id: string; title?: string; subtitle?: string; body?: string; data?: unknown }
+
+/** What the app's config (`app.json`) says, as far as the simulator draws it. */
+export type AppInfo = {
+  name: string
+  slug: string
+  version: string
+  bundleId: string
+  /** The app icon's URL. */
+  icon?: string
+  splash: { backgroundColor: string; darkBackgroundColor?: string; image?: string; imageWidth: number } | null
+  /** iOS usage descriptions, by Info.plist key (`NSCameraUsageDescription`). */
+  usageDescriptions: Record<string, string>
+}
+
 /**
  * The shell's side of the simulator. It lives on the shell's window; the app reaches it through `window.parent`,
  * which works because both share an origin. Overrides talk to it through this module and keep no state of their
@@ -25,6 +93,23 @@ export interface SimHost {
   subscribe(listener: () => void): () => void
   /** What the app's status bar components ask for. The last call wins. */
   setStatusBar(update: { style?: StatusBarStyle; hidden?: boolean }): void
+  app: AppInfo
+  showDialog(dialog: Dialog): Promise<DialogResult>
+  haptic(kind: HapticKind): void
+  getPermission(kind: PermissionKind): PermissionStatus
+  setPermission(kind: PermissionKind, status: PermissionStatus): void
+  /** Shows a notification banner. Resolves true when it is tapped, false when it goes away. */
+  notify(notification: SimNotification): Promise<boolean>
+  /** The splash screen: kept up until `hideSplash` once `preventAutoHideSplash` is called, else hidden on first render. */
+  preventAutoHideSplash(): void
+  hideSplash(options?: { fade?: boolean; duration?: number }): void
+  /** The app rendered for the first time. */
+  appRendered(): void
+  /** Rotates to and holds an orientation, as `expo-screen-orientation`'s locks do; null lets the user rotate. */
+  setOrientationLock(lock: Orientation | null): void
+  getOrientationLock(): Orientation | null
+  /** Android's navigation bar: the colour of its handle or buttons, and whether it shows. */
+  setNavigationBar(update: { style?: StatusBarStyle; hidden?: boolean }): void
 }
 
 declare global {
@@ -45,7 +130,29 @@ function fallbackHost(): SimHost {
     orientation: 'portrait',
     appearance: 'light',
   }
-  return { getState: () => state, subscribe: () => () => undefined, setStatusBar: () => undefined }
+  const permissions = new Map<PermissionKind, PermissionStatus>()
+  return {
+    getState: () => state,
+    subscribe: () => () => undefined,
+    setStatusBar: () => undefined,
+    app: { name: document.title, slug: 'app', version: '1.0.0', bundleId: 'com.example.app', splash: null, usageDescriptions: {} },
+    showDialog: (dialog) => {
+      if (dialog.kind === 'alert') {
+        window.alert([dialog.title, dialog.message].filter(Boolean).join('\n\n'))
+      }
+      return Promise.resolve({ button: dialog.kind === 'permission' ? 1 : 0 })
+    },
+    haptic: () => undefined,
+    getPermission: (kind) => permissions.get(kind) ?? 'undetermined',
+    setPermission: (kind, status) => permissions.set(kind, status),
+    notify: () => Promise.resolve(false),
+    preventAutoHideSplash: () => undefined,
+    hideSplash: () => undefined,
+    appRendered: () => undefined,
+    setOrientationLock: () => undefined,
+    getOrientationLock: () => null,
+    setNavigationBar: () => undefined,
+  }
 }
 
 export function getHost(): SimHost {
@@ -116,4 +223,55 @@ export function pressBack(appWindow: Window = window): boolean {
     return true
   }
   return false
+}
+
+export function app(): AppInfo {
+  return getHost().app
+}
+
+export function showDialog(dialog: Dialog): Promise<DialogResult> {
+  return getHost().showDialog(dialog)
+}
+
+export function haptic(kind: HapticKind): void {
+  getHost().haptic(kind)
+}
+
+export function notify(notification: SimNotification): Promise<boolean> {
+  return getHost().notify(notification)
+}
+
+/**
+ * The shape Expo's permission APIs answer with. On iOS a denied permission cannot be asked for again; on Android it
+ * can, until the user picks "Don't allow" twice, which is simplified here to the same rule.
+ */
+export type PermissionResponse = {
+  status: PermissionStatus
+  granted: boolean
+  canAskAgain: boolean
+  expires: 'never'
+}
+
+export function permissionResponse(status: PermissionStatus): PermissionResponse {
+  return { status, granted: status === 'granted', canAskAgain: status === 'undetermined', expires: 'never' }
+}
+
+export function getPermission(kind: PermissionKind): PermissionResponse {
+  return permissionResponse(getHost().getPermission(kind))
+}
+
+/**
+ * Asks for a permission as the OS does: the prompt shows only while it is undetermined, and the answer is kept
+ * until the simulator's permissions are reset. `message` is the iOS usage description, when the module has one.
+ */
+export async function requestPermission(kind: PermissionKind, message?: string): Promise<PermissionResponse> {
+  const host = getHost()
+  const current = host.getPermission(kind)
+  if (current !== 'undetermined') {
+    return permissionResponse(current)
+  }
+  const { button } = await host.showDialog({ kind: 'permission', permission: kind, message })
+  const status: PermissionStatus = button === 0 ? 'denied' : 'granted'
+  host.setPermission(kind, status)
+  return permissionResponse(status)
 }

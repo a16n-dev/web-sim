@@ -1,4 +1,4 @@
-import { Moon, RotateCcw, RotateCw, Smartphone, Sun, Undo2 } from 'lucide-react'
+import { Moon, RotateCcw, RotateCw, ShieldOff, Smartphone, Sun, Undo2 } from 'lucide-react'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { projectName } from 'virtual:web-sim/sim-config'
 import type { Device, Platform } from '../../devices/types.ts'
@@ -6,6 +6,7 @@ import { pressBack } from '../../runtime/index.ts'
 import { frameLayout, screenSize } from './geometry.ts'
 import type { HostStore } from './host.ts'
 import { SystemBars } from './SystemBars.tsx'
+import { HapticIndicator, SystemOverlay } from './SystemOverlay.tsx'
 
 const PATH_KEY = 'web-sim:app-path'
 const STAGE_PADDING = 48
@@ -13,10 +14,12 @@ const STAGE_PADDING = 48
 export function Shell({ host }: { host: HostStore }) {
   const state = useSyncExternalStore(host.subscribe, host.getState)
   const statusBar = useSyncExternalStore(host.subscribe, host.getStatusBar)
+  const ui = useSyncExternalStore(host.subscribe, host.getUi)
   const { device, orientation, appearance } = state
   const readyPlatform = usePlatformReady(device.platform)
   const [generation, setGeneration] = useState(0)
   const frameRef = useRef<HTMLIFrameElement>(null)
+  const deviceRef = useRef<HTMLDivElement>(null)
 
   const rememberPath = useCallback(() => {
     try {
@@ -36,15 +39,35 @@ export function Shell({ host }: { host: HostStore }) {
 
   const changeDevice = (id: string) => {
     rememberPath()
-    host.resetStatusBar()
     host.setDevice(id)
   }
 
   const reload = () => {
     rememberPath()
-    host.resetStatusBar()
     setGeneration((value) => value + 1)
   }
+
+  // A haptic buzzes the device: a few pixels of shake, stronger for heavier kinds. Animated without re-rendering it,
+  // which would reload the app.
+  useEffect(() => {
+    const element = deviceRef.current
+    if (ui.haptic === null || element === null) {
+      return
+    }
+    const strength = { light: 1, soft: 1, selection: 0.6, medium: 1.5, rigid: 1.5, heavy: 2.5, success: 1.5, warning: 2, error: 2.5 }[ui.haptic.kind]
+    const base = element.style.transform
+    element.animate(
+      [0, strength, -strength, strength, 0].map((x) => ({ transform: `${base} translateX(${x}px)` })),
+      { duration: ui.haptic.kind === 'error' || ui.haptic.kind === 'warning' ? 260 : 140 },
+    )
+  }, [ui.haptic])
+
+  const run = readyPlatform === device.platform ? `${device.id}:${generation}` : null
+  useEffect(() => {
+    if (run !== null) {
+      host.startRun()
+    }
+  }, [host, run])
 
   const back = () => {
     const appWindow = frameRef.current?.contentWindow
@@ -69,7 +92,14 @@ export function Shell({ host }: { host: HostStore }) {
           <DevicePicker devices={host.devices} value={device.id} onChange={changeDevice} />
           <span className="ws-divider" />
           <IconButton
-            label={orientation === 'portrait' ? 'Rotate to landscape' : 'Rotate to portrait'}
+            label={
+              ui.orientationLock !== null
+                ? `Locked to ${ui.orientationLock} by the app`
+                : orientation === 'portrait'
+                  ? 'Rotate to landscape'
+                  : 'Rotate to portrait'
+            }
+            disabled={ui.orientationLock !== null}
             onClick={() => host.setOrientation(orientation === 'portrait' ? 'landscape' : 'portrait')}
           >
             {orientation === 'portrait' ? <RotateCcw size={16} /> : <RotateCw size={16} />}
@@ -85,6 +115,9 @@ export function Shell({ host }: { host: HostStore }) {
               <Undo2 size={16} />
             </IconButton>
           )}
+          <IconButton label="Reset permissions" onClick={() => host.resetPermissions()}>
+            <ShieldOff size={16} />
+          </IconButton>
           <IconButton label="Reload app" onClick={reload}>
             <ReloadIcon />
           </IconButton>
@@ -96,7 +129,9 @@ export function Shell({ host }: { host: HostStore }) {
       <main className="ws-stage">
         {/* A transform does not shrink the box it takes in the layout, so this box is the scaled size. */}
         <div className="ws-device-slot" style={{ width: layout.frame.width * scale, height: layout.frame.height * scale }}>
+        <HapticIndicator ui={ui} />
         <div
+          ref={deviceRef}
           className="ws-device"
           style={{
             width: layout.frame.width,
@@ -158,8 +193,17 @@ export function Shell({ host }: { host: HostStore }) {
               orientation={orientation}
               screen={screen}
               content={content}
+              navigationContent={ui.navigationBar.style === 'auto' ? content : ui.navigationBar.style}
+              navigationHidden={ui.navigationBar.hidden}
               statusBarHidden={statusBar.hidden}
               onBack={back}
+            />
+            <SystemOverlay
+              host={host}
+              ui={ui}
+              device={device}
+              appearance={appearance}
+              topInset={device.insets[orientation].top}
             />
           </div>
         </div>
@@ -239,9 +283,19 @@ function DevicePicker({ devices, value, onChange }: { devices: Device[]; value: 
   )
 }
 
-function IconButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+function IconButton({
+  label,
+  onClick,
+  disabled = false,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  disabled?: boolean
+  children: React.ReactNode
+}) {
   return (
-    <button type="button" className="ws-icon-button" onClick={onClick} title={label} aria-label={label}>
+    <button type="button" className="ws-icon-button" onClick={onClick} title={label} aria-label={label} disabled={disabled}>
       {children}
     </button>
   )

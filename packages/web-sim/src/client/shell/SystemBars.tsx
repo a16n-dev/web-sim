@@ -10,6 +10,8 @@ export function SystemBars({
   orientation,
   screen,
   content,
+  navigationContent = content,
+  navigationHidden = false,
   statusBarHidden,
   onBack,
 }: {
@@ -18,6 +20,9 @@ export function SystemBars({
   screen: { width: number; height: number }
   /** The colour of the status bar's and home indicator's content. */
   content: 'light' | 'dark'
+  /** Android lets the app colour the navigation bar apart from the status bar. */
+  navigationContent?: 'light' | 'dark'
+  navigationHidden?: boolean
   statusBarHidden: boolean
   onBack: () => void
 }) {
@@ -27,7 +32,14 @@ export function SystemBars({
     <div className="ws-system" style={{ color }}>
       {showStatusBar && (device.platform === 'ios' ? <IosStatusBar device={device} screen={screen} /> : <AndroidStatusBar device={device} />)}
       <Cutout device={device} orientation={orientation} screen={screen} />
-      <Navigation device={device} orientation={orientation} color={color} onBack={onBack} />
+      {!navigationHidden && (
+        <Navigation
+          device={device}
+          orientation={orientation}
+          color={navigationContent === 'light' ? '#ffffff' : '#000000'}
+          onBack={onBack}
+        />
+      )}
     </div>
   )
 }

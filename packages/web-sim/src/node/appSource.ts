@@ -2,6 +2,7 @@ import type { Plugin } from 'vite'
 import { CLIENT_ENTRY } from './paths.ts'
 import type { Project } from './config.ts'
 import type { PlatformScope } from './platform.ts'
+import { readAppInfo } from './appInfo.ts'
 
 const ASSET_EXTENSIONS = [
   'png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'bmp', 'svg', 'ttf', 'otf', 'woff', 'woff2',
@@ -93,6 +94,7 @@ export function appPage(project: Project, deviceIds: { devices: unknown[]; defau
           `export const projectName = ${JSON.stringify(project.name)};`,
           `export const devices = ${JSON.stringify(deviceIds.devices)};`,
           `export const defaultDevice = ${JSON.stringify(deviceIds.defaultDevice)};`,
+          `export const appInfo = ${JSON.stringify(readAppInfo(project.root, project.name))};`,
         ].join('\n')
       }
       if (id !== `\0${APP_CONFIG}`) {
