@@ -33,6 +33,8 @@ export class KeyboardController {
   private layoutCache: { key: string; layout: KeyboardLayout } | null = null
   /** When the keyboard last started sliding in. */
   shownAt = 0
+  /** Typing waiting for the next field to focus, as the panel's Type button asks with no field focused. */
+  private armed: ((keyboard: KeyboardController) => void) | null = null
 
   constructor(context: PluginContext<KeyboardState>) {
     this.context = context
@@ -58,9 +60,23 @@ export class KeyboardController {
 
   getLive = (): Live => this.live
 
+  /** Runs `start` when the next field focuses; null cancels. */
+  arm(start: ((keyboard: KeyboardController) => void) | null): void {
+    this.armed = start
+    this.notify()
+  }
+
+  isArmed(): boolean {
+    return this.armed !== null
+  }
+
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  platform(): 'ios' | 'android' {
+    return this.context.sim().device.platform
   }
 
   state(): KeyboardState {
@@ -168,6 +184,12 @@ export class KeyboardController {
     this.context.set({ field: config, layer: 'letters', shift: autoShift(textBefore, config.autoCapitalize) ? 'on' : 'off' })
     this.notify()
     this.sync()
+    const start = this.armed
+    if (start !== null) {
+      this.armed = null
+      this.notify()
+      start(this)
+    }
   }
 
   private blur(): void {

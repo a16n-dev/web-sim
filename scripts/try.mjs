@@ -8,7 +8,7 @@
  * prints an expression evaluated in the app's frame, {"page": "name"} saves the whole window (with the panels),
  * {"control": {...}} posts a command to the control channel and prints the reply (see src/node/control.ts),
  * {"key": "letter:h"} presses a key of the drawn keyboard by its id (plugins/keyboard/layouts),
- * {"type": "text"} types on the computer's keyboard into whatever the app has focused.
+ * {"click": "css"} presses shell UI by selector, {"device": "name"} saves just the drawn device, in either orientation, {"type": "text"} types on the computer's keyboard into whatever the app has focused.
  */
 import { createRequire } from 'node:module'
 import path from 'node:path'
@@ -33,6 +33,8 @@ for (const step of JSON.parse(stepsJson)) {
   if (step.page) await page.screenshot({ path: `${SP}/${step.page}.png` })
   if (step.panels !== undefined) { await page.evaluate((open) => localStorage.setItem('web-sim:panels-open', String(open)), step.panels); await page.reload(); await page.waitForTimeout(2500) }
   if (step.control) { const r = await fetch(`http://localhost:${port}/__web-sim/control`, { method: 'POST', body: JSON.stringify(step.control) }); console.log('control', JSON.stringify(step.control), '=>', JSON.stringify(await r.json())); await page.waitForTimeout(300) }
+  if (step.click) { await page.locator(step.click).first().click(); await page.waitForTimeout(300) }
+  if (step.device) await page.locator('.ws-device-slot').screenshot({ path: `${SP}/${step.device}.png` })
   if (step.key) { await page.locator(`[data-key="${step.key}"]`).first().click(); await page.waitForTimeout(150) }
   if (step.type) { await page.keyboard.type(step.type, { delay: 40 }); await page.waitForTimeout(200) }
   if (step.eval) console.log(step.eval, '=>', JSON.stringify(await app().evaluate(step.eval)))

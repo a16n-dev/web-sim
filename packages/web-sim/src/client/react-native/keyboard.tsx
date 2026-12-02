@@ -161,7 +161,8 @@ export class KeyboardAvoidingView extends Component<KeyboardAvoidingViewProps, {
     const shared = { ref: this.viewRef as never, onLayout: this.onLayout as never, ...props }
     switch (behavior) {
       case 'height': {
-        const heightStyle = this.frame !== null && bottom > 0 ? { height: this.initialFrameHeight - bottom, flex: 0 } : null
+        // React Native's `flex: 0`, which react-native-web would turn into a zero flex basis that ignores the height.
+        const heightStyle = this.frame !== null && bottom > 0 ? { height: this.initialFrameHeight - bottom, flexGrow: 0, flexShrink: 0, flexBasis: 'auto' } : null
         return (
           <View {...shared} style={StyleSheet.compose(style, [heightStyle, animated('height')] as never)}>
             {children}

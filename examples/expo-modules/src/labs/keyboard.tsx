@@ -63,18 +63,13 @@ function Chat({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const theme = useTheme();
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView testID="keyboard-chat" behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[styles.chat, { backgroundColor: theme.background }]}>
+      <KeyboardAvoidingView testID="keyboard-chat-view" behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={[styles.chat, { backgroundColor: theme.background }]}>
         <Pressable testID="keyboard-chat-close" onPress={onClose} style={styles.close}>
           <Text style={{ color: theme.text, fontSize: 16 }}>Close</Text>
         </Pressable>
         <View style={styles.messages}>
           <Text style={{ color: theme.textSecondary }}>KeyboardAvoidingView</Text>
         </View>
-        <KeyboardStickyView offset={{ closed: 0, opened: 0 }} style={styles.sticky}>
-          <Text testID="keyboard-sticky" style={{ color: theme.textSecondary, fontSize: 12 }}>
-            KeyboardStickyView
-          </Text>
-        </KeyboardStickyView>
         <TextInput
           testID="keyboard-chat-field"
           placeholder="Message"
@@ -83,6 +78,11 @@ function Chat({ visible, onClose }: { visible: boolean; onClose: () => void }) {
           style={[styles.field, styles.chatField, { color: theme.text, borderColor: theme.backgroundSelected }]}
         />
       </KeyboardAvoidingView>
+      <KeyboardStickyView offset={{ closed: 0, opened: 0 }} style={styles.sticky}>
+        <Text testID="keyboard-sticky" style={{ color: theme.textSecondary, fontSize: 12 }}>
+          KeyboardStickyView
+        </Text>
+      </KeyboardStickyView>
     </Modal>
   );
 }

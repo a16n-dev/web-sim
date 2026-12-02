@@ -10,6 +10,8 @@ import { INITIAL_KEYBOARD, type KeyboardState as PluginKeyboardState, TIMING } f
  * this one follows the plugin's state: `shown` and `height` as the keyboard starts to slide, `frame` once it has
  * settled. Values animate with the drawn keyboard's own duration and curve, so views that follow it move with it.
  *
+ * The library's files are not run through the worklets Babel plugin, so animated styles list their dependencies, shared values among them.
+ *
  * `OverKeyboardView` draws in the app, which sits under the keyboard; on a device it draws over the keyboard.
  */
 
@@ -314,7 +316,7 @@ export const KeyboardAvoidingView = forwardRef(function KeyboardAvoidingView(
   const avoidStyle = useAnimatedStyle(() => {
     const overlap = enabled ? Math.max(0, -height.value - gap.value) : 0
     return behavior === 'position' ? { transform: [{ translateY: -overlap }] } : { paddingBottom: overlap }
-  })
+  }, [enabled, behavior, height, gap])
   const setRef = (node: ComponentRef<typeof View> | null) => {
     element.current = node as unknown as HTMLElement | null
     if (typeof ref === 'function') {
@@ -346,7 +348,7 @@ export function KeyboardStickyView({ offset = {}, enabled = true, style, childre
   const opened = offset.opened ?? 0
   const stickyStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: enabled ? height.value + closed + (opened - closed) * progress.value : closed }],
-  }))
+  }), [enabled, closed, opened, height, progress])
   return (
     <Animated.View style={[style, stickyStyle]} {...props}>
       {children}
@@ -426,7 +428,7 @@ type KeyboardScrollViewProps = ComponentProps<typeof ScrollView> & {
 
 function KeyboardSpacer({ lift, extra }: { lift: boolean; extra: number }) {
   const { height } = useReanimatedKeyboardAnimation()
-  const spacerStyle = useAnimatedStyle(() => ({ height: lift ? Math.max(0, -height.value + extra) : 0 }))
+  const spacerStyle = useAnimatedStyle(() => ({ height: lift ? Math.max(0, -height.value + extra) : 0 }), [lift, extra, height])
   return <Animated.View style={spacerStyle} />
 }
 

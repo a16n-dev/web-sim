@@ -1,5 +1,5 @@
 import { Keyboard as KeyboardIcon } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Button, defineShellPlugin, Field, type OverlayProps, type PanelProps, type PluginContext, Row, Slider, TextField, Toggle } from 'web-sim/shell'
 import { KeyboardController, sleep } from './controller.ts'
 import { KeyboardView } from './Keyboard.tsx'
@@ -12,6 +12,18 @@ let controller: KeyboardController | null = null
 function keyboardFor(context: PluginContext<KeyboardState>): KeyboardController {
   controller ??= new KeyboardController(context)
   return controller
+}
+
+async function typeInto(keyboard: KeyboardController, text: string, speed?: number): Promise<KeyboardState> {
+  const state = keyboard.state()
+  // Typing starts once the keyboard has slid in.
+  const elapsed = performance.now() - keyboard.shownAt
+  const drawn = TIMING[keyboard.platform()].drawnMs
+  if (state.shown && elapsed < drawn) {
+    await sleep(drawn - elapsed + 80)
+  }
+  await typeText(keyboard, text, { wordsPerMinute: speed ?? state.wordsPerMinute, stopped: () => keyboard.state().field === null })
+  return keyboard.state()
 }
 
 const KEY_NAMES: Record<string, string> = {
@@ -33,21 +45,12 @@ export default defineShellPlugin<KeyboardState>({
   setup: (context) => keyboardFor(context).attach(),
   actions: {
     /** Types `text` into the focused field through the keyboard, at `speed` words per minute. */
-    type: async (context, args) => {
+    type: (context, args) => {
       const { text, speed } = args as { text: string; speed?: number }
-      const keyboard = keyboardFor(context)
-      const state = context.state()
-      if (state.field === null) {
+      if (context.state().field === null) {
         throw new Error('No text field is focused')
       }
-      // Typing starts once the keyboard has slid in.
-      const elapsed = performance.now() - keyboard.shownAt
-      const drawn = TIMING[context.sim().device.platform].drawnMs
-      if (state.shown && elapsed < drawn) {
-        await sleep(drawn - elapsed + 80)
-      }
-      await typeText(keyboard, String(text), { wordsPerMinute: speed ?? state.wordsPerMinute, stopped: () => context.state().field === null })
-      return context.state()
+      return typeInto(keyboardFor(context), String(text), speed)
     },
     /** Blurs the focused field, which puts the keyboard away. */
     dismiss: (context) => {
@@ -58,7 +61,7 @@ export default defineShellPlugin<KeyboardState>({
       const { key } = args as { key: string }
       const keyboard = keyboardFor(context)
       const name = KEY_NAMES[key.toLowerCase()] ?? key
-      const id = [name, `letter:${name}`, `char:${name}`].find((candidate) => keyboard.findKey(candidate) !== undefined)
+      const id = [name, `letter:${name.toLowerCase()}`, `char:${name}`].find((candidate) => keyboard.findKey(candidate) !== undefined)
       if (id === undefined) {
         const keys = keyboard.layout().keys.map((spec) => spec.id)
         throw new Error(`No key '${key}' on the keyboard now. Keys: ${keys.join(', ')}`)
@@ -79,9 +82,27 @@ function KeyboardOverlay({ state, context, sim }: OverlayProps<KeyboardState>) {
   return <KeyboardView controller={keyboard} state={state} layout={layout} appearance={sim.appearance} />
 }
 
+/** The panel's buttons keep the app's field focused, as the keyboard's own keys do. */
+const keepFocus = (event: { preventDefault(): void }) => event.preventDefault()
+
 function KeyboardPanel({ state, set, run, sim }: PanelProps<KeyboardState>) {
   const [text, setText] = useState('Hello from web-sim')
+  const keyboard = controller
+  const armed = useSyncExternalStore(keyboard?.subscribe ?? noSubscribe, () => keyboard?.isArmed() ?? false)
   const field = state.field
+  const type = () => {
+    if (keyboard === null) {
+      return
+    }
+    if (armed) {
+      keyboard.arm(null)
+    } else if (field === null) {
+      // Typing waits for the next field the app focuses: the text box above took the focus from the app.
+      keyboard.arm((focused) => void typeInto(focused, text))
+    } else {
+      void Promise.resolve(run('type', { text })).catch(() => undefined)
+    }
+  }
   return (
     <>
       <Field label="Field" value={field === null ? 'None' : `${field.keyboardType} · ${field.returnKeyType}`} />
@@ -95,14 +116,18 @@ function KeyboardPanel({ state, set, run, sim }: PanelProps<KeyboardState>) {
       <Field label="Type">
         <TextField label="Text to type" value={text} onChange={setText} />
       </Field>
-      <Row>
-        <Button title="Type into the focused field" onClick={() => void Promise.resolve(run('type', { text })).catch(() => undefined)}>
-          Type
-        </Button>
-        <Button title="Dismiss the keyboard" onClick={() => run('dismiss')}>
-          Dismiss
-        </Button>
-      </Row>
+      <div onMouseDown={keepFocus}>
+        <Row>
+          <Button title={armed ? 'Stop waiting for a field' : 'Type into the focused field, or the next one focused'} onClick={type}>
+            {armed ? 'Cancel' : 'Type'}
+          </Button>
+          <Button title="Dismiss the keyboard" onClick={() => run('dismiss')}>
+            Dismiss
+          </Button>
+        </Row>
+      </div>
     </>
   )
 }
+
+const noSubscribe = () => () => undefined
