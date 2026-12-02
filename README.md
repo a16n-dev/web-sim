@@ -36,6 +36,15 @@ One dev server serves one platform at a time. When the shell switches to a devic
 the server, which drops the transformed app modules, and the app reloads with the other platform's files. Set
 `resolveNativeFiles: false` for an app whose `.web.tsx` files are the ones to simulate.
 
+Some libraries' platform branches are only look and feel: React Navigation picks its header, back button, tab bar
+and fonts with `Platform.select`. Those can see the device's platform too, while still loading their web files, so
+no native module is reached: their `react-native` is the app's, `process.env.EXPO_OS` is the device's platform, and
+an image with `.ios` / `.android` variants (`back-icon@3x.ios.png`) loads the device's one. An override rule opts a
+package in with `platform: 'device'`, or some of its files with `platform: { device: ['build/views/'] }`; the
+config's `devicePlatform: ['@app/theme']` opts in a package at any version, such as a monorepo's own packages. It
+is not the default, because many libraries use `Platform.OS === 'web'` to pick the only path that works in a
+browser (gesture handler registers its web handlers that way). See `docs/device-platform-in-libraries.md`.
+
 ### Overrides
 
 Whatever a library does on the web that a phone would not, an override changes. Each package's overrides are a
@@ -61,6 +70,7 @@ A rule can:
 | `files` | Replace files of the package, by their path from the package's root |
 | `patch` | Change the package's source files: `{ file, replace(source) }`. A patch that no longer changes its file is an error |
 | `stub` | Replace the whole package with a stub where every call does nothing |
+| `platform` | `'device'`, or `{ device: [paths] }`: the package (or those files, by path from its root; a path ending in `/` is a folder) sees the device's platform |
 
 - **Versions** are matched per import, against the copy of the package that import reaches, so two installed
   versions can get different overrides. The first rule whose range matches applies. A package that has overrides but
@@ -83,7 +93,7 @@ Built in:
 | `react-native-web` | The platform's system font as the fallback for every font family; presses that show at once and last 130ms; opacity clamped as React Native clamps it; `experimental_backgroundImage`; layout events when a view moves as well as resizes, at mount even at zero size, with a `target` |
 | `react-native-safe-area-context` | Insets from the simulated device, updated on rotation |
 | `expo-status-bar` | Drives the drawn status bar (React Native's own `StatusBar` does too, through the `react-native` shim, and expo-router's native stack `statusBarStyle`). With no style, or React Native's `default`, iOS's bar follows the content under it, as `UIStatusBarStyleDefault` does since iOS 17; `light`, `dark` and expo-status-bar's `auto` (which follows the appearance) hold it |
-| `expo-router` | `NativeTabs` drawn as iOS's floating tab bar or Android's Material navigation bar |
+| `expo-router` | `NativeTabs` drawn as iOS's floating tab bar or Android's Material navigation bar; its bundled React Navigation sees the device's platform, so stack headers, back buttons and tab bars are the iOS or Android ones |
 | `expo-modules-core` | Drops type-only imports esbuild rejects |
 | `expo-splash-screen` | The app's splash screen, held and hidden as the app asks |
 | `expo-haptics` | Each haptic is an entry in the event log (`haptics.impact`, `haptics.notification`, `haptics.selection`, `haptics.android`); nothing shows on the device |

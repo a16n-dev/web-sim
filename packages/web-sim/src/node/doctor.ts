@@ -30,6 +30,8 @@ export function diagnose(context: SimContext): DoctorRow[] {
         rule.replace && 'replaces entry',
         rule.files && `replaces ${Object.keys(rule.files).length} file(s)`,
         rule.patch && `${rule.patch.length} patch(es)`,
+        rule.platform === 'device' && 'sees the device platform',
+        typeof rule.platform === 'object' && `${rule.platform.device.length} path(s) see the device platform`,
       ].filter(Boolean)
       rows.push({
         name,
@@ -37,6 +39,10 @@ export function diagnose(context: SimContext): DoctorRow[] {
         status: rule.stub ? 'stub' : 'override',
         detail: `${kinds.join(', ')} · ${rule.origin} '${rule.versions}'${rule.note ? ` · ${rule.note}` : ''}`,
       })
+      continue
+    }
+    if (registry.devicePlatformPackages.has(name)) {
+      rows.push({ name, version: info.version, status: 'override', detail: 'sees the device platform · devicePlatform in web-sim.config' })
       continue
     }
     if (registry.rulesFor(name).length > 0) {

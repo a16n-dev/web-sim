@@ -19,6 +19,12 @@ export type WebSimConfig = {
   overridesDir?: string
   /** Installed native-only packages to replace with stubs, for any version. */
   stub?: string[]
+  /**
+   * Installed packages that see the simulated device's platform (`Platform.OS` is `ios` or `android`), for any
+   * version: the project's own packages in a monorepo, or a library whose platform branches are look and feel. They
+   * still load their web files. See `platform` on an override rule to do this for one range of versions.
+   */
+  devicePlatform?: string[]
   /** Overrides written inline instead of in `overridesDir`. */
   overrides?: PackageOverrides[]
   /** Plugins, added to the built-in ones; one with a built-in plugin's name replaces it. */

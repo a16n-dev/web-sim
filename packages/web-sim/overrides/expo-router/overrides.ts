@@ -8,7 +8,8 @@ const SHARED = {
 export default defineOverrides('expo-router', [
   {
     versions: '>=58 <59',
-    note: "native tabs drawn as the platform tab bar; device safe-area insets; the native stack's autoHideHomeIndicator drives the home indicator and its statusBarStyle the status bar",
+    note: "native tabs drawn as the platform tab bar; device safe-area insets; the native stack's autoHideHomeIndicator drives the home indicator and its statusBarStyle the status bar; its bundled React Navigation (headers, back button, tab bar, fonts) sees the device's platform, while expo-router's own linking stays on its web path",
+    platform: { device: ['build/react-navigation/'] },
     files: {
       ...SHARED,
       'build/react-navigation/native-stack/views/NativeStackView.js': './NativeStackView.tsx',

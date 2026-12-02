@@ -4,7 +4,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import semver from 'semver'
 import type { OverrideRule, PackageOverrides, SourcePatch } from './define.ts'
-import { RUNTIME_ENTRY } from '../paths.ts'
+import { RN_APP_SHIM, RUNTIME_ENTRY } from '../paths.ts'
 import { entryFiles, type PackageInfo, packageOfFile } from './packages.ts'
 
 export const DEFINITION_FILE = 'overrides.ts'
@@ -34,6 +34,9 @@ export class OverrideRegistry {
   readonly warnings = new Map<string, Warning>()
   /** Every file the overrides are made of, for the pre-bundle's hash and the watcher. */
   readonly files: string[] = []
+  /** Packages the project's config says see the device's platform, for any version. */
+  devicePlatformPackages = new Set<string>()
+  private readonly devicePlatformCache = new Map<string, boolean>()
   onWarning: (warning: Warning) => void = () => undefined
 
   static async load(dirs: { dir: string; origin: OverrideOrigin }[], extra: PackageOverrides[] = []) {
@@ -156,6 +159,46 @@ export class OverrideRegistry {
     return null
   }
 
+  /**
+   * Whether a dependency's file sees the simulated device's platform rather than `web`: its package is listed in the
+   * config's `devicePlatform`, or the rule for its version has `platform: 'device'` covering it.
+   */
+  seesDevicePlatform(file: string): boolean {
+    let sees = this.devicePlatformCache.get(file)
+    if (sees === undefined) {
+      sees = this.computeDevicePlatform(file)
+      this.devicePlatformCache.set(file, sees)
+    }
+    return sees
+  }
+
+  private computeDevicePlatform(file: string): boolean {
+    if (!file.includes(`${path.sep}node_modules${path.sep}`)) {
+      return false
+    }
+    const owner = packageOfFile(file)
+    if (owner === null) {
+      return false
+    }
+    if (this.devicePlatformPackages.has(owner.info.name)) {
+      return true
+    }
+    const platform = this.byPackage.has(owner.info.name) ? this.ruleFor(owner.info)?.platform : undefined
+    if (platform === undefined) {
+      return false
+    }
+    if (platform === 'device') {
+      return true
+    }
+    return platform.device.some((pattern) =>
+      typeof pattern === 'string'
+        ? pattern.endsWith('/')
+          ? owner.relative.startsWith(pattern)
+          : owner.relative === pattern
+        : pattern.test(owner.relative),
+    )
+  }
+
   private entriesOf(info: PackageInfo): Set<string> {
     let entries = this.entryCache.get(info.dir)
     if (entries === undefined) {
@@ -170,8 +213,9 @@ export class OverrideRegistry {
    */
   hash(): string {
     const hash = createHash('sha256')
+    // The code that applies overrides, and the `react-native` shims, decide what the pre-bundle holds too.
     // Overrides bundle `web-sim/runtime` into the dependencies they replace, so it is part of what they are.
-    const runtime = [...walk(path.dirname(RUNTIME_ENTRY))]
+    const runtime = [...walk(path.dirname(RUNTIME_ENTRY)), ...walk(path.dirname(RN_APP_SHIM)), ...walk(import.meta.dirname)]
     for (const file of [...this.files, ...runtime].sort()) {
       hash.update(file)
       hash.update(readFileSync(file))
@@ -181,6 +225,7 @@ export class OverrideRegistry {
         hash.update(name + JSON.stringify(rules, (_, value) => (typeof value === 'function' ? String(value) : value)))
       }
     }
+    hash.update(JSON.stringify([...this.devicePlatformPackages].sort()))
     return hash.digest('hex').slice(0, 10)
   }
 }
