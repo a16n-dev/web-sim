@@ -161,9 +161,6 @@ export interface SimHost {
   getNavigationBar(): { style: StatusBarStyle; hidden: boolean }
   /** Only in the shell: the app opened on its own has no notifications. */
   notificationCenter?: SimNotificationCenter
-  /** The screen's brightness, 0 to 1, as the app sets it (`expo-brightness`). It lasts until the shell reloads. */
-  getBrightness(): number
-  setBrightness(level: number): void
 }
 
 /**
@@ -198,7 +195,6 @@ function fallbackHost(): SimHost {
     appearance: 'light',
   }
   const permissions = new Map<PermissionKind, PermissionStatus>()
-  let brightness = 0.5
   return {
     getState: () => state,
     subscribe: () => () => undefined,
@@ -228,10 +224,6 @@ function fallbackHost(): SimHost {
       on: () => () => undefined,
     },
     getNavigationBar: () => ({ style: 'auto', hidden: false }),
-    getBrightness: () => brightness,
-    setBrightness: (level) => {
-      brightness = level
-    },
   }
 }
 

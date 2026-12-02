@@ -45,8 +45,6 @@ export type SystemUi = {
   permissions: Partial<Record<PermissionKind, PermissionStatus>>
   orientationLock: Orientation | null
   navigationBar: { style: StatusBarStyle; hidden: boolean }
-  /** The screen's brightness as the app set it, 0 to 1. */
-  brightness: number
 }
 
 /**
@@ -89,7 +87,6 @@ export class HostStore implements SimHost {
       permissions: readJson(this.permissionsKey()) ?? {},
       orientationLock: null,
       navigationBar: { style: 'auto', hidden: false },
-      brightness: 0.5,
     }
     const stored = readStored()
     this.sizes = stored?.sizes ?? {}
@@ -157,12 +154,6 @@ export class HostStore implements SimHost {
   }
 
   getNavigationBar = (): { style: StatusBarStyle; hidden: boolean } => this.ui.navigationBar
-  getBrightness = (): number => this.ui.brightness
-
-  setBrightness = (level: number): void => {
-    this.setUi({ brightness: Math.min(1, Math.max(0, level)) })
-  }
-
   showDialog = (dialog: Dialog): Promise<DialogResult> =>
     new Promise((resolve) => {
       const queued: QueuedDialog = { id: this.nextId++, dialog, resolve }

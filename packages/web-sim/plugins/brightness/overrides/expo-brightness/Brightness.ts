@@ -1,5 +1,6 @@
 import { createPermissionHook, PermissionStatus, type PermissionResponse } from 'expo'
-import { getHost, platform, sessionValue, subscribe } from 'web-sim/runtime'
+import { platform, plugin } from 'web-sim/runtime'
+import { type BrightnessState, INITIAL_BRIGHTNESS, screenLevel } from '../../state.ts'
 
 export const BrightnessMode = { UNKNOWN: 0, AUTOMATIC: 1, MANUAL: 2 } as const
 export type BrightnessMode = (typeof BrightnessMode)[keyof typeof BrightnessMode]
@@ -9,17 +10,12 @@ export type BrightnessEvent = { brightness: number }
 export { PermissionStatus } from 'expo'
 
 /**
- * The shell holds the screen's brightness and dims the drawn screen to match. On iOS the app sets the screen's own
- * brightness. On Android it sets its window's, which lasts until the app restarts, over the system's level.
+ * The brightness panel's levels. On iOS the app sets the screen's own brightness, which is the system's. On Android
+ * it sets its window's, which lasts until the app restarts or restores it, over the system's level.
  */
-type AndroidBrightness = { system: number; mode: BrightnessMode }
+const brightness = () => plugin<BrightnessState>('brightness', INITIAL_BRIGHTNESS)
 
-function android(): AndroidBrightness {
-  return sessionValue('expo-brightness:android', () => ({ system: getHost().getBrightness(), mode: BrightnessMode.AUTOMATIC as BrightnessMode }))
-}
-
-/** The app's window brightness on Android, for this run of the app. */
-const appWindow = window as Window & { __webSimWindowBrightness?: number }
+const MODES = { automatic: BrightnessMode.AUTOMATIC, manual: BrightnessMode.MANUAL } as const
 
 function clamp(value: number, name: string): number {
   const clamped = Math.max(0, Math.min(value, 1))
@@ -29,11 +25,6 @@ function clamp(value: number, name: string): number {
   return clamped
 }
 
-if (platform() === 'android' && appWindow.__webSimWindowBrightness === undefined) {
-  // A restarted app no longer overrides the system's level.
-  getHost().setBrightness(android().system)
-}
-
 const granted: PermissionResponse = { status: PermissionStatus.GRANTED, granted: true, canAskAgain: true, expires: 'never' }
 
 export async function isAvailableAsync(): Promise<boolean> {
@@ -41,19 +32,16 @@ export async function isAvailableAsync(): Promise<boolean> {
 }
 
 export async function getBrightnessAsync(): Promise<number> {
-  return getHost().getBrightness()
+  return screenLevel(brightness().get(), platform())
 }
 
 export async function setBrightnessAsync(brightnessValue: number): Promise<void> {
   const level = clamp(brightnessValue, 'setBrightnessAsync')
-  if (platform() === 'android') {
-    appWindow.__webSimWindowBrightness = level
-  }
-  getHost().setBrightness(level)
+  brightness().set(platform() === 'android' ? { app: level } : { app: level, system: level })
 }
 
 export async function getSystemBrightnessAsync(): Promise<number> {
-  return platform() === 'android' ? android().system : getBrightnessAsync()
+  return brightness().get().system
 }
 
 export async function setSystemBrightnessAsync(brightnessValue: number): Promise<void> {
@@ -61,32 +49,26 @@ export async function setSystemBrightnessAsync(brightnessValue: number): Promise
   if (platform() !== 'android') {
     return setBrightnessAsync(level)
   }
-  const state = android()
-  state.system = level
-  state.mode = BrightnessMode.MANUAL
-  if (appWindow.__webSimWindowBrightness === undefined) {
-    getHost().setBrightness(level)
-  }
+  brightness().set({ system: level, mode: 'manual' })
 }
 
 export async function restoreSystemBrightnessAsync(): Promise<void> {
   if (platform() === 'android') {
-    delete appWindow.__webSimWindowBrightness
-    getHost().setBrightness(android().system)
+    brightness().set({ app: null })
   }
 }
 
 export async function isUsingSystemBrightnessAsync(): Promise<boolean> {
-  return platform() === 'android' && appWindow.__webSimWindowBrightness === undefined
+  return platform() === 'android' && brightness().get().app === null
 }
 
 export async function getSystemBrightnessModeAsync(): Promise<BrightnessMode> {
-  return platform() === 'android' ? android().mode : BrightnessMode.UNKNOWN
+  return platform() === 'android' ? MODES[brightness().get().mode] : BrightnessMode.UNKNOWN
 }
 
 export async function setSystemBrightnessModeAsync(brightnessMode: BrightnessMode): Promise<void> {
   if (platform() === 'android' && brightnessMode !== BrightnessMode.UNKNOWN) {
-    android().mode = brightnessMode
+    brightness().set({ mode: brightnessMode === BrightnessMode.AUTOMATIC ? 'automatic' : 'manual' })
   }
 }
 
@@ -104,14 +86,12 @@ export const usePermissions = createPermissionHook({
   requestMethod: requestPermissionsAsync,
 })
 
-/** Hears the screen's brightness change, from this app or any other copy of the module. */
+/** Hears the screen's brightness change, from the app or the panel. */
 export function addBrightnessListener(listener: (event: BrightnessEvent) => void): { remove: () => void } {
-  let last = getHost().getBrightness()
-  const remove = subscribe(() => {
-    const brightness = getHost().getBrightness()
-    if (brightness !== last) {
-      last = brightness
-      listener({ brightness })
+  const remove = brightness().watch((next, previous) => {
+    const [level, last] = [screenLevel(next, platform()), screenLevel(previous, platform())]
+    if (level !== last) {
+      listener({ brightness: level })
     }
   })
   return { remove }

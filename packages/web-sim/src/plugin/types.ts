@@ -25,6 +25,14 @@ export type StatusBarItems = {
   airplaneMode?: boolean
 }
 
+/** How a plugin changes the drawn screen. Every plugin's effects combine: filters in order, any one blocking input. */
+export type ScreenEffect = {
+  /** A CSS filter over the screen, such as `brightness(0.4)`. */
+  filter?: string
+  /** Covers the screen so presses never reach the app; they still reach `onPress`. */
+  blockInput?: boolean
+}
+
 export type PanelProps<S extends PluginState> = {
   state: S
   set(patch: Partial<S>): void
@@ -54,6 +62,10 @@ export type ShellPlugin<S extends PluginState = PluginState> = {
   actions?: Record<string, (context: PluginContext<S>, args: unknown) => unknown>
   /** What the status bar shows for this plugin's state. */
   statusBar?: (state: S, sim: SimState) => StatusBarItems
+  /** How the plugin's state changes the drawn screen (dims it, blanks it). */
+  screen?: (state: S, sim: SimState) => ScreenEffect
+  /** Runs on every press on the device's screen, in the app or on the system UI over it. */
+  onPress?: (context: PluginContext<S>) => void
   /** Runs once when the shell starts, for timers and listeners. Returns its cleanup. */
   setup?: (context: PluginContext<S>) => void | (() => void)
 }
