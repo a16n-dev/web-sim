@@ -147,7 +147,7 @@ export function SymbolView({
   style,
   ...viewProps
 }: SymbolViewProps) {
-  const { device, appearance } = useSimState()
+  const { device, appAppearance: appearance } = useSimState()
   const android = device.platform === 'android'
   const resolved = resolve(name, android)
   if (resolved === null) {

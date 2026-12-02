@@ -16,7 +16,11 @@ export type FieldConfig = {
   /** Whether the field takes autocorrect suggestions: not a password, not `autoCorrect={false}`. */
   suggestions: boolean
   multiline: boolean
+  /** iOS's `keyboardAppearance`: `light` or `dark` pin the keyboard's look; `default` follows the app's appearance. */
+  appearance: KeyboardAppearance
 }
+
+export type KeyboardAppearance = 'default' | 'light' | 'dark'
 
 /** Where the keyboard is on the screen, as React Native's `KeyboardMetrics` gives it. */
 export type KeyboardFrame = { screenX: number; screenY: number; width: number; height: number }

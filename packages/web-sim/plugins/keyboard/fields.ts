@@ -1,10 +1,11 @@
-import type { AutoCapitalize, FieldConfig, KeyboardType, ReturnKeyType } from './state.ts'
+import type { AutoCapitalize, FieldConfig, KeyboardAppearance, KeyboardType, ReturnKeyType } from './state.ts'
 
 /**
  * Text fields in the app's document: which elements are fields, what keyboard they ask for, and editing them so
  * React sees the change. React Native Web renders `TextInput` as an `input` or `textarea` and turns its props into
  * attributes: `keyboardType` into `inputmode`, `returnKeyType` into `enterkeyhint`, `autoCapitalize`, `autoCorrect`,
- * `secureTextEntry` into `type="password"`.
+ * `secureTextEntry` into `type="password"`. The react-native-web override adds `keyboardAppearance` as
+ * `data-keyboard-appearance`.
  *
  * Elements are recognised by tag name, not `instanceof`, so this works on a document from another window.
  */
@@ -54,7 +55,13 @@ export function readFieldConfig(field: Editable): FieldConfig {
     autoCapitalize: readAutoCapitalize(field, keyboardType),
     suggestions: keyboardType === 'default' && readAutoCorrect(field),
     multiline: isTextArea(field),
+    appearance: readAppearance(field),
   }
+}
+
+function readAppearance(field: Editable): KeyboardAppearance {
+  const value = field.dataset.keyboardAppearance
+  return value === 'light' || value === 'dark' ? value : 'default'
 }
 
 function readKeyboardType(field: Editable): KeyboardType {

@@ -63,7 +63,7 @@ export default function GlassView({
   if (!liquidGlass(state) || config.style === 'none') {
     return <View {...props} style={style} onPointerDown={onPointerDown} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel} />
   }
-  const dark = colorScheme === 'auto' ? state.appearance === 'dark' : colorScheme === 'dark'
+  const dark = colorScheme === 'auto' ? state.appAppearance === 'dark' : colorScheme === 'dark'
   const animate = typeof glassEffectStyle === 'object' && glassEffectStyle.animate
   const transition = {
     transitionProperty: 'background-color, backdrop-filter, box-shadow, transform',

@@ -44,7 +44,7 @@ export function Shell({ host }: { host: HostStore }) {
   const statusItems = useMemo(() => host.plugins.statusBarItems(state), [host, state, pluginVersion])
   const statusTime = useStatusTime(host.plugins)
   const screenEffect = useMemo(() => host.plugins.screenEffect(state), [host, state, pluginVersion])
-  const { device, orientation, appearance } = state
+  const { device, orientation, appearance, appAppearance } = state
   const readyPlatform = usePlatformReady(device.platform)
   const [generation, setGeneration] = useState(0)
   const hasPanels = host.plugins.plugins.some((plugin) => plugin.Panel !== undefined)
@@ -140,8 +140,8 @@ export function Shell({ host }: { host: HostStore }) {
   /** Resizes from a size in the current orientation. */
   const resize = (size: { width: number; height: number }) =>
     host.setScreenSize(orientation === 'portrait' ? size : { width: size.height, height: size.width })
-  /** The content colour that follows the appearance: light content in dark mode. */
-  const schemeContent = appearance === 'dark' ? 'light' : 'dark'
+  /** The content colour that follows the app's appearance: light content in dark mode. */
+  const schemeContent = appAppearance === 'dark' ? 'light' : 'dark'
   const statusStyle = statusBar.screenStyle ?? statusBar.style
   // iOS's default style (since iOS 17) picks light or dark from the content under the bar, which is read here.
   const statusAdaptive = statusStyle === 'default' && device.platform === 'ios'
@@ -149,7 +149,7 @@ export function Shell({ host }: { host: HostStore }) {
   const statusTone = useBackdropTone(
     statusBarRef,
     statusAdaptive && !statusBar.hidden && orientation === 'portrait',
-    appearance === 'dark' ? '#000000' : '#ffffff',
+    appAppearance === 'dark' ? '#000000' : '#ffffff',
     STATUS_BAR_POINTS,
   )
   const content = statusStyle === 'light' || statusStyle === 'dark' ? statusStyle : statusAdaptive ? (statusTone ?? schemeContent) : schemeContent
@@ -170,7 +170,7 @@ export function Shell({ host }: { host: HostStore }) {
     homeIndicatorRef,
     // Read while faded out too, so it comes back in the right colour.
     device.navigation === 'home-indicator' && !ui.navigationBar.hidden,
-    appearance === 'dark' ? '#000000' : '#ffffff',
+    appAppearance === 'dark' ? '#000000' : '#ffffff',
   )
   useEffect(() => {
     if (homeIndicatorContent !== null) {
@@ -238,7 +238,7 @@ export function Shell({ host }: { host: HostStore }) {
           width: screen.width,
           height: screen.height,
           borderRadius: layout.screen.radius,
-          background: appearance === 'dark' ? '#000' : '#fff',
+          background: appAppearance === 'dark' ? '#000' : '#fff',
           // Plugins dim or blank the screen (the brightness, auto-lock).
           filter: screenEffect.filter,
         }}
@@ -254,8 +254,8 @@ export function Shell({ host }: { host: HostStore }) {
             src={new URL(initialPath(), location.href).href}
             allow="clipboard-read; clipboard-write; autoplay; fullscreen"
             // The frame's preferred colour scheme follows its element's `color-scheme`, so `useColorScheme` and
-            // `prefers-color-scheme` media queries in the app see the simulated appearance and update live.
-            style={{ width: screen.width, height: screen.height, colorScheme: appearance }}
+            // `prefers-color-scheme` media queries in the app see the app's appearance and update live.
+            style={{ width: screen.width, height: screen.height, colorScheme: appAppearance }}
             // Presses in the app don't bubble out of its frame, so plugins hear them from inside it.
             onLoad={(event) => {
               if (host.plugins.hearsPresses) {
@@ -284,7 +284,7 @@ export function Shell({ host }: { host: HostStore }) {
           host={host}
           ui={ui}
           device={device}
-          appearance={appearance}
+          appearance={appAppearance}
           topInset={device.insets[orientation].top}
         />
         {screenEffect.blockInput && <div className="ws-screen-block" />}

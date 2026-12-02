@@ -79,7 +79,7 @@ function KeyboardOverlay({ state, context, sim }: OverlayProps<KeyboardState>) {
   const layout = keyboard.layout(sim)
   // A rotation, or a setting that changes the keyboard's height, moves it as the device does.
   useEffect(() => keyboard.sync(), [keyboard, layout.height, state.showOnFocus])
-  return <KeyboardView controller={keyboard} state={state} layout={layout} appearance={sim.appearance} />
+  return <KeyboardView controller={keyboard} state={state} layout={layout} appearance={{ device: sim.appearance, app: sim.appAppearance }} />
 }
 
 /** The panel's buttons keep the app's field focused, as the keyboard's own keys do. */
