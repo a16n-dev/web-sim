@@ -153,10 +153,10 @@ export default defineShellPlugin<LocationState>({
         </Field>
         <Row>
           <NumberField label="Lat" value={position.latitude} digits={5} onChange={(latitude) => edit({ latitude: Math.max(-90, Math.min(90, latitude)) })} />
-          <NumberField label="Lng" value={position.longitude} digits={5} onChange={(longitude) => edit({ longitude: ((((longitude + 180) % 360) + 360) % 360) - 180 })} />
+          <NumberField label="Lng" value={position.longitude} digits={5} onChange={(longitude) => edit({ longitude: Math.abs(longitude) <= 180 ? longitude : ((((longitude + 180) % 360) + 360) % 360) - 180 })} />
           <NumberField label="Accuracy" unit="m" value={position.accuracy} onChange={(accuracy) => edit({ accuracy: Math.max(0, accuracy) })} />
           <NumberField label="Altitude" unit="m" value={position.altitude} digits={0} onChange={(altitude) => edit({ altitude })} />
-          <NumberField label="Heading" unit="°" value={position.heading} digits={0} onChange={(heading) => edit({ heading: ((heading % 360) + 360) % 360 })} />
+          <NumberField label="Heading" unit="°" value={position.heading} digits={0} onChange={(heading) => edit({ heading: heading >= 0 && heading < 360 ? heading : ((heading % 360) + 360) % 360 })} />
           <NumberField label="Speed" unit="m/s" value={position.speed} digits={1} onChange={(speed) => edit({ speed: Math.max(0, speed) })} />
         </Row>
         <Field label="Route" value={route === null ? 'None' : `${route.name} · ${km(route.travelled)} of ${km(route.length)}`}>
