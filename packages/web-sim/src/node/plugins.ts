@@ -10,8 +10,8 @@ import { findPackage } from './overrides/packages.ts'
  *
  * ```ts
  * export default definePlugin({
- *   name: 'battery',
- *   packages: ['expo-battery'],
+ *   name: 'location',
+ *   packages: ['expo-location'],
  *   overrides: './overrides',
  *   shell: './shell.tsx',
  * })
