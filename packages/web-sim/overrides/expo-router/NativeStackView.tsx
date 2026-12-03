@@ -7,8 +7,9 @@ import { getHeaderTitle, Header, Screen } from '../../elements'
 // @ts-expect-error -- the file this one replaces
 import { NativeStackView as Original } from 'web-sim:original'
 import { View } from 'react-native'
+import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { requestAutoHidden } from '../../plugins/home-indicator/requests.ts'
-import { Sheet, sheetKind, type SheetOptions } from './Sheet.tsx'
+import { Sheet, sheetKind, type SafeArea, type SheetOptions } from './Sheet.tsx'
 import { requestStatusBarStyle, type ScreenStatusBarStyle } from './statusBarRequests.ts'
 
 type Navigation = {
@@ -71,6 +72,8 @@ export function NativeStackView(props: Props) {
   )
 }
 
+const SAFE_AREA: SafeArea = { useInsets: useSafeAreaInsets, Context: SafeAreaInsetsContext as SafeArea['Context'] }
+
 /**
  * Screens presented as sheets (`sheetKind`) drawn as sheets. The web stack draws every presentation as a push, except
  * transparent modals, which keep the screen under them on show. So a sheet's screen goes to it as a transparent modal
@@ -98,7 +101,7 @@ function withSheets({ state, descriptors }: Props): Props['descriptors'] {
         statusBarStyle: options.statusBarStyle ?? (kind === 'page' ? 'light' : undefined),
       },
       render: () => (
-        <Sheet kind={kind} options={options} onDismiss={() => navigation.goBack()}>
+        <Sheet kind={kind} options={options} safeArea={SAFE_AREA} onDismiss={() => navigation.goBack()}>
           <Screen
             focused={state.index === index}
             modal

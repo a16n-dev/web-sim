@@ -1,7 +1,15 @@
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentRef, type Context, type ReactNode } from 'react'
 import { Animated, Easing, Keyboard, PanResponder, Pressable, StyleSheet, View } from 'react-native'
-import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { getState } from 'web-sim/runtime'
+
+type Insets = { top: number; right: number; bottom: number; left: number }
+
+/**
+ * react-native-safe-area-context, as the replaced NativeStackView imports it. This file is only imported by that one,
+ * so its own bare imports resolve from web-sim's folder, where an installed web-sim has no such package; the
+ * replacement's resolve from expo-router's, as the file it replaces does.
+ */
+export type SafeArea = { useInsets(): Insets; Context: Context<Insets | null> }
 
 export type SheetOptions = {
   presentation?: string
@@ -40,8 +48,9 @@ const DRAG_ZONE = 72
  * Inside it the safe area has no top inset, as a sheet's view controller has none, and a form sheet that doesn't
  * reach the bottom has no bottom inset either.
  */
-export function Sheet({ kind, options, onDismiss, children }: { kind: 'page' | 'form'; options: SheetOptions; onDismiss: () => void; children: ReactNode }) {
-  const insets = useSafeAreaInsets()
+export function Sheet({ kind, options, safeArea, onDismiss, children }: { kind: 'page' | 'form'; options: SheetOptions; safeArea: SafeArea; onDismiss: () => void; children: ReactNode }) {
+  const insets = safeArea.useInsets()
+  const InsetsProvider = safeArea.Context.Provider
   const { device } = getState()
   const ios = device.platform === 'ios'
   const [frameHeight, setFrameHeight] = useState(0)
@@ -134,7 +143,7 @@ export function Sheet({ kind, options, onDismiss, children }: { kind: 'page' | '
             { height: fit && contentHeight === 0 ? undefined : height, maxHeight: fullHeight, borderTopLeftRadius: radius, borderTopRightRadius: radius, transform: [{ translateY: Animated.add(offset, lift) }] },
             options.contentStyle as object,
           ]}>
-          <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0, bottom: reachesTop || fraction >= 1 || fit ? insets.bottom : 0 }}>
+          <InsetsProvider value={{ ...insets, top: 0, bottom: reachesTop || fraction >= 1 || fit ? insets.bottom : 0 }}>
             <View {...pan.panHandlers} style={fit ? undefined : styles.fill} onLayout={fit ? (event) => setContentHeight(event.nativeEvent.layout.height) : undefined}>
               {children}
               {grabber && (
@@ -143,7 +152,7 @@ export function Sheet({ kind, options, onDismiss, children }: { kind: 'page' | '
                 </View>
               )}
             </View>
-          </SafeAreaInsetsContext.Provider>
+          </InsetsProvider>
         </Animated.View>
       )}
     </View>
