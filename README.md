@@ -30,7 +30,9 @@ pnpm web-sim dev
 Without installing it, a `web-sim.config.ts` can still `import { defineConfig } from 'web-sim'`: the CLI resolves
 `web-sim` to itself.
 
-In this repo, `pnpm install` then `pnpm example` runs the Expo template in `examples/expo-default`.
+In this repo, `pnpm install` then `pnpm example` runs the Expo template in `examples/expo-default`. `pnpm showcase`
+runs `examples/showcase`, a travel app that uses the simulated features together on realistic screens, and
+`examples/expo-modules` has a lab per native module.
 
 ## How it works
 
