@@ -96,6 +96,10 @@ A rule can:
 - Overrides are applied as Vite pre-bundles dependencies (`src/node/overrides/plugin.ts`). The pre-bundle is keyed
   by a hash of every override file, and the dev server restarts when one changes, so an edit takes effect on the next
   load.
+- The Worklets Babel plugin (Reanimated 4) runs over dependencies as well as the app, as Metro's does
+  (`src/node/worklets.ts`): a library calling `useAnimatedStyle(() => ...)` with no dependency array throws on the web
+  without it. Only files that mention Reanimated, Worklets or a `'worklet'` directive go through Babel. `pnpm
+  check:worklets` checks it.
 
 Built in:
 

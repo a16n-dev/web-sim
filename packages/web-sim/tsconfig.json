@@ -47,6 +47,9 @@
       ],
       "semver": [
         "./node_modules/@types/semver"
+      ],
+      "@babel/core": [
+        "./node_modules/@types/babel__core"
       ]
     }
   },

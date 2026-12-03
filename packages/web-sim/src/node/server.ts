@@ -1,5 +1,4 @@
 import { existsSync, watch } from 'node:fs'
-import { createRequire } from 'node:module'
 import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import { createServer, type InlineConfig, mergeConfig, type Plugin, searchForWorkspaceRoot, type ViteDevServer } from 'vite'
@@ -16,6 +15,7 @@ import { appProxy } from './proxy.ts'
 import { EventStore, eventsChannel } from './events/store.ts'
 import { type LoadedPlugin, loadPlugins } from './plugins.ts'
 import { PlatformScope } from './platform.ts'
+import { loadWorklets, workletsPlugin } from './worklets.ts'
 
 export const DEFAULT_PORT = 5310
 
@@ -75,13 +75,13 @@ export async function createSimServer(context: SimContext, port: number, events 
 
   registry.onWarning = (warning) => console.warn(`\x1b[33mweb-sim\x1b[0m ${warning.message}`)
 
-  const requireFromProject = createRequire(path.join(project.root, 'package.json'))
-  const babelPlugins = [...(config.babelPlugins ?? [])]
-  try {
-    babelPlugins.push(requireFromProject.resolve('react-native-worklets/plugin'))
-  } catch {
-    // Not a Reanimated 4 app.
-  }
+  const worklets = loadWorklets(project.root)
+  // The app's own Babel plugins compile its files; the Worklets plugin compiles every file, as Metro's does: linked
+  // workspace packages outside the app here, dependencies in `overridesEsbuild` and `workletsPlugin`.
+  const babelPlugins = (file: string) => [
+    ...(scope.isAppSource(file) ? (config.babelPlugins ?? []) : []),
+    ...(worklets !== null && !file.startsWith(PACKAGE_ROOT + path.sep) && !file.startsWith('\0') ? [worklets.plugin] : []),
+  ]
 
   const sourceDefines = {
     __DEV__: 'true',
@@ -107,11 +107,12 @@ export async function createSimServer(context: SimContext, port: number, events 
       ...plugins.flatMap((plugin) => plugin.vite ?? []),
       scope.vitePlugin(),
       overridesPlugin(registry),
+      workletsPlugin(worklets),
       assetRequires(scope),
       platformChannel(scope),
       metroSockets(),
       react({
-        babel: (id) => ({ plugins: scope.isAppSource(id.split('?')[0]) ? babelPlugins : [] }) as never,
+        babel: (id) => ({ plugins: babelPlugins(id.split('?')[0]) }) as never,
       }),
     ],
     define: sourceDefines,
@@ -132,7 +133,7 @@ export async function createSimServer(context: SimContext, port: number, events 
       // panel imports it, and reload the page the first time.
       exclude: ['web-sim/shell'],
       esbuildOptions: {
-        plugins: [scope.esbuildPlugin(), overridesEsbuild(registry)],
+        plugins: [scope.esbuildPlugin(), overridesEsbuild(registry, worklets)],
         loader: { '.js': 'jsx' },
         resolveExtensions: WEB_EXTENSIONS,
         define: {
