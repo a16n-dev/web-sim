@@ -24,7 +24,7 @@ const STAGE_PADDING = 48
 const PANELS_KEY = 'web-sim:panels-open'
 const PANELS_WIDTH = 300
 const LOG_OPEN_KEY = 'web-sim:log-open'
-const LOG_HEIGHT_KEY = 'web-sim:log-height'
+const LOG_WIDTH_KEY = 'web-sim:log-width'
 const TOOLBAR_HEIGHT = 52
 /** Where the status bar's content is read, as fractions of the bar: under the time, and under the icons. */
 const STATUS_BAR_POINTS = [
@@ -51,16 +51,16 @@ export function Shell({ host }: { host: HostStore }) {
   const [panelsOpen, setPanelsOpen] = useState(() => readFlag(PANELS_KEY, true))
   const showPanels = hasPanels && panelsOpen
   const [logOpen, setLogOpen] = useState(() => readFlag(LOG_OPEN_KEY, false))
-  const [logHeight, setLogHeight] = useState(() => readNumber(LOG_HEIGHT_KEY, 260))
+  const [logWidth, setLogWidth] = useState(() => readNumber(LOG_WIDTH_KEY, 440))
   const toggleLog = () => {
     setLogOpen(!logOpen)
     writeFlag(LOG_OPEN_KEY, !logOpen)
   }
-  const resizeLog = (height: number) => {
-    const clamped = Math.round(Math.min(window.innerHeight * 0.7, Math.max(120, height)))
-    setLogHeight(clamped)
+  const resizeLog = (width: number) => {
+    const clamped = Math.round(Math.min(window.innerWidth * 0.6, Math.max(300, width)))
+    setLogWidth(clamped)
     try {
-      localStorage.setItem(LOG_HEIGHT_KEY, String(clamped))
+      localStorage.setItem(LOG_WIDTH_KEY, String(clamped))
     } catch {
       // Storage blocked.
     }
@@ -132,7 +132,7 @@ export function Shell({ host }: { host: HostStore }) {
     layout.frame,
     popout !== null
       ? { view: popout.window, sidebar: 0, toolbar: 0, padding: POPOUT_PADDING }
-      : { view: window, sidebar: showPanels ? PANELS_WIDTH : 0, toolbar: TOOLBAR_HEIGHT + (logOpen ? logHeight : 0), padding: STAGE_PADDING },
+      : { view: window, sidebar: (showPanels ? PANELS_WIDTH : 0) + (logOpen ? logWidth : 0), toolbar: TOOLBAR_HEIGHT, padding: STAGE_PADDING },
   )
   // While a resize drag lasts the scale holds still, so the edge being dragged stays under the pointer.
   const [heldScale, setHeldScale] = useState<number | null>(null)
@@ -380,6 +380,7 @@ export function Shell({ host }: { host: HostStore }) {
         </div>
       </header>
       <div className="ws-body">
+      {logOpen && <LogDrawer tab={host.events.tab} width={logWidth} onResize={resizeLog} onClose={toggleLog} />}
       <div className="ws-stage-column">
       <main className="ws-stage">
         {popout === null ? (
@@ -394,7 +395,6 @@ export function Shell({ host }: { host: HostStore }) {
           </div>
         )}
       </main>
-      {logOpen && <LogDrawer tab={host.events.tab} height={logHeight} onResize={resizeLog} onClose={toggleLog} />}
       </div>
       {showPanels && <PluginPanels store={host.plugins} sim={state} />}
       {popout !== null && createPortal(deviceSlot, popout.container)}

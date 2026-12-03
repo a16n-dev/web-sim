@@ -253,8 +253,8 @@ packages/web-sim/plugins/battery/
   web-sim run notifications push '{"title":"Hi"}' && web-sim wait ui.banner.shown   # exits 1 after --timeout
   ```
 
-  In the browser, the scroll button in the toolbar opens the log in a drawer under the phone, with the same filters,
-  a request's or a dialog's events folded into one row, and the full events beside the list.
+  In the browser, the scroll button in the toolbar opens the log in a column left of the phone, with the same filters,
+  a request's or a dialog's events folded into one row, and a row's full events opening under it.
 
   Overrides log with `log(kind, summary, data?)` from `web-sim/runtime`, or `plugin(id).log(...)`; plugin actions
   and setup with `context.log(...)`. A plugin's `logState` sets the level of its state changes (or `false`), and
