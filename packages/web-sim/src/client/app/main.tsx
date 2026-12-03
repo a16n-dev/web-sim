@@ -7,10 +7,12 @@ import { createRoot } from 'react-dom/client'
 import { AppRegistry } from 'react-native'
 import { getHost, getState } from '../../runtime/index.ts'
 import { routeContext } from './routeContext.ts'
+import { enableClearButtons } from './clearButton.ts'
 import { enableDragScroll, showFingerCursor } from './touch.ts'
 
 enableDragScroll(document)
 showFingerCursor(document)
+enableClearButtons()
 
 const rootElement = document.getElementById('root')!
 

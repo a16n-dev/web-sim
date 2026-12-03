@@ -23,7 +23,7 @@ function clampOpacity(prop: string, value: string): string {
 export default defineOverrides('react-native-web', [
   {
     versions: '>=0.19 <0.22',
-    note: 'system font, flex: 0, press timing, paged scroll view children, Appearance.setColorScheme, TextInput keyboardAppearance, scrolling or an activating gesture cancels a press, opacity, layout events when a view moves or mounts at zero size, and their target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
+    note: 'system font, flex: 0, press timing, paged scroll view children, Appearance.setColorScheme, TextInput keyboardAppearance and clearButtonMode, scrolling or an activating gesture cancels a press, opacity, layout events when a view moves or mounts at zero size, and their target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
     files: {
       'dist/exports/RefreshControl/index.js': './RefreshControl.tsx',
       'dist/modules/useElementLayout/index.js': './useElementLayout.ts',
@@ -110,13 +110,14 @@ export default defineOverrides('react-native-web', [
           ),
       },
       // A text input's `keyboardAppearance` goes on its element, for the keyboard plugin to draw the keyboard light
-      // or dark (plugins/keyboard/fields.ts). react-native-web drops it.
+      // or dark (plugins/keyboard/fields.ts), and its `clearButtonMode`, for iOS's clear button
+      // (src/client/app/clearButton.ts). react-native-web drops both.
       {
         file: /^dist\/(cjs\/)?exports\/TextInput\/index\.js$/,
         replace: (source) =>
           source.replace(
             'supportedProps.inputMode = _inputMode;',
-            "supportedProps.inputMode = _inputMode;\n  if (props.keyboardAppearance != null) {\n    supportedProps.dataSet = Object.assign({}, supportedProps.dataSet, { keyboardAppearance: props.keyboardAppearance });\n  }",
+            "supportedProps.inputMode = _inputMode;\n  if (props.keyboardAppearance != null) {\n    supportedProps.dataSet = Object.assign({}, supportedProps.dataSet, { keyboardAppearance: props.keyboardAppearance });\n  }\n  if (props.clearButtonMode != null && props.clearButtonMode !== 'never' && !multiline) {\n    supportedProps.dataSet = Object.assign({}, supportedProps.dataSet, { clearButtonMode: props.clearButtonMode });\n  }",
           ),
       },
       // `Appearance.setColorScheme`, which react-native-web lacks, pins the app's appearance as it does on a device:

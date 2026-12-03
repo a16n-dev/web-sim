@@ -1,10 +1,14 @@
-import { createContext, use, useEffect, useId, useState } from 'react'
+import { createContext, use, useEffect, useId, useState, type ReactNode } from 'react'
 // The package's own navigation core, for the screen this navigator sits in.
 // @ts-expect-error -- a file of the package, not of this folder
 import { NavigationContext } from '../../core'
+// @ts-expect-error -- a file of the package, not of this folder
+import { getHeaderTitle, Header, Screen } from '../../elements'
 // @ts-expect-error -- the file this one replaces
 import { NativeStackView as Original } from 'web-sim:original'
+import { View } from 'react-native'
 import { requestAutoHidden } from '../../plugins/home-indicator/requests.ts'
+import { Sheet, sheetKind, type SheetOptions } from './Sheet.tsx'
 import { requestStatusBarStyle, type ScreenStatusBarStyle } from './statusBarRequests.ts'
 
 type Navigation = {
@@ -12,9 +16,21 @@ type Navigation = {
   addListener(event: 'focus' | 'blur', listener: () => void): () => void
 }
 
+type Route = { key: string; name: string; params?: object }
+
+type Options = SheetOptions & {
+  autoHideHomeIndicator?: boolean
+  statusBarStyle?: ScreenStatusBarStyle
+  headerShown?: boolean
+  headerTransparent?: boolean
+  header?: (props: { back: undefined; options: Options; route: Route; navigation: unknown }) => ReactNode
+}
+
+type Descriptor = { options: Options; route: Route; navigation: { goBack(): void }; render(): ReactNode }
+
 type Props = {
-  state: { index: number; routes: { key: string; name: string }[] }
-  descriptors: Record<string, { options: { autoHideHomeIndicator?: boolean; statusBarStyle?: ScreenStatusBarStyle } }>
+  state: { index: number; routes: Route[] }
+  descriptors: Record<string, Descriptor>
 }
 
 /** How many native stacks this one sits in. */
@@ -31,7 +47,8 @@ export function NativeStackView(props: Props) {
   const focused = useParentFocused(parent)
   const id = useId()
   const route = props.state.routes[props.state.index]
-  const options = route === undefined ? undefined : props.descriptors[route.key]?.options
+  const descriptors = withSheets(props)
+  const options = route === undefined ? undefined : descriptors[route.key]?.options
   const autoHidden = options?.autoHideHomeIndicator
   const statusBarStyle = options?.statusBarStyle
   useEffect(() => {
@@ -49,9 +66,62 @@ export function NativeStackView(props: Props) {
   )
   return (
     <Depth value={depth + 1}>
-      <Original {...props} />
+      <Original {...props} descriptors={descriptors} />
     </Depth>
   )
+}
+
+/**
+ * Screens presented as sheets (`sheetKind`) drawn as sheets. The web stack draws every presentation as a push, except
+ * transparent modals, which keep the screen under them on show. So a sheet's screen goes to it as a transparent modal
+ * without a header, and draws the sheet itself, with its header inside, as a modal's is (no status bar above it, iOS's
+ * taller modal navigation bar, no back button since it starts a presentation of its own).
+ */
+function withSheets({ state, descriptors }: Props): Props['descriptors'] {
+  let changed: Props['descriptors'] | null = null
+  state.routes.forEach((route, index) => {
+    const descriptor = descriptors[route.key]
+    const kind = descriptor === undefined ? null : sheetKind(descriptor.options.presentation)
+    if (descriptor === undefined || kind === null || index === 0) {
+      return
+    }
+    const { options, navigation } = descriptor
+    changed ??= { ...descriptors }
+    changed[route.key] = {
+      ...descriptor,
+      options: {
+        ...options,
+        presentation: 'transparentModal',
+        headerShown: false,
+        contentStyle: { backgroundColor: 'transparent' },
+        // Over the dimmed screen under a page sheet, iOS draws the status bar light.
+        statusBarStyle: options.statusBarStyle ?? (kind === 'page' ? 'light' : undefined),
+      },
+      render: () => (
+        <Sheet kind={kind} options={options} onDismiss={() => navigation.goBack()}>
+          <Screen
+            focused={state.index === index}
+            modal
+            route={route}
+            navigation={navigation}
+            headerShown={options.headerShown}
+            headerTransparent={options.headerTransparent}
+            headerStatusBarHeight={0}
+            header={
+              options.header !== undefined ? (
+                options.header({ back: undefined, options, route, navigation })
+              ) : (
+                <Header {...options} title={getHeaderTitle(options, route.name)} headerStatusBarHeight={0} />
+              )
+            }
+            style={{ flex: 1 }}>
+            <View style={[{ flex: 1 }, options.contentStyle as object]}>{descriptor.render()}</View>
+          </Screen>
+        </Sheet>
+      ),
+    }
+  })
+  return changed ?? descriptors
 }
 
 /** Whether the screen this stack sits in is focused: the root stack always is. */

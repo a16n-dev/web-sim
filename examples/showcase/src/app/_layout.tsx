@@ -49,6 +49,7 @@ function App() {
           <Stack.Screen name="guide/[slug]" options={{ title: 'Guide' }} />
           <Stack.Screen name="pass/[id]" options={{ presentation: 'fullScreenModal', headerShown: false, statusBarStyle: 'light' }} />
           <Stack.Screen name="scan" options={{ presentation: 'modal', title: 'Scan boarding pass' }} />
+          <Stack.Screen name="currency" options={{ presentation: 'formSheet', title: 'Currency', sheetAllowedDetents: [0.5, 1], sheetGrabberVisible: true }} />
           <Stack.Screen name="support" options={{ title: 'Support' }} />
         </Stack.Protected>
         <Stack.Protected guard={session === null}>
