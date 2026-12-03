@@ -40,7 +40,7 @@ export type WebSimConfig = {
    * before `.web.tsx`. Default true. Set false for apps whose web files are the ones to simulate.
    */
   resolveNativeFiles?: boolean
-  /** Babel plugins for app code, besides the ones web-sim adds (the Worklets plugin when installed). */
+  /** Babel plugins for app code. web-sim adds the Worklets plugin when installed, for app and dependencies alike. */
   babelPlugins?: unknown[]
   port?: number
   /**

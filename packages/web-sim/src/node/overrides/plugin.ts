@@ -5,6 +5,7 @@ import type { Plugin } from 'vite'
 import { RUNTIME_ENTRY } from '../paths.ts'
 import { devicePlatformSource } from './platformPatch.ts'
 import { applyPatches, type FileOverride, type OverrideRegistry } from './registry.ts'
+import type { Worklets } from '../worklets.ts'
 
 const ORIGINAL = 'web-sim:original'
 const ORIGINAL_PREFIX = '\0web-sim-original:'
@@ -12,11 +13,12 @@ const ORIGINAL_PREFIX = '\0web-sim-original:'
 /**
  * Applies the overrides to dependencies as Vite pre-bundles them, which is where nearly all of a package's files are
  * loaded. The plugin is named after a hash of the overrides, because Vite keys the pre-bundle by esbuild plugin
- * names: an edited override then rebuilds it, and browsers fetch the new bundle.
+ * names: an edited override then rebuilds it, and browsers fetch the new bundle. Worklets are compiled last, as
+ * Metro compiles them in every dependency.
  */
-export function overridesEsbuild(registry: OverrideRegistry): EsbuildPlugin {
+export function overridesEsbuild(registry: OverrideRegistry, worklets: Worklets | null = null): EsbuildPlugin {
   return {
-    name: `web-sim-overrides-${registry.hash()}`,
+    name: `web-sim-overrides-${registry.hash()}${worklets === null ? '' : `-${worklets.key}`}`,
     setup(build) {
       build.onResolve({ filter: /^web-sim\/runtime$/ }, () => ({ path: RUNTIME_ENTRY }))
       build.onResolve({ filter: /^web-sim:original$/ }, ({ importer }) => ({
@@ -33,15 +35,16 @@ export function overridesEsbuild(registry: OverrideRegistry): EsbuildPlugin {
         loader: loaderFor(file),
         resolveDir: path.dirname(file),
       }))
-      build.onLoad({ filter: /[\\/]node_modules[\\/]/ }, ({ path: file }) => {
+      build.onLoad({ filter: /[\\/]node_modules[\\/]/ }, async ({ path: file }) => {
         const override = registry.overrideForFile(file)
         const loaded = override === null ? undefined : loadOverride(file, override)
-        if (!registry.seesDevicePlatform(file) || !/\.[cm]?[jt]sx?$/.test(file) || (override !== null && override.kind !== 'patch')) {
+        if (!/\.[cm]?[jt]sx?$/.test(file) || (override !== null && override.kind !== 'patch' && override.kind !== 'replace')) {
           return loaded
         }
         const source = loaded?.contents ?? readFileSync(file, 'utf8')
-        const contents = devicePlatformSource(source, file)
-        return contents === source ? loaded : { contents, loader: loaderFor(file), resolveDir: path.dirname(file) }
+        let contents = registry.seesDevicePlatform(file) && override?.kind !== 'replace' ? devicePlatformSource(source, file) : source
+        contents = (await worklets?.transform(contents, loaded?.pluginData?.overrideFile ?? file)) ?? contents
+        return contents === source ? loaded : { ...loaded, contents, loader: loaded?.loader ?? loaderFor(file), resolveDir: path.dirname(file) }
       })
     },
   }
