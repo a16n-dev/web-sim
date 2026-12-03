@@ -169,6 +169,7 @@ export default function TripScreen() {
           <Card>
             <Row testID="trip-copy" icon="doc.on.doc" label="Confirmation" value={trip.confirmation} onPress={copyCode} />
             <Row icon="bed.double" label="Stay" value={trip.hotel} tint={theme.accent} />
+            <Row testID="trip-currency" icon="dollarsign.circle" label="Currency" onPress={() => router.push({ pathname: '/currency', params: { trip: trip.id } })} tint="#B5651D" />
             <Row testID="trip-calendar" icon="calendar" label="Add to calendar" onPress={addToCalendar} tint="#D64545" />
             <Row testID="trip-scan" icon="barcode.viewfinder" label="Scan a paper pass" onPress={() => router.push({ pathname: '/scan', params: { trip: trip.id } })} tint="#5B5BD6" />
             <Row testID="trip-guide" icon="book" label={`${trip.city} guide`} onPress={() => router.push({ pathname: '/guide/[slug]', params: { slug: trip.guide } })} tint="#2E8B57" last />
