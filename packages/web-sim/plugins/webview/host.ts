@@ -19,6 +19,9 @@ import { type RawData, type WebSocket, WebSocketServer } from 'ws'
  *
  * The browser half is `overrides/react-native-webview/RNCWebViewNativeComponent.tsx`. See `docs/webview.md`.
  */
+/** How long the page has to be still before its lossless frame is sent. */
+const STILL_AFTER_MS = 150
+
 export const WEBVIEW_PATH = '/__web-sim/webview'
 
 /** The binding the page's `ReactNativeWebView.postMessage` and the bootstrap script call. */
@@ -414,6 +417,11 @@ class WebViewSession {
   private visible = true
   private casting = false
   private frameSession: number | null = null
+  /** Frames sent since the session started, so a still frame taken while the page moved on is dropped. */
+  private frames = 0
+  private stillTimer: ReturnType<typeof setTimeout> | null = null
+  /** Still frames sent and not yet drawn: their acks aren't the screencast's. */
+  private stillAcks = 0
   private scriptId: string | null = null
   private mainFrameId = ''
   /** The source's first request, changed as the source asks (method, body, headers, HTML) when it comes. */
@@ -489,6 +497,10 @@ class WebViewSession {
         this.enqueue(() => this.open())
         return
       case 'ack': {
+        if (this.stillAcks > 0) {
+          this.stillAcks--
+          return
+        }
         // Not queued: the next frame shouldn't wait behind input.
         const frame = this.frameSession
         this.frameSession = null
@@ -589,7 +601,9 @@ class WebViewSession {
         return
       }
       this.frameSession = frame.sessionId
+      this.frames++
       this.socket.send(Buffer.from(frame.data, 'base64'))
+      this.scheduleStill()
     })
     cdp.on('Fetch.requestPaused', (event) => void this.onRequest(event).catch((error: Error) => this.warn(error)))
     cdp.on('Page.frameRequestedNavigation', (event) => {
@@ -937,6 +951,35 @@ class WebViewSession {
     await cdp.send('Emulation.setScriptExecutionDisabled', { value: !props.javaScriptEnabled })
   }
 
+  /**
+   * Once the page stops moving, a lossless frame at the page's full resolution replaces the last JPEG, so still text
+   * is as sharp as the app's own. The screencast's JPEGs, quick to make and send, are only for motion.
+   */
+  private scheduleStill() {
+    if (this.stillTimer !== null) {
+      clearTimeout(this.stillTimer)
+    }
+    this.stillTimer = setTimeout(() => {
+      this.stillTimer = null
+      void this.sendStill().catch((error: Error) => this.warn(error))
+    }, STILL_AFTER_MS)
+  }
+
+  private async sendStill() {
+    const cdp = this.cdp
+    if (cdp === null || !this.visible || this.socket.readyState !== this.socket.OPEN) {
+      return
+    }
+    const before = this.frames
+    const { data } = await cdp.send('Page.captureScreenshot', { format: 'png', fromSurface: true, optimizeForSpeed: true })
+    // A frame that came in meanwhile is newer than what this shows; the next pause takes another.
+    if (this.frames !== before || this.socket.readyState !== this.socket.OPEN) {
+      return
+    }
+    this.stillAcks++
+    this.socket.send(Buffer.from(data, 'base64'))
+  }
+
   /** Frames at the size the app draws them, and none while the WebView can't be seen. */
   private async restartScreencast() {
     const cdp = this.cdp
@@ -954,7 +997,7 @@ class WebViewSession {
     }
     await cdp.send('Page.startScreencast', {
       format: 'jpeg',
-      quality: 75,
+      quality: 85,
       maxWidth: Math.max(1, Math.round(viewport.width * viewport.frameScale)),
       maxHeight: Math.max(1, Math.round(viewport.height * viewport.frameScale)),
       everyNthFrame: 1,
@@ -1147,6 +1190,9 @@ class WebViewSession {
       return
     }
     this.closed = true
+    if (this.stillTimer !== null) {
+      clearTimeout(this.stillTimer)
+    }
     for (const decide of this.decisions.values()) {
       decide(false)
     }

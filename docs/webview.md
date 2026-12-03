@@ -67,6 +67,10 @@ app iframe (shell tab)                     dev server (Node)                    
 
 - `Page.startScreencast` with JPEG, at the WebView's size times the device's pixel ratio, capped at what the shell
   actually shows (the drawn phone is often scaled down, so a 3× phone rarely needs 3× frames).
+- Once the page has been still for 150 ms, a lossless PNG of the whole page at the phone's resolution
+  (`Page.captureScreenshot`) replaces the last JPEG, so text at rest is as sharp as the app's own; the JPEGs (quality
+  85) are only for motion. The client resamples it to the canvas with high-quality smoothing. The canvas follows the
+  frame's `devicePixelRatio`, which the shell's zoom on the device reaches, so it is resized when the zoom changes.
 - Chrome sends the next frame only after the last is acked. The server acks when the client has **drawn** the frame
   (`createImageBitmap` then `drawImage`), so a slow tab drops frames instead of building a queue: latency stays
   bounded and the newest frame always wins.
