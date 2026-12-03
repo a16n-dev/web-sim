@@ -266,8 +266,8 @@ Built in:
 | `location` | Location services, preset places (Apple Park, Googleplex, six cities), latitude, longitude, accuracy, altitude, heading, speed, a route player (walk, city drive, freeway) with progress | `expo-location`'s fixes, `watchPositionAsync` (`distanceInterval`, Android `timeInterval`), `watchHeadingAsync`, services disabled errors, geocoding from the presets. Actions `goTo {latitude, longitude, speed?}`, `route {points, speed, loop?} \| {preset}`, `pause`, `resume`, `stop` |
 | `motion` | Pitch, roll and heading (with the shell's rotation), shake, walk, steps today, pressure and altitude, light (Android), live readings | `expo-sensors`: accelerometer, gyroscope, magnetometer, device motion, barometer, light sensor, pedometer and its watch. Actions `shake`, `walk {seconds}`, `stop`, `steps {count}` |
 | `biometrics` | Enrolled, Face ID / Touch ID / fingerprint, next scan ask / match / fail, the open prompt, recent requests | `expo-local-authentication`; Face ID asks its permission first. Actions `match`, `fail`, `cancel` |
-| `camera` | Back and front feeds (drawn scenes or an image), the barcode in view and its type, auto-scan, torch and flash | `expo-camera`'s preview, pictures and scanner, without `getUserMedia`; the image picker's camera. Action `scan {data?, type?}` |
-| `photos` | The library's photos and albums, added from the computer; what the app saves | `expo-image-picker`'s system picker and `expo-media-library`. Actions `add`, `remove`, `add-album`, `remove-album` |
+| `camera` | Back and front feeds (drawn scenes or an image), the barcode in view and its type, auto-scan, torch and flash | `expo-camera`'s preview, pictures and scanner, without `getUserMedia`; the image picker's and a WebView file input's camera. Action `scan {data?, type?}` |
+| `photos` | The library's photos and albums, added from the computer; what the app saves | `expo-image-picker`'s system picker and `expo-media-library`, and a WebView's file inputs. Actions `add`, `remove`, `add-album`, `remove-album` |
 | `contacts` | The address book, edited in place | `expo-contacts`, current and legacy APIs; the app's changes show in the panel. Actions `add`, `update`, `remove` |
 | `calendar` | Calendars and events around today | `expo-calendar`, calendars, events and reminders. Actions `add`, `update`, `remove` |
 | `notifications` | Scheduled and delivered notifications, the badge, push tokens, a remote push composer | `expo-notifications`: timers, banners per `setNotificationHandler`, listeners, categories, Android channels. Actions `push {title, body, data?, badge?}`, `fire`, `fireAll`, `cancel`, `dismiss`, `clearBadge` |
@@ -297,7 +297,9 @@ load on Android) and `injectedJavaScriptBeforeContentLoaded`, `injectedJavaScrip
 events and `onNavigationStateChange`, `onError` with each platform's error codes, `onHttpError`, `goBack` /
 `goForward` / `reload` / `stopLoading`, `userAgent` and `applicationNameForUserAgent`, `incognito`, and `window.open`
 (`onOpenWindow`; else this WebView on iOS, `Linking` on Android). The page's `alert`, `confirm` and `prompt` are the
-system's alert. Chrome is the one installed on the computer, opened with the first WebView and closed a minute after
+system's alert. A text field in the page brings up the drawn keyboard, as an app field does, and scrolls clear of
+it; a `<select>` opens an action sheet of its options; a file input picks from the photos plugin's library or takes a
+photo with the camera plugin's feed; a date, time or colour input asks for its value in an alert. Chrome is the one installed on the computer, opened with the first WebView and closed a minute after
 the last; its profile, with the WebViews' cookies, is kept in `node_modules/.cache/web-sim/webview-<port>`. The page
 runs in Blink on both platforms, not WebKit on iOS, and has no sound. `docs/webview.md` has what is still to come.
 

@@ -1,5 +1,7 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage } from 'node:http'
 import { createRequire } from 'node:module'
+import os from 'node:os'
 import path from 'node:path'
 import type { Duplex } from 'node:stream'
 import type { Browser, BrowserContext, CDPSession, Dialog, Page } from 'playwright-core'
@@ -71,6 +73,24 @@ export type ClientMessage =
   | { type: 'command'; name: string; args: unknown[] }
   | { type: 'decision'; lock: number; allow: boolean }
   | { type: 'dialog'; id: number; accept: boolean; text?: string }
+  | { type: 'edit'; edit: KeyboardEdit }
+  | { type: 'blurField' }
+  | { type: 'keyboardInset'; inset: number }
+  | { type: 'select'; id: number; index: number }
+  | { type: 'value'; id: number; value: string }
+  | { type: 'files'; id: number; files: { name: string; dataUrl: string }[] }
+
+/** What the drawn keyboard's keys do to the focused field, as the keyboard plugin sends them. */
+export type KeyboardEdit = { type: 'insert'; text: string } | { type: 'delete' } | { type: 'replace'; length: number; text: string } | { type: 'return' }
+
+/** A page field, as the keyboard plugin reads an app's field (`plugins/keyboard/fields.ts`). */
+export type PageField = {
+  keyboardType: string
+  returnKeyType: string
+  autoCapitalize: string
+  suggestions: boolean
+  multiline: boolean
+}
 
 /** The `nativeEvent` of the native view's navigation events. */
 export type NavigationState = { url: string; title: string; loading: boolean; canGoBack: boolean; canGoForward: boolean }
@@ -82,6 +102,11 @@ export type ServerMessage =
   | { type: 'dialog'; id: number; kind: 'alert' | 'confirm' | 'prompt'; message: string; defaultValue: string; url: string }
   | { type: 'openURL'; url: string }
   | { type: 'fatal'; message: string }
+  | { type: 'field'; field: PageField | null; textBefore: string }
+  | { type: 'fieldText'; textBefore: string }
+  | { type: 'select'; id: number; options: { label: string; disabled: boolean }[]; selectedIndex: number }
+  | { type: 'files'; id: number; accept: string; capture: boolean; multiple: boolean }
+  | { type: 'valueInput'; id: number; inputType: string; value: string; min: string; max: string }
 
 /** The browser the WebViews' pages run in: one per dev server, opened with the first WebView. */
 class Chrome {
@@ -258,6 +283,97 @@ function bootstrapScript(props: WebViewProps): string {
       send({ type: 'external', url, top: isTop });
     }
   });
+  // The page's text fields, for the drawn keyboard: which keyboard each asks for, as the keyboard plugin reads an
+  // app's field, and the text before the caret, for its suggestions and capitals.
+  const TEXT_TYPES = ['text', 'search', 'email', 'tel', 'url', 'number', 'password'];
+  const fieldOf = (element) => {
+    if (element === null) return null;
+    if (element.tagName === 'TEXTAREA' || (element.tagName === 'INPUT' && TEXT_TYPES.includes(element.type))) return element.readOnly || element.disabled ? null : element;
+    return element.isContentEditable ? element : null;
+  };
+  const textBefore = (field) => {
+    if (field.isContentEditable) {
+      const selection = getSelection();
+      if (selection === null || selection.rangeCount === 0) return '';
+      const range = selection.getRangeAt(0).cloneRange();
+      range.selectNodeContents(field);
+      range.setEnd(selection.getRangeAt(0).startContainer, selection.getRangeAt(0).startOffset);
+      return range.toString();
+    }
+    let caret = null;
+    try { caret = field.selectionStart; } catch {}
+    return field.value.slice(0, caret ?? field.value.length);
+  };
+  const describe = (field) => {
+    const mode = field.getAttribute('inputmode') ?? (field.tagName === 'INPUT' ? field.type : '');
+    const keyboardType = { email: 'email', url: 'url', decimal: 'decimal', numeric: 'number', number: 'number', tel: 'phone' }[mode] ?? 'default';
+    const hint = field.getAttribute('enterkeyhint');
+    const returnKeyType = ['search', 'go', 'send', 'done', 'next'].includes(hint) ? hint : field.type === 'search' ? 'search' : 'default';
+    const capitalize = field.getAttribute('autocapitalize');
+    const autoCapitalize = capitalize === 'none' || capitalize === 'off' ? 'none' : ['words', 'characters'].includes(capitalize) ? capitalize : capitalize === 'sentences' || capitalize === 'on' || keyboardType === 'default' ? 'sentences' : 'none';
+    const suggestions = keyboardType === 'default' && field.type !== 'password' && field.getAttribute('autocorrect') !== 'off';
+    return { keyboardType, returnKeyType, autoCapitalize, suggestions, multiline: field.tagName === 'TEXTAREA' || field.isContentEditable };
+  };
+  let focused = null;
+  const reportFocus = () => {
+    const field = fieldOf(document.activeElement);
+    if (field === focused) return;
+    focused = field;
+    send(field === null ? { type: 'field', field: null } : { type: 'field', field: describe(field), textBefore: textBefore(field) });
+  };
+  document.addEventListener('focusin', reportFocus, true);
+  document.addEventListener('focusout', () => setTimeout(reportFocus, 0), true);
+  const reportText = () => { if (focused !== null && fieldOf(document.activeElement) === focused) send({ type: 'fieldText', textBefore: textBefore(focused) }); };
+  document.addEventListener('input', reportText, true);
+  document.addEventListener('selectionchange', reportText);
+  // A <select> opens the platform's picker, drawn by the app, not Chrome's popup, which a headless page never shows.
+  if (isTop) {
+    const selects = [];
+    Object.defineProperty(window, '__webSimSelect', {
+      value: (id, index) => {
+        const select = selects[id];
+        selects[id] = undefined;
+        if (select === undefined || index < 0 || index === select.selectedIndex) return;
+        select.selectedIndex = index;
+        select.dispatchEvent(new Event('input', { bubbles: true }));
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+    });
+    // Date, time and colour inputs have no drawn picker yet: the app asks for the value as text.
+    const DATE_TYPES = ['date', 'time', 'datetime-local', 'month', 'week', 'color'];
+    Object.defineProperty(window, '__webSimSetValue', {
+      value: (id, value) => {
+        const input = selects[id];
+        selects[id] = undefined;
+        if (input === undefined || value === input.value) return;
+        input.value = value;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      },
+    });
+    const openValue = (event, input) => {
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type !== 'mousedown') return;
+      input.focus();
+      selects.push(input);
+      send({ type: 'valueInput', id: selects.length - 1, inputType: input.type, value: input.value, min: input.min, max: input.max });
+    };
+    const open = (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (target !== null && target.tagName === 'INPUT' && DATE_TYPES.includes(target.type) && !target.disabled && !target.readOnly) return openValue(event, target);
+      const select = target === null ? null : target.closest('select');
+      if (select === null || select.multiple || select.disabled) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (event.type !== 'mousedown') return;
+      select.focus();
+      selects.push(select);
+      send({ type: 'select', id: selects.length - 1, options: [...select.options].map((option) => ({ label: option.label || option.text, disabled: option.disabled })), selectedIndex: select.selectedIndex });
+    };
+    document.addEventListener('mousedown', open, true);
+    document.addEventListener('click', open, true);
+  }
   if (isTop) {
     let title = null;
     const report = () => {
@@ -396,6 +512,24 @@ class WebViewSession {
       case 'insertText':
         this.enqueue(() => this.input(message))
         return
+      case 'edit':
+        this.enqueue(() => this.edit(message.edit))
+        return
+      case 'blurField':
+        this.enqueue(() => this.evaluate('document.activeElement?.blur()'))
+        return
+      case 'keyboardInset':
+        this.enqueue(() => this.revealField(message.inset))
+        return
+      case 'select':
+        this.enqueue(() => this.evaluate(`window.__webSimSelect?.(${Number(message.id)}, ${Number(message.index)})`))
+        return
+      case 'value':
+        this.enqueue(() => this.evaluate(`window.__webSimSetValue?.(${Number(message.id)}, ${JSON.stringify(String(message.value))})`))
+        return
+      case 'files':
+        this.enqueue(() => this.chooseFiles(message.id, message.files))
+        return
       case 'props':
         this.enqueue(() => this.setProps(message.props))
         return
@@ -442,6 +576,7 @@ class WebViewSession {
     this.mainFrameId = (await cdp.send('Page.getFrameTree')).frameTree.frame.id
     await cdp.send('Runtime.addBinding', { name: BINDING })
     await cdp.send('Fetch.enable', { patterns: [{ urlPattern: '*', resourceType: 'Document', requestStage: 'Request' }] })
+    await cdp.send('Page.setInterceptFileChooserDialog', { enabled: true })
     await this.emulate()
     await this.setScripts()
     await this.restartScreencast()
@@ -519,7 +654,7 @@ class WebViewSession {
       if (event.name !== BINDING) {
         return
       }
-      let message: { type: string; data?: string; url?: string; top?: boolean }
+      let message: { type: string; data?: string; url?: string; top?: boolean; id?: number }
       try {
         message = JSON.parse(event.payload) as typeof message
       } catch {
@@ -531,8 +666,12 @@ class WebViewSession {
         this.emit('Message', { data: message.data ?? '' })
       } else if (message.type === 'external' && message.url !== undefined) {
         void this.external(message.url, message.top !== false)
+      } else if (message.type === 'field' || message.type === 'fieldText' || message.type === 'select' || message.type === 'valueInput') {
+        this.send(message as unknown as ServerMessage)
       }
     })
+    // `<input type="file">`: the app shows the photo library or the camera, and sends back what was picked.
+    cdp.on('Page.fileChooserOpened', (event) => void this.openFileChooser(event).catch((error: Error) => this.warn(error)))
     cdp.on('Inspector.targetCrashed', () => {
       this.emit(this.props?.platform === 'android' ? 'RenderProcessGone' : 'ContentProcessDidTerminate', { didCrash: true })
     })
@@ -854,6 +993,97 @@ class WebViewSession {
         await cdp.send('Input.insertText', { text: message.text })
         return
     }
+  }
+
+  private async evaluate(expression: string) {
+    await this.cdp?.send('Runtime.evaluate', { expression })
+  }
+
+  private async key(key: string, code: string, keyCode: number, text?: string) {
+    const cdp = this.cdp
+    if (cdp === null) {
+      return
+    }
+    await cdp.send('Input.dispatchKeyEvent', { type: text === undefined ? 'rawKeyDown' : 'keyDown', key, code, windowsVirtualKeyCode: keyCode, text, unmodifiedText: text })
+    await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode: keyCode })
+  }
+
+  /** A drawn key's edit, as the page's own key events and text input, so the page sees typing. */
+  private async edit(edit: KeyboardEdit) {
+    const cdp = this.cdp
+    if (cdp === null) {
+      return
+    }
+    switch (edit.type) {
+      case 'insert':
+        await cdp.send('Input.insertText', { text: edit.text })
+        return
+      case 'delete':
+        await this.key('Backspace', 'Backspace', 8)
+        return
+      case 'replace':
+        for (let i = 0; i < edit.length; i++) {
+          await this.key('Backspace', 'Backspace', 8)
+        }
+        await cdp.send('Input.insertText', { text: edit.text })
+        return
+      case 'return':
+        await this.key('Enter', 'Enter', 13, '\r')
+        return
+    }
+  }
+
+  /** The focused field scrolled clear of the keyboard, which covers the bottom `inset` points of the page. */
+  private async revealField(inset: number) {
+    if (inset <= 0) {
+      return
+    }
+    await this.evaluate(`(() => {
+      const field = document.activeElement;
+      if (field === null || field === document.body) return;
+      const rect = field.getBoundingClientRect();
+      const bottom = innerHeight - ${Math.round(inset)} - 12;
+      if (rect.bottom > bottom) scrollBy({ top: rect.bottom - bottom, behavior: 'smooth' });
+    })()`)
+  }
+
+  private readonly choosers = new Map<number, number>()
+  private uploadDir: string | null = null
+
+  private async openFileChooser(event: { backendNodeId?: number; mode: string }) {
+    const cdp = this.cdp
+    if (cdp === null || event.backendNodeId === undefined) {
+      return
+    }
+    const { object } = await cdp.send('DOM.resolveNode', { backendNodeId: event.backendNodeId })
+    const { result } = await cdp.send('Runtime.callFunctionOn', {
+      objectId: object.objectId,
+      functionDeclaration: 'function () { return { accept: this.accept || \'\', capture: this.hasAttribute(\'capture\') } }',
+      returnByValue: true,
+    })
+    const { accept, capture } = result.value as { accept: string; capture: boolean }
+    const id = this.nextId++
+    this.choosers.set(id, event.backendNodeId)
+    this.send({ type: 'files', id, accept, capture, multiple: event.mode === 'selectMultiple' })
+  }
+
+  private async chooseFiles(id: number, files: { name: string; dataUrl: string }[]) {
+    const cdp = this.cdp
+    const backendNodeId = this.choosers.get(id)
+    this.choosers.delete(id)
+    if (cdp === null || backendNodeId === undefined || files.length === 0) {
+      return
+    }
+    this.uploadDir ??= mkdtempSync(path.join(os.tmpdir(), 'web-sim-webview-'))
+    const paths = files.map((file, index) => {
+      const target = path.join(this.uploadDir!, `${id}-${index}`)
+      const name = path.basename(file.name) || `file-${index}`
+      const full = path.join(target, name)
+      mkdirSync(target, { recursive: true })
+      writeFileSync(full, Buffer.from(file.dataUrl.slice(file.dataUrl.indexOf(',') + 1), 'base64'))
+      return full
+    })
+    await cdp.send('DOM.setFileInputFiles', { files: paths, backendNodeId })
   }
 
   /** The native view's commands, as `Commands` from its codegen spec names them. */
