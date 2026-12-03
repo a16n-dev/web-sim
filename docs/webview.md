@@ -1,6 +1,6 @@
 # react-native-webview: design proposal
 
-Status: approved 2026-12-03 with the recommended answers to the open questions (stream, Blink on iOS, per-platform cookies). Phase 1 (the core stream) is built; phases 2 to 4 are to come. See Plan.
+Status: approved 2026-12-03 with the recommended answers to the open questions (stream, Blink on iOS, per-platform cookies). Phases 1 (the core stream) and 2 (typing and system UI) are built; phases 3 and 4 are to come. See Plan.
 
 ## Summary
 
@@ -224,8 +224,9 @@ to another origin hands over to the stream.
    `onShouldStartLoadWithRequest`, the page's dialogs as system alerts, and new windows. Tested on
    `examples/expo-modules`' `/webview` screen (a page that exercises the bridge, and github.com, which refuses
    framing) on an iPhone and a Pixel.
-2. **Typing and system UI**: the drawn keyboard for the page's fields (the keyboard plugin's field interface), the file
-   chooser, selects and date pickers.
+2. **Typing and system UI** (built): the drawn keyboard for the page's fields, the file chooser, selects, and date,
+   time and colour inputs. Tested on the same screen, which gained a select, a file input, a date input and a
+   textarea low enough for the keyboard to cover, on an iPhone and a Pixel.
 3. **Cookies, panel, CLI and log**, and the page's inputs from plugins: locale and time zone, location, the network
    plugin's offline state.
 4. **Same-origin fast path**.
@@ -249,6 +250,25 @@ to another origin hands over to the stream.
 - **Same-document navigations** (`pushState`, fragments) update the URL and history but fire no events.
 - **Back to an HTML source's page** loads the HTML again, as the platform's history keeps it.
 - **Typing** is the computer's keyboard and paste, while the WebView has the focus; the drawn keyboard is phase 2.
+
+### What phase 2 does differently from the design above
+
+- **No keyboard refactor.** The keyboard plugin's protocol (`focus`, `text`, `blur` and `physical-key` from the app;
+  `edit`, `dismiss` and `sync` from the shell) already lets any app-side code be the focused field, so the WebView's
+  view speaks it while its canvas has the focus and a field in the page does. The app's own field code sees no
+  focused field then, and leaves those messages alone. A drawn key's edit becomes `Input.insertText`, or Backspace
+  and Return key events, so the page sees real typing.
+- **The page scrolls its field clear of the keyboard**, as WKWebView does: the view sends how much of its box the
+  keyboard covers, and the page scrolls the focused element above it. The page's viewport isn't resized.
+- **A `<select>` is an action sheet** of its enabled options (the current one marked), on both platforms, standing in
+  for iOS's wheel and Android's list dialog. Multiple selects keep Chrome's own handling, which draws nothing.
+- **Date, time, month, week and colour inputs ask for the value as text** in an alert, in the format the input takes
+  (`YYYY-MM-DD` and so on), since web-sim draws no date or colour picker yet. A drawn picker is a gap to fill.
+- **File inputs offer photos only.** iOS shows Photo Library or Take Photo (Files is left out: web-sim has none);
+  Android opens its photo picker; a `capture` input goes straight to the camera, asking for the camera permission
+  first. The page gets JPEGs (`image.jpg` on iOS, as Safari renames them). An input that accepts no images says
+  there is nothing to choose. The photos and camera plugins now turn on for apps with react-native-webview.
+- **Selects and pickers are caught in the top frame only**, like the bridge; a cross-site frame's select draws nothing.
 
 ## Open questions
 

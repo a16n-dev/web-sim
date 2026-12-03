@@ -1,6 +1,10 @@
 import { createElement, forwardRef, useEffect, useImperativeHandle, useRef, useState, type ForwardedRef } from 'react'
 import { Linking, StyleSheet, Text, View } from 'react-native'
-import { getState, showDialog, subscribe, webViewUserAgent } from 'web-sim/runtime'
+import { getPermission, getState, platform, plugin, requestPermission, showDialog, subscribe, webViewUserAgent } from 'web-sim/runtime'
+import { type CameraState, feedsOf, INITIAL_CAMERA } from '../../../camera/state.ts'
+import { INITIAL_KEYBOARD, type KeyboardState } from '../../../keyboard/state.ts'
+import { libraryAlbums, libraryPhoto, libraryPhotos, photoDataUrl } from '../../../photos/appLibrary.ts'
+import { photoThumbnail } from '../../../photos/library.ts'
 
 /**
  * `RNCWebView`, the native view under react-native-webview's `WebView`, drawn from a page in a headless Chrome on the
@@ -70,6 +74,13 @@ type ServerMessage =
   | { type: 'dialog'; id: number; kind: 'alert' | 'confirm' | 'prompt'; message: string; defaultValue: string; url: string }
   | { type: 'openURL'; url: string }
   | { type: 'fatal'; message: string }
+  | { type: 'field'; field: Record<string, unknown> | null; textBefore?: string }
+  | { type: 'fieldText'; textBefore: string }
+  | { type: 'select'; id: number; options: { label: string; disabled: boolean }[]; selectedIndex: number }
+  | { type: 'files'; id: number; accept: string; capture: boolean; multiple: boolean }
+  | { type: 'valueInput'; id: number; inputType: string; value: string; min: string; max: string }
+
+const keyboard = plugin<KeyboardState>('keyboard', INITIAL_KEYBOARD)
 
 type Instance = { command: (name: string, args: unknown[]) => void }
 
@@ -256,8 +267,89 @@ function RNCWebViewImpl(props: NativeProps, ref: ForwardedRef<Instance>) {
         case 'fatal':
           setFatal(data.message)
           return
+        case 'field':
+          pageField = data.field === null ? null : { ...data.field, appearance: 'default' }
+          announceField(data.textBefore ?? '')
+          return
+        case 'fieldText':
+          if (pageField !== null && document.activeElement === surface) {
+            keyboard.emit('text', { textBefore: data.textBefore })
+          }
+          return
+        case 'select':
+          void pickOption(data).then((index) => send({ type: 'select', id: data.id, index }))
+          return
+        case 'valueInput':
+          void askValue(data).then((value) => value !== null && send({ type: 'value', id: data.id, value }))
+          return
+        case 'files':
+          void pickFiles(data).then((files) => send({ type: 'files', id: data.id, files }))
+          return
       }
     }
+
+    // A text field in the page is the app's focused field while the WebView has the focus: the drawn keyboard shows
+    // for it, and its keys type into the page.
+    let pageField: Record<string, unknown> | null = null
+    let lastTextBefore = ''
+    const announceField = (textBefore: string) => {
+      lastTextBefore = textBefore
+      if (document.activeElement !== surface) {
+        return
+      }
+      if (pageField === null) {
+        keyboard.emit('blur')
+      } else {
+        keyboard.emit('focus', { config: pageField, textBefore })
+      }
+    }
+    const onFocus = () => {
+      if (pageField !== null) {
+        announceField(lastTextBefore)
+      }
+    }
+    const onBlur = () => {
+      if (pageField !== null) {
+        // The page's field loses the focus with the WebView, as a native WebView resigns its first responder.
+        pageField = null
+        send({ type: 'blurField' })
+        setTimeout(() => {
+          if (document.activeElement === surface || document.activeElement === document.body || document.activeElement === null) {
+            keyboard.emit('blur')
+          }
+        }, 0)
+      }
+    }
+    const ownsKeyboard = () => pageField !== null && document.activeElement === surface
+    const keyboardListeners = [
+      keyboard.on('edit', (edit) => {
+        if (ownsKeyboard()) {
+          send({ type: 'edit', edit })
+        }
+      }),
+      keyboard.on('dismiss', () => {
+        if (ownsKeyboard()) {
+          surface.blur()
+        }
+      }),
+      keyboard.on('sync', () => {
+        if (ownsKeyboard()) {
+          announceField(lastTextBefore)
+        }
+      }),
+    ]
+    // The keyboard covers the bottom of the WebView: the page scrolls its field up clear of it, as WKWebView does.
+    let inset = 0
+    const stopWatchingKeyboard = keyboard.watch((state) => {
+      const rect = element.getBoundingClientRect()
+      const next = state.frame === null ? 0 : Math.max(0, Math.round(rect.bottom - state.frame.screenY))
+      if (next !== inset) {
+        inset = next
+        if (ownsKeyboard()) {
+          send({ type: 'keyboardInset', inset })
+        }
+      }
+    })
 
     const resizes = new ResizeObserver(() => {
       const next = viewport()
@@ -316,6 +408,9 @@ function RNCWebViewImpl(props: NativeProps, ref: ForwardedRef<Instance>) {
     }
     // The computer's keyboard types into the page while the WebView has the focus; the browser keeps its shortcuts.
     const onKey = (event: KeyboardEvent) => {
+      if (event.type === 'keydown' && event.isTrusted && pageField !== null && !event.metaKey && !event.ctrlKey) {
+        keyboard.emit('physical-key', { key: event.key })
+      }
       if (event.metaKey && ['c', 'v', 'x', 'r', 'l', 't', 'w', 'q'].includes(event.key.toLowerCase())) {
         return
       }
@@ -341,6 +436,8 @@ function RNCWebViewImpl(props: NativeProps, ref: ForwardedRef<Instance>) {
     surface.addEventListener('keydown', onKey)
     surface.addEventListener('keyup', onKey)
     surface.addEventListener('paste', onPaste)
+    surface.addEventListener('focus', onFocus)
+    surface.addEventListener('blur', onBlur)
 
     return () => {
       closed = true
@@ -359,6 +456,13 @@ function RNCWebViewImpl(props: NativeProps, ref: ForwardedRef<Instance>) {
       surface.removeEventListener('keydown', onKey)
       surface.removeEventListener('keyup', onKey)
       surface.removeEventListener('paste', onPaste)
+      surface.removeEventListener('focus', onFocus)
+      surface.removeEventListener('blur', onBlur)
+      keyboardListeners.forEach((remove) => remove())
+      stopWatchingKeyboard()
+      if (ownsKeyboard()) {
+        keyboard.emit('blur')
+      }
     }
   }, [])
 
@@ -408,6 +512,110 @@ async function pageDialog(dialog: Extract<ServerMessage, { type: 'dialog' }>): P
     return { accept: true }
   }
   return result.button === 1 ? { accept: true, text: result.text } : { accept: false }
+}
+
+/**
+ * A `<select>`'s menu: the platform's picker, as the WebView shows it. An action sheet of its options stands in for
+ * iOS's picker wheel and Android's list dialog. Returns the option picked, or -1.
+ */
+async function pickOption(select: Extract<ServerMessage, { type: 'select' }>): Promise<number> {
+  const options = select.options.map((option, index) => ({ option, index })).filter(({ option }) => !option.disabled)
+  const ios = platform() === 'ios'
+  const result = await showDialog({
+    kind: 'action-sheet',
+    buttons: [
+      ...options.map(({ option, index }) => ({ text: index === select.selectedIndex ? (ios ? `✓ ${option.label}` : `● ${option.label}`) : option.label })),
+      { text: 'Cancel', style: 'cancel' as const },
+    ],
+  })
+  return options[result.button]?.index ?? -1
+}
+
+/** How each input wants its value written, for the prompt that stands in for its picker. */
+const VALUE_FORMATS: Record<string, string> = {
+  date: 'YYYY-MM-DD',
+  time: 'HH:MM',
+  'datetime-local': 'YYYY-MM-DDTHH:MM',
+  month: 'YYYY-MM',
+  week: 'YYYY-Www',
+  color: '#rrggbb',
+}
+
+/**
+ * A date, time or colour input. The phone shows a wheel, calendar or colour picker; web-sim draws none of them yet, so
+ * an alert asks for the value as text, in the format the input takes. Returns null when cancelled.
+ */
+async function askValue(input: Extract<ServerMessage, { type: 'valueInput' }>): Promise<string | null> {
+  const format = VALUE_FORMATS[input.inputType] ?? ''
+  const range = input.min !== '' || input.max !== '' ? ` from ${input.min || 'any'} to ${input.max || 'any'}` : ''
+  const result = await showDialog({
+    kind: 'alert',
+    title: input.inputType === 'color' ? 'Colour' : 'Date and time',
+    message: `${format}${range}`,
+    buttons: [{ text: 'Cancel', style: 'cancel' }, { text: 'Done' }],
+    input: { defaultValue: input.value, placeholder: format },
+  })
+  return result.button === 1 ? (result.text ?? '') : null
+}
+
+type PickedFile = { name: string; dataUrl: string }
+
+/**
+ * An `<input type="file">`: iOS offers the photo library, the camera, or Files; Android opens its photo picker. A
+ * `capture` input goes straight to the camera. Only photos are offered: web-sim has no files to pick from.
+ */
+async function pickFiles(input: Extract<ServerMessage, { type: 'files' }>): Promise<PickedFile[]> {
+  const accept = input.accept.toLowerCase()
+  const images = accept === '' || accept.split(',').some((type) => /^\s*(image\/|\.(jpe?g|png|heic|gif|webp)\s*$)/.test(type))
+  if (!images) {
+    await showDialog({ kind: 'alert', title: 'No files to choose', message: `web-sim can give a WebView only photos, and this input accepts ${input.accept}.`, buttons: [{ text: 'OK' }] })
+    return []
+  }
+  if (input.capture) {
+    return takePhoto()
+  }
+  if (platform() === 'ios') {
+    const result = await showDialog({
+      kind: 'action-sheet',
+      buttons: [{ text: 'Photo Library' }, { text: 'Take Photo' }, { text: 'Cancel', style: 'cancel' }],
+    })
+    if (result.button === 1) {
+      return takePhoto()
+    }
+    if (result.button !== 0) {
+      return []
+    }
+  }
+  const result = await showDialog({
+    kind: 'photo-picker',
+    multiple: input.multiple,
+    limit: input.multiple ? 0 : 1,
+    mediaTypes: ['images'],
+    photos: await Promise.all(libraryPhotos().map(async (photo) => ({ id: photo.id, filename: photo.filename, favorite: photo.favorite, thumbnail: await photoThumbnail(photo) }))),
+    albums: libraryAlbums().map(({ id, title, assetIds }) => ({ id, title, assetIds })),
+  })
+  if (result.button !== 1 || !result.selected?.length) {
+    return []
+  }
+  const photos = result.selected.map((id) => libraryPhoto(id)).filter((photo) => photo !== null)
+  return Promise.all(
+    photos.map(async (photo) => {
+      const { uri } = await photoDataUrl(photo, { quality: 0.9 })
+      // iOS hands the page a JPEG, renamed as Safari does; Android keeps the library's name.
+      return { name: platform() === 'ios' ? 'image.jpg' : photo.filename.replace(/\.\w+$/, '.jpg'), dataUrl: uri }
+    }),
+  )
+}
+
+async function takePhoto(): Promise<PickedFile[]> {
+  if (getPermission('camera').status !== 'granted' && !(await requestPermission('camera')).granted) {
+    return []
+  }
+  const result = await showDialog({ kind: 'camera', facing: 'back', feeds: feedsOf(plugin<CameraState>('camera', INITIAL_CAMERA).get()) })
+  if (result.button !== 1 || result.photo === undefined) {
+    return []
+  }
+  return [{ name: 'image.jpg', dataUrl: result.photo.uri }]
 }
 
 const styles = StyleSheet.create({
