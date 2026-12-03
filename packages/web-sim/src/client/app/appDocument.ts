@@ -59,6 +59,7 @@ const ratioHeight = `${ratio}${own('width')}:not(${own('height')})`
 const style = document.createElement('style')
 style.textContent = `
 html, body, #root { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
+html { overscroll-behavior: none; }
 body { font-family: var(--web-sim-system-font); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 #root { display: flex; flex-direction: column; }
 ::-webkit-scrollbar { display: none; }

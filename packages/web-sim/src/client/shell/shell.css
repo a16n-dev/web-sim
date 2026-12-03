@@ -27,6 +27,10 @@
 html, body, #root { height: 100%; margin: 0; }
 /* The shell is exactly the window: only its regions (stage, panels, log) scroll, never the page. */
 html, body { overflow: hidden; }
+/* A two-finger swipe sideways on a Mac trackpad is the browser's back and forward, which would pop the app's route
+   (expo-router keeps its stack in the history) far more easily than iOS's edge swipe. Nothing in the shell or the
+   app should hand the browser a sideways overscroll. */
+html { overscroll-behavior: none; }
 
 body {
   background: var(--ws-bg);
