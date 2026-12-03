@@ -43,6 +43,8 @@ export function installTooltips(document: Document): () => void {
 
   const show = (element: HTMLElement) => {
     tip.textContent = element.dataset.tooltip ?? ''
+    // A tooltip with a line break (a log row's kind, then its summary) wraps; a button's label stays on one line.
+    tip.classList.toggle('ws-tooltip-wrap', tip.textContent.includes('\n'))
     tip.hidden = false
     place(element)
   }
