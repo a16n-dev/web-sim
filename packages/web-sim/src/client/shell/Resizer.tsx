@@ -28,6 +28,7 @@ export function ResizeHandles({
     event.preventDefault()
     const handle = event.currentTarget
     handle.setPointerCapture(event.pointerId)
+    handle.dataset.dragging = ''
     const origin = { x: event.clientX, y: event.clientY, ...size }
     onDragChange(true)
     const move = (moved: PointerEvent) => {
@@ -37,6 +38,7 @@ export function ResizeHandles({
       })
     }
     const end = () => {
+      delete handle.dataset.dragging
       handle.removeEventListener('pointermove', move)
       handle.removeEventListener('pointerup', end)
       handle.removeEventListener('pointercancel', end)
@@ -48,9 +50,9 @@ export function ResizeHandles({
   }
   return (
     <>
-      <div className="ws-resize ws-resize-x" style={{ left: slot.width + 6, height: slot.height }} onPointerDown={start('x')} data-tooltip="Resize" data-tooltip-side="right" />
-      <div className="ws-resize ws-resize-y" style={{ top: slot.height + 6, width: slot.width }} onPointerDown={start('y')} data-tooltip="Resize" />
-      <div className="ws-resize ws-resize-xy" style={{ left: slot.width + 4, top: slot.height + 4 }} onPointerDown={start('xy')} data-tooltip="Resize" data-tooltip-side="right" />
+      <div className="ws-resize ws-resize-x" style={{ left: slot.width + 4, height: slot.height }} onPointerDown={start('x')} aria-label="Resize width" data-tooltip="Resize" data-tooltip-side="right" />
+      <div className="ws-resize ws-resize-y" style={{ top: slot.height + 4, width: slot.width }} onPointerDown={start('y')} aria-label="Resize height" data-tooltip="Resize" />
+      <div className="ws-resize ws-resize-xy" style={{ left: slot.width + 2, top: slot.height + 2 }} onPointerDown={start('xy')} aria-label="Resize" data-tooltip="Resize" data-tooltip-side="right" />
     </>
   )
 }

@@ -137,6 +137,13 @@ export function Shell({ host }: { host: HostStore }) {
   // While a resize drag lasts the scale holds still, so the edge being dragged stays under the pointer.
   const [heldScale, setHeldScale] = useState<number | null>(null)
   const scale = heldScale ?? fitScale
+  // The app has drawn its first frame for this run once its frame has loaded and painted.
+  const [paintedRun, setPaintedRun] = useState<string | null>(null)
+  const veiled = useScreenVeil(
+    `${device.id}|${orientation}|${screen.width}x${screen.height}|${scale.toFixed(3)}`,
+    run !== paintedRun,
+    heldScale !== null,
+  )
   /** Resizes from a size in the current orientation. */
   const resize = (size: { width: number; height: number }) =>
     host.setScreenSize(orientation === 'portrait' ? size : { width: size.height, height: size.width })
@@ -264,6 +271,8 @@ export function Shell({ host }: { host: HostStore }) {
               if (host.plugins.hearsPresses) {
                 event.currentTarget.contentWindow?.addEventListener('pointerdown', host.plugins.press, true)
               }
+              const loaded = run
+              afterPaint(event.currentTarget.contentWindow, () => setPaintedRun(loaded))
             }}
           />
         )}
@@ -291,6 +300,7 @@ export function Shell({ host }: { host: HostStore }) {
           topInset={device.insets[orientation].top}
         />
         {screenEffect.blockInput && <div className="ws-screen-block" />}
+        <div className={`ws-screen-veil${appAppearance === 'dark' ? ' ws-screen-veil-dark' : ''}`} data-shown={veiled ? '' : undefined} aria-hidden />
       </div>
     </div>
     </div>
@@ -459,6 +469,49 @@ function usePlatformReady(platform: Platform): Platform | null {
     return () => hot.off('web-sim:platform-ready', onReady)
   }, [platform])
   return ready
+}
+
+/** How long the screen holds still before its veil lifts. */
+const SETTLE_MS = 260
+/** The longest the veil waits for a loading app, so an app that never finishes loading still shows. */
+const LOAD_VEIL_MS = 6000
+
+/**
+ * Whether the screen's veil shows: while its layout (`layoutKey`: size, scale, device, orientation) keeps changing and
+ * for a moment after, while the app loads (not on the first launch, which shows the app drawing in), and while a drag
+ * holds it.
+ */
+function useScreenVeil(layoutKey: string, loading: boolean, holding: boolean): boolean {
+  const [changing, setChanging] = useState(false)
+  const lastKey = useRef(layoutKey)
+  useLayoutEffect(() => {
+    if (layoutKey === lastKey.current) {
+      return
+    }
+    lastKey.current = layoutKey
+    setChanging(true)
+    const timer = setTimeout(() => setChanging(false), SETTLE_MS)
+    return () => clearTimeout(timer)
+  }, [layoutKey])
+  // A load counts once the shell has shown a running app: the first launch isn't covered.
+  const [launched, setLaunched] = useState(false)
+  const [loadTimedOut, setLoadTimedOut] = useState(false)
+  useEffect(() => {
+    if (!loading) {
+      setLaunched(true)
+      setLoadTimedOut(false)
+      return
+    }
+    const timer = setTimeout(() => setLoadTimedOut(true), LOAD_VEIL_MS)
+    return () => clearTimeout(timer)
+  }, [loading])
+  return changing || holding || (launched && loading && !loadTimedOut)
+}
+
+/** Calls back once a window has painted a frame, two animation frames on (a frame's paint lands after its rAF). */
+function afterPaint(view: Window | null, callback: () => void): void {
+  const raf = view?.requestAnimationFrame.bind(view) ?? requestAnimationFrame
+  raf(() => raf(() => setTimeout(callback, 60)))
 }
 
 /** Scales the device down to fit the stage (the tab's, or its own window's when popped out), never up. */
