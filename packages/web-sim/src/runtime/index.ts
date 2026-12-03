@@ -163,7 +163,13 @@ export type AppInfo = {
   dependencies?: string[]
   /** The appearance the app pins by platform, from its Expo config's `userInterfaceStyle`. */
   userInterfaceStyle?: { ios: UserInterfaceStyle; android: UserInterfaceStyle }
+  /** The fonts a native build embeds, by platform, under the names each platform gives them (`src/node/fonts.ts`). */
+  fonts?: BundledFonts
 }
+
+/** One `@font-face`: a font file under a family name, for a weight (or a range, `1 1000`) and a style. */
+export type BundledFont = { family: string; url: string; weight: string; style: 'normal' | 'italic' }
+export type BundledFonts = { ios: BundledFont[]; android: BundledFont[] }
 
 /**
  * The shell's side of the simulator. It lives on the shell's window; the app reaches it through `window.parent`,

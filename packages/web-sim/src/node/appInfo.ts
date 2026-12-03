@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { readBundledFonts } from './fonts.ts'
 import type { AppInfo, FirebaseOptions, UserInterfaceStyle } from '../runtime/index.ts'
 
 /** Config plugin options that set iOS usage descriptions, by plugin. */
@@ -91,6 +92,7 @@ export function readAppInfo(root: string, fallbackName: string): AppInfo {
     googleServices: readGoogleServices(root, expo),
     dependencies: readDependencies(root),
     userInterfaceStyle: readUserInterfaceStyle(root, expo),
+    fonts: readBundledFonts(root, expo),
   }
 }
 
