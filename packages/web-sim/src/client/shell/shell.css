@@ -853,6 +853,7 @@ body {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   animation: ws-tooltip-in 100ms ease-out;
 }
+.ws-tooltip-wrap { white-space: pre-line; overflow-wrap: anywhere; }
 .ws-tooltip[hidden] { display: none; }
 @keyframes ws-tooltip-in { from { opacity: 0; } }
 
@@ -901,7 +902,9 @@ body {
 .ws-log-row:hover { background: var(--ws-hover); }
 .ws-log-row[aria-current="true"] { background: rgba(10, 132, 255, 0.16); }
 .ws-log-time { flex: none; color: var(--ws-muted); font-variant-numeric: tabular-nums; }
-.ws-log-kind { flex: none; width: 112px; overflow: hidden; text-overflow: ellipsis; color: var(--ws-muted); }
+.ws-log-kind { flex: none; display: flex; justify-content: center; width: 16px; color: var(--ws-muted); }
+.ws-log-warn .ws-log-kind { color: #c77700; }
+.ws-log-error .ws-log-kind { color: #e0352b; }
 .ws-log-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .ws-log-pending { color: var(--ws-muted); font-style: italic; }
 .ws-log-count { flex: none; padding: 0 5px; border-radius: 6px; background: var(--ws-hover); color: var(--ws-muted); font-size: 10px; }

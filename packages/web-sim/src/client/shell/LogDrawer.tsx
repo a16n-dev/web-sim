@@ -1,4 +1,43 @@
-import { ArrowDownIcon, CheckIcon, CopyIcon, PauseIcon, PlayIcon, ScrollIcon, TerminalIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
+import {
+  AddressBookIcon,
+  AppWindowIcon,
+  ArrowDownIcon,
+  BatteryHighIcon,
+  BellIcon,
+  BrowserIcon,
+  CalendarBlankIcon,
+  CameraIcon,
+  ChartBarIcon,
+  CheckIcon,
+  ClipboardIcon,
+  ClockIcon,
+  CodeIcon,
+  CoffeeIcon,
+  CommandIcon,
+  CompassIcon,
+  CookieIcon,
+  CopyIcon,
+  DatabaseIcon,
+  DeviceMobileIcon,
+  DotOutlineIcon,
+  FingerprintIcon,
+  GlobeIcon,
+  ImagesIcon,
+  KeyboardIcon,
+  MapPinIcon,
+  MinusIcon,
+  PauseIcon,
+  PlayIcon,
+  ScrollIcon,
+  ShieldCheckIcon,
+  SunIcon,
+  TerminalIcon,
+  TranslateIcon,
+  TrashIcon,
+  VibrateIcon,
+  XIcon,
+  type Icon,
+} from '@phosphor-icons/react'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { type Actor, ACTORS, type Level, LEVELS, levelAtLeast, type SimEvent } from '../../node/events/shared.ts'
 import { type LogFeed, logFeed } from './logFeed.ts'
@@ -12,6 +51,40 @@ type Row = { key: string; first: SimEvent; last: SimEvent; events: SimEvent[]; l
 type Filters = { text: string; level: Level; run: 'this' | 'all'; actor: Actor | 'any'; sources: string[] }
 
 const source = (kind: string) => kind.split('.')[0]
+
+/** An icon for each source that web-sim logs, so a row's kind takes 16px, not a column of text. Plugins' own sources get a dot. */
+const SOURCE_ICONS: Record<string, Icon> = {
+  analytics: ChartBarIcon,
+  app: CodeIcon,
+  battery: BatteryHighIcon,
+  biometrics: FingerprintIcon,
+  brightness: SunIcon,
+  calendar: CalendarBlankIcon,
+  camera: CameraIcon,
+  cli: CommandIcon,
+  clipboard: ClipboardIcon,
+  clock: ClockIcon,
+  console: TerminalIcon,
+  contacts: AddressBookIcon,
+  cookies: CookieIcon,
+  haptics: VibrateIcon,
+  'home-indicator': MinusIcon,
+  'keep-awake': CoffeeIcon,
+  keyboard: KeyboardIcon,
+  locale: TranslateIcon,
+  location: MapPinIcon,
+  motion: CompassIcon,
+  network: GlobeIcon,
+  notifications: BellIcon,
+  permissions: ShieldCheckIcon,
+  photos: ImagesIcon,
+  sim: DeviceMobileIcon,
+  storage: DatabaseIcon,
+  ui: AppWindowIcon,
+  webview: BrowserIcon,
+}
+
+const TOOLTIP_SUMMARY = 200
 
 /**
  * The toolbar's button for the log, with a badge counting the errors in this tab's current run since the drawer was
@@ -361,6 +434,7 @@ function LogRow({ row, top, selected, onSelect }: { row: Row; top: number; selec
     )
   }
   const pending = first.kind === 'network.request' && row.events.length === 1
+  const SourceIcon = SOURCE_ICONS[source(last.kind)] ?? DotOutlineIcon
   return (
     <button
       type="button"
@@ -369,9 +443,12 @@ function LogRow({ row, top, selected, onSelect }: { row: Row; top: number; selec
       aria-current={selected}
       style={{ top, height: ROW_HEIGHT }}
       onClick={() => onSelect(row.key)}
+      data-tooltip={`${last.kind}\n${last.summary.length > TOOLTIP_SUMMARY ? `${last.summary.slice(0, TOOLTIP_SUMMARY)}…` : last.summary}`}
     >
       <span className="ws-log-time">{clock(first.time)}</span>
-      <span className="ws-log-kind">{last.kind}</span>
+      <span className="ws-log-kind" aria-label={last.kind}>
+        <SourceIcon size={14} />
+      </span>
       <span className="ws-log-summary">
         {last.summary}
         {pending && <span className="ws-log-pending"> pending</span>}
