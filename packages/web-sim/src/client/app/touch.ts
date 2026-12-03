@@ -248,6 +248,10 @@ export function enableDragScroll(document: Document): () => void {
     if (!event.isPrimary || event.button !== 0 || !(event.target instanceof view.Element)) {
       return
     }
+    // A WebView scrolls its own page, as its native scroll view takes the finger before any list around it.
+    if (event.target.closest('[data-web-sim-webview]') !== null) {
+      return
+    }
     drag = {
       pointerId: event.pointerId,
       target: event.target,

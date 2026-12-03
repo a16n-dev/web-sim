@@ -1,4 +1,4 @@
-import { app, getState, hardware } from 'web-sim/runtime'
+import { app, getState, hardware, webViewUserAgent } from 'web-sim/runtime'
 
 const IOS_FONTS = [
   'Academy Engraved LET', 'American Typewriter', 'Arial', 'Arial Hebrew', 'Avenir', 'Avenir Next', 'Baskerville',
@@ -24,9 +24,7 @@ function createModule() {
   const statusBarHeight = ios && orientation === 'landscape' && device.cutout.kind !== 'none' ? 0 : device.statusBarHeight
   const appWindow = window as Window & { __webSimConstantsSession?: string }
   appWindow.__webSimConstantsSession ??= `${Date.now()}-${Math.floor(Math.random() * 1e9)}`
-  const userAgent = ios
-    ? `Mozilla/5.0 (iPhone; CPU iPhone OS ${device.osVersion.replace(/\./g, '_')} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148`
-    : `Mozilla/5.0 (Linux; Android ${info.osRelease ?? device.osVersion}; ${info.modelName} Build/${info.osBuildId}; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36`
+  const userAgent = webViewUserAgent(device)
   return {
     name: 'ExponentConstants',
     appOwnership: null,

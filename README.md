@@ -277,6 +277,29 @@ Built in:
 | `storage` | The keychain's items, the app's files and its localStorage (AsyncStorage, MMKV on web), browsed and edited; the toolbar's reset (broom), which stops the app, clears the ticked stores and launches it again, as deleting and reinstalling it does | `expo-secure-store` and `expo-file-system` (File/Directory and legacy). Actions `setSecureItem`, `deleteSecureItem`, `writeFile`, `readFile`, `deleteFile`, `localStorage`, `setLocalStorage`, `deleteLocalStorage`, `clear`, and `reset` (`{"only": [...]}` of `secureStore`, `files`, `localStorage`, `databases`, `cookies`, `permissions`; all without it), logged as `storage.reset` |
 | `permissions` | Each permission the app's packages ask for: not asked / granted / denied | Every module's permission checks and prompts. Actions `reset`, `grantAll` |
 | `keyboard` | Show on focus (off is a hardware keyboard), suggestions, Android number row, typing speed; the focused field and keyboard; Type and Dismiss | The on-screen keyboard over the app when a field focuses: iOS 26 or Gboard, light and dark, portrait and landscape; the computer's keys light the matching key. React Native's `Keyboard` events (iOS `Will`/`Did`, Android `Did`), `dismiss`, `isVisible`, `metrics`, `KeyboardAvoidingView`, ScrollView `keyboardShouldPersistTaps`, `react-native-keyboard-controller`. Actions `type {text, speed?}`, `dismiss`, `press {key}` |
+| `webview` | None yet | `react-native-webview`: the library's own iOS or Android `WebView` over a native view whose page runs in a headless Chrome on the dev server and is streamed in (below) |
+
+### WebViews
+
+A WebView's page can't be an iframe: most sites refuse to be framed, and a cross-origin frame is closed to the app
+(no injected JavaScript, no bridge, no say over navigations). So each WebView's page runs in a headless Chrome on the
+dev server (`plugins/webview/host.ts`), at its own origin, and the DevTools screencast streams it into the WebView's
+box as JPEG frames, at 60 fps while it moves and none while it is still; touches, the wheel and the computer's keys
+go back to it. The page sees the phone's WebView: the box's size, the device's pixel ratio, a touch screen, the
+platform WebView's user agent (WKWebView's, or Android System WebView's with `; wv`) and the app's appearance.
+
+The library's JavaScript runs as on the phone; only its native view and module are web-sim's
+(`plugins/webview/overrides/react-native-webview/`), so props and events behave as on each platform: `source` (a URI
+with headers, method and body; HTML with or without `baseUrl`), `injectedJavaScript` (at document end on iOS, after
+load on Android) and `injectedJavaScriptBeforeContentLoaded`, `injectedJavaScriptObject`,
+`window.ReactNativeWebView.postMessage` and `onMessage`, `postMessage` (to `window` on iOS, `document` on Android),
+`injectJavaScript`, `onShouldStartLoadWithRequest` and `originWhitelist` (a `tel:` link goes to `Linking`), the load
+events and `onNavigationStateChange`, `onError` with each platform's error codes, `onHttpError`, `goBack` /
+`goForward` / `reload` / `stopLoading`, `userAgent` and `applicationNameForUserAgent`, `incognito`, and `window.open`
+(`onOpenWindow`; else this WebView on iOS, `Linking` on Android). The page's `alert`, `confirm` and `prompt` are the
+system's alert. Chrome is the one installed on the computer, opened with the first WebView and closed a minute after
+the last; its profile, with the WebViews' cookies, is kept in `node_modules/.cache/web-sim/webview-<port>`. The page
+runs in Blink on both platforms, not WebKit on iOS, and has no sound. `docs/webview.md` has what is still to come.
 
 ## Configuration
 

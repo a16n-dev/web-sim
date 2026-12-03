@@ -18,6 +18,7 @@ const DEEP_IMPORTS: Record<string, string> = {
   'Libraries/TurboModule/TurboModuleRegistry': 'TurboModuleRegistry',
   'Libraries/Image/resolveAssetSource': 'resolveAssetSource',
   'Libraries/Utilities/Platform': 'Platform',
+  'Libraries/vendor/emitter/EventEmitter': 'EventEmitter',
 }
 
 /**
