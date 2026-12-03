@@ -7,6 +7,11 @@
   --ws-muted: #6e6e73;
   --ws-hover: rgba(0, 0, 0, 0.06);
   --ws-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.35), 0 12px 24px -12px rgba(0, 0, 0, 0.25);
+  --ws-accent: #0a84ff;
+  /* Drag handles: a grip over the stage, and an opaque one that sits on a column's edge. */
+  --ws-handle: rgba(0, 0, 0, 0.2);
+  --ws-handle-solid: #c7c7cc;
+  --ws-handle-ring: rgba(255, 255, 255, 0.6);
   color-scheme: light;
 }
 
@@ -20,6 +25,9 @@
     --ws-muted: #98989f;
     --ws-hover: rgba(255, 255, 255, 0.08);
     --ws-shadow: 0 30px 60px -20px rgba(0, 0, 0, 0.8), 0 12px 24px -12px rgba(0, 0, 0, 0.6);
+    --ws-handle: rgba(255, 255, 255, 0.24);
+    --ws-handle-solid: #48484a;
+    --ws-handle-ring: rgba(0, 0, 0, 0.35);
     color-scheme: dark;
   }
 }
@@ -163,6 +171,21 @@ body {
 .ws-app-frame { display: block; border: 0; background: transparent; }
 /* A plugin's screen effect that keeps presses from the app (a locked, black screen). */
 .ws-screen-block { position: absolute; inset: 0; z-index: 100; }
+/* While the screen changes size or the app loads, a grey, heavily blurred veil covers its reflowing, and fades once it
+   settles (useScreenVeil in Shell.tsx). It comes in fast and leaves slowly; hidden, it costs no blur. */
+.ws-screen-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+  background: rgba(214, 214, 219, 0.62);
+  backdrop-filter: blur(28px) saturate(0.7);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 380ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 380ms;
+}
+.ws-screen-veil-dark { background: rgba(44, 44, 48, 0.62); }
+.ws-screen-veil[data-shown] { opacity: 1; visibility: visible; transition: opacity 90ms ease-out, visibility 0s; }
 
 .ws-plugin-overlays { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .ws-system { position: absolute; inset: 0; pointer-events: none; z-index: 4; }
@@ -769,11 +792,34 @@ body {
 .ws-status-generation { font-weight: 600; letter-spacing: -0.3px; }
 
 /* Resizable devices: the drag handles around the device and the size fields in the toolbar (Resizer.tsx). */
-.ws-resize { position: absolute; z-index: 3; border-radius: 4px; background: var(--ws-border); }
-.ws-resize:hover, .ws-resize:active { background: #0a84ff; }
-.ws-resize-x { top: 0; width: 6px; cursor: ew-resize; }
-.ws-resize-y { left: 0; height: 6px; cursor: ns-resize; }
-.ws-resize-xy { width: 12px; height: 12px; border-radius: 3px; cursor: nwse-resize; }
+.ws-resize { position: absolute; z-index: 3; display: grid; place-items: center; touch-action: none; }
+.ws-resize::before {
+  content: '';
+  border-radius: 999px;
+  background: var(--ws-handle);
+  box-shadow: 0 0 0 1px var(--ws-handle-ring);
+  transition: background-color 140ms ease, width 160ms ease, height 160ms ease;
+}
+.ws-resize-x { top: 0; width: 14px; cursor: ew-resize; }
+.ws-resize-x::before { width: 5px; height: min(56px, 30%); }
+.ws-resize-y { left: 0; height: 14px; cursor: ns-resize; }
+.ws-resize-y::before { width: min(56px, 30%); height: 5px; }
+.ws-resize-x:is(:hover, [data-dragging])::before { height: min(88px, 45%); }
+.ws-resize-y:is(:hover, [data-dragging])::before { width: min(88px, 45%); }
+/* The corner is a bracket that follows the box's corner. */
+.ws-resize-xy { width: 18px; height: 18px; cursor: nwse-resize; }
+.ws-resize-xy::before {
+  width: 10px;
+  height: 10px;
+  border-radius: 0 0 9px 0;
+  background: none;
+  box-shadow: none;
+  border: solid var(--ws-handle);
+  border-width: 0 4px 4px 0;
+  transition: border-color 140ms ease;
+}
+.ws-resize:is(:hover, [data-dragging])::before { background-color: var(--ws-accent); }
+.ws-resize-xy:is(:hover, [data-dragging])::before { background: none; border-color: var(--ws-accent); }
 .ws-toolbar-meta { display: flex; align-items: center; gap: 4px; }
 .ws-size-fields { display: inline-flex; align-items: center; gap: 2px; }
 .ws-size-times { color: var(--ws-muted); }
@@ -816,7 +862,25 @@ body {
 .ws-log-button { position: relative; }
 .ws-log-badge { position: absolute; top: 1px; right: 0; min-width: 14px; height: 14px; padding: 0 3px; box-sizing: border-box; border-radius: 7px; background: #ff3b30; color: white; font-size: 9px; font-weight: 700; line-height: 14px; text-align: center; pointer-events: none; }
 .ws-log { position: relative; flex: none; display: flex; flex-direction: column; min-width: 0; min-height: 0; box-sizing: border-box; background: var(--ws-toolbar); border-right: 1px solid var(--ws-border); font-size: 12px; }
-.ws-log-edge { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: ew-resize; z-index: 2; touch-action: none; }
+.ws-log-edge { position: absolute; top: 0; bottom: 0; right: -6px; width: 11px; cursor: ew-resize; z-index: 2; touch-action: none; }
+/* A line along the edge lights up once the pointer rests on it, as an editor's split does, and a grip sits halfway. */
+.ws-log-edge::before { content: ''; position: absolute; top: 0; bottom: 0; left: 4px; width: 3px; background: transparent; transition: background-color 120ms ease; }
+.ws-log-edge:hover::before { background: var(--ws-accent); transition-delay: 250ms; }
+.ws-log-edge[data-dragging]::before { background: var(--ws-accent); transition-delay: 0s; }
+.ws-log-edge::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 3px;
+  width: 5px;
+  height: 36px;
+  margin-top: -18px;
+  border-radius: 999px;
+  background: var(--ws-handle-solid);
+  box-shadow: 0 0 0 1px var(--ws-handle-ring), 0 1px 3px rgba(0, 0, 0, 0.12);
+  transition: background-color 120ms ease, height 160ms ease, margin-top 160ms ease;
+}
+.ws-log-edge:is(:hover, [data-dragging])::after { background: var(--ws-accent); height: 52px; margin-top: -26px; }
 .ws-log-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--ws-border); min-width: 0; flex-wrap: wrap; }
 .ws-log-search { flex: 1 1 120px; min-width: 100px; height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--ws-border); background: var(--ws-bg); color: var(--ws-text); font: inherit; }
 .ws-log-select { flex: none; height: 26px; font-size: 12px; }

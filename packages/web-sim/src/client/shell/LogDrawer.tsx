@@ -471,13 +471,17 @@ function ResizeEdge({ width, onResize }: { width: number; onResize: (width: numb
         const startX = event.clientX
         const target = event.currentTarget
         target.setPointerCapture(event.pointerId)
+        target.dataset.dragging = ''
         const move = (moved: PointerEvent) => onResize(width + moved.clientX - startX)
         const up = () => {
+          delete target.dataset.dragging
           target.removeEventListener('pointermove', move)
           target.removeEventListener('pointerup', up)
+          target.removeEventListener('pointercancel', up)
         }
         target.addEventListener('pointermove', move)
         target.addEventListener('pointerup', up)
+        target.addEventListener('pointercancel', up)
       }}
     />
   )
