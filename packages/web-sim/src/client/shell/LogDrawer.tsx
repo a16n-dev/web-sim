@@ -39,10 +39,10 @@ export function LogButton({ tab, open, onToggle }: { tab: string; open: boolean;
 }
 
 /**
- * The log drawer under the stage: the dev server's event log, filtered, newest at the bottom, a request's or a
- * dialog's events folded into one line, and the selected line's events in full beside the list.
+ * The log column left of the stage: the dev server's event log, filtered, newest at the bottom, a request's or a
+ * dialog's events folded into one line, and the selected line's events in full under it.
  */
-export function LogDrawer({ tab, height, onResize, onClose }: { tab: string; height: number; onResize: (height: number) => void; onClose: () => void }) {
+export function LogDrawer({ tab, width, onResize, onClose }: { tab: string; width: number; onResize: (width: number) => void; onClose: () => void }) {
   const feed = logFeed()
   const version = useSyncExternalStore(feed.subscribe, feed.getVersion)
   const [filters, setFilters] = useState<Filters>({ text: '', level: 'info', run: 'this', actor: 'any', sources: [] })
@@ -81,8 +81,8 @@ export function LogDrawer({ tab, height, onResize, onClose }: { tab: string; hei
     set({ sources: filters.sources.includes(name) ? filters.sources.filter((other) => other !== name) : [...filters.sources, name] })
 
   return (
-    <section className="ws-log" style={{ height }} aria-label="Log">
-      <ResizeEdge height={height} onResize={onResize} />
+    <section className="ws-log" style={{ width }} aria-label="Log">
+      <ResizeEdge width={width} onResize={onResize} />
       <header className="ws-log-bar">
         <input
           className="ws-log-search"
@@ -145,8 +145,13 @@ export function LogDrawer({ tab, height, onResize, onClose }: { tab: string; hei
         </div>
       </header>
       <div className="ws-log-body">
-        <LogRows rows={rows} selected={selected} onSelect={(key) => setSelected(key === selected ? null : key)} empty={emptyText(feed, inRun.length)} />
-        {selectedRow !== null && <LogDetail row={selectedRow} onClose={() => setSelected(null)} />}
+        <LogRows
+          rows={rows}
+          selected={selectedRow === null ? null : selected}
+          onSelect={(key) => setSelected(key === selected ? null : key)}
+          empty={emptyText(feed, inRun.length)}
+          detail={selectedRow !== null && <LogDetail row={selectedRow} onClose={() => setSelected(null)} />}
+        />
       </div>
     </section>
   )
@@ -220,11 +225,30 @@ function clock(time: number): string {
   return `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}.${pad(date.getMilliseconds(), 3)}`
 }
 
-/** The rows, drawn only where they show; it follows the newest row while scrolled to the bottom. */
-function LogRows({ rows, selected, onSelect, empty }: { rows: Row[]; selected: string | null; onSelect: (key: string) => void; empty: string }) {
+/**
+ * The rows, drawn only where they show; it follows the newest row while scrolled to the bottom. The selected row's
+ * details open under it, pushing the rows after it down.
+ */
+function LogRows({
+  rows,
+  selected,
+  onSelect,
+  empty,
+  detail,
+}: {
+  rows: Row[]
+  selected: string | null
+  onSelect: (key: string) => void
+  empty: string
+  detail: React.ReactNode
+}) {
   const scroller = useRef<HTMLDivElement>(null)
+  const detailRef = useRef<HTMLDivElement>(null)
   const [view, setView] = useState({ top: 0, height: 0 })
   const [following, setFollowing] = useState(true)
+  const [detailHeight, setDetailHeight] = useState(0)
+  const open = selected === null ? -1 : rows.findIndex((row) => row.key === selected)
+  const extra = open === -1 ? 0 : detailHeight
 
   useLayoutEffect(() => {
     const element = scroller.current
@@ -244,6 +268,35 @@ function LogRows({ rows, selected, onSelect, empty }: { rows: Row[]; selected: s
     }
   }, [rows, following])
 
+  // The details' height, measured as they open and whenever they change (a request's response arriving).
+  useLayoutEffect(() => {
+    const element = detailRef.current
+    if (element === null) {
+      return
+    }
+    setDetailHeight(element.offsetHeight)
+    const observer = new ResizeObserver(() => setDetailHeight(element.offsetHeight))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [open === -1])
+
+  // Opening a row's details scrolls them into view, as much of them as fits under the row.
+  useLayoutEffect(() => {
+    const element = scroller.current
+    const details = detailRef.current
+    if (element === null || details === null || open === -1) {
+      return
+    }
+    const rowTop = open * ROW_HEIGHT
+    const bottom = rowTop + ROW_HEIGHT + details.offsetHeight
+    if (bottom > element.scrollTop + element.clientHeight) {
+      element.scrollTop = Math.min(rowTop, bottom - element.clientHeight)
+    } else if (rowTop < element.scrollTop) {
+      element.scrollTop = rowTop
+    }
+    setView({ top: element.scrollTop, height: element.clientHeight })
+  }, [selected])
+
   if (rows.length === 0) {
     return (
       <div className="ws-log-rows" ref={scroller}>
@@ -251,8 +304,19 @@ function LogRows({ rows, selected, onSelect, empty }: { rows: Row[]; selected: s
       </div>
     )
   }
-  const start = Math.max(0, Math.floor(view.top / ROW_HEIGHT) - OVERSCAN)
-  const end = Math.min(rows.length, Math.ceil((view.top + view.height) / ROW_HEIGHT) + OVERSCAN)
+  const top = (index: number) => index * ROW_HEIGHT + (open !== -1 && index > open ? extra : 0)
+  const indexAt = (y: number) => {
+    if (open === -1 || y < (open + 1) * ROW_HEIGHT) {
+      return Math.floor(y / ROW_HEIGHT)
+    }
+    return y < (open + 1) * ROW_HEIGHT + extra ? open : Math.floor((y - extra) / ROW_HEIGHT)
+  }
+  const start = Math.max(0, indexAt(view.top) - OVERSCAN)
+  const end = Math.min(rows.length, indexAt(view.top + view.height) + 1 + OVERSCAN)
+  const shown = rows.slice(start, end).map((row, index) => ({ row, index: start + index }))
+  if (open !== -1 && (open < start || open >= end)) {
+    shown.push({ row: rows[open], index: open })
+  }
   return (
     <div className="ws-log-rows-wrap">
       <div
@@ -265,10 +329,15 @@ function LogRows({ rows, selected, onSelect, empty }: { rows: Row[]; selected: s
           setFollowing(element.scrollTop + element.clientHeight >= element.scrollHeight - ROW_HEIGHT / 2)
         }}
       >
-        <div style={{ height: rows.length * ROW_HEIGHT, position: 'relative' }}>
-          {rows.slice(start, end).map((row, index) => (
-            <LogRow key={row.key} row={row} top={(start + index) * ROW_HEIGHT} selected={row.key === selected} onSelect={onSelect} />
+        <div style={{ height: rows.length * ROW_HEIGHT + extra, position: 'relative' }}>
+          {shown.map(({ row, index }) => (
+            <LogRow key={row.key} row={row} top={top(index)} selected={row.key === selected} onSelect={onSelect} />
           ))}
+          {open !== -1 && (
+            <div className="ws-log-inline" ref={detailRef} style={{ top: (open + 1) * ROW_HEIGHT }}>
+              {detail}
+            </div>
+          )}
         </div>
       </div>
       {!following && (
@@ -389,20 +458,20 @@ function CopyButton({ label, icon, text }: { label: string; icon: React.ReactNod
   )
 }
 
-/** The drawer's top edge, dragged to resize it. */
-function ResizeEdge({ height, onResize }: { height: number; onResize: (height: number) => void }) {
+/** The column's right edge, dragged to resize it. */
+function ResizeEdge({ width, onResize }: { width: number; onResize: (width: number) => void }) {
   return (
     <div
       className="ws-log-edge"
       role="separator"
-      aria-orientation="horizontal"
+      aria-orientation="vertical"
       aria-label="Resize the log"
       onPointerDown={(event) => {
         event.preventDefault()
-        const startY = event.clientY
+        const startX = event.clientX
         const target = event.currentTarget
         target.setPointerCapture(event.pointerId)
-        const move = (moved: PointerEvent) => onResize(height + startY - moved.clientY)
+        const move = (moved: PointerEvent) => onResize(width + moved.clientX - startX)
         const up = () => {
           target.removeEventListener('pointermove', move)
           target.removeEventListener('pointerup', up)
