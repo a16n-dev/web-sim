@@ -194,17 +194,26 @@ function RNCWebViewImpl(props: NativeProps, ref: ForwardedRef<Instance>) {
     const viewport = () => {
       const { width, height } = element.getBoundingClientRect()
       const pixelRatio = getState().device.pixelRatio
-      // Frames as sharp as the computer's screen shows them, never sharper than the phone's.
+      // Frames as sharp as the computer's screen shows them, never sharper than the phone's. The shell's zoom on the
+      // device reaches this frame's devicePixelRatio, so a zoomed-in phone gets more pixels.
       const frameScale = Math.min(pixelRatio, window.devicePixelRatio || 1)
       return { width, height, pixelRatio, frameScale }
     }
     let size = viewport()
     let visible = true
     const resizeCanvas = () => {
+      // Resizing a canvas clears it and its settings: the frame is drawn again by the next one the page sends.
       surface.width = Math.max(1, Math.round(size.width * size.frameScale))
       surface.height = Math.max(1, Math.round(size.height * size.frameScale))
     }
     resizeCanvas()
+    const resample = () => {
+      if (context !== null) {
+        context.imageSmoothingEnabled = true
+        context.imageSmoothingQuality = 'high'
+      }
+    }
+    resample()
 
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const ws = new WebSocket(`${protocol}//${location.host}${PATH}`)
@@ -351,16 +360,30 @@ function RNCWebViewImpl(props: NativeProps, ref: ForwardedRef<Instance>) {
       }
     })
 
-    const resizes = new ResizeObserver(() => {
+    const resize = () => {
       const next = viewport()
       if (next.width === size.width && next.height === size.height && next.frameScale === size.frameScale) {
         return
       }
       size = next
       resizeCanvas()
+      resample()
       send({ type: 'viewport', viewport: size })
-    })
+    }
+    const resizes = new ResizeObserver(resize)
     resizes.observe(element)
+    // Zooming the device changes the frame's pixel ratio and not its size, which ResizeObserver doesn't see.
+    let resolution: MediaQueryList | null = null
+    const watchResolution = () => {
+      resolution?.removeEventListener('change', onResolution)
+      resolution = matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`)
+      resolution.addEventListener('change', onResolution)
+    }
+    const onResolution = () => {
+      watchResolution()
+      resize()
+    }
+    watchResolution()
     // Off the screen (another tab, a screen pushed over it), the page stops sending frames.
     const intersections = new IntersectionObserver((entries) => {
       const next = entries.some((entry) => entry.isIntersecting)
@@ -444,6 +467,7 @@ function RNCWebViewImpl(props: NativeProps, ref: ForwardedRef<Instance>) {
       socket.current = null
       ws.close()
       resizes.disconnect()
+      resolution?.removeEventListener('change', onResolution)
       intersections.disconnect()
       unsubscribe()
       surface.removeEventListener('pointerdown', onPointerDown)

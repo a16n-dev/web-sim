@@ -294,7 +294,7 @@ Built in:
 A WebView's page can't be an iframe: most sites refuse to be framed, and a cross-origin frame is closed to the app
 (no injected JavaScript, no bridge, no say over navigations). So each WebView's page runs in a headless Chrome on the
 dev server (`plugins/webview/host.ts`), at its own origin, and the DevTools screencast streams it into the WebView's
-box as JPEG frames, at 60 fps while it moves and none while it is still; touches, the wheel and the computer's keys
+box as JPEG frames at 60 fps while it moves, then one lossless frame at the phone's resolution once it is still; touches, the wheel and the computer's keys
 go back to it. The page sees the phone's WebView: the box's size, the device's pixel ratio, a touch screen, the
 platform WebView's user agent (WKWebView's, or Android System WebView's with `; wv`) and the app's appearance.
 
