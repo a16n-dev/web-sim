@@ -62,6 +62,13 @@ async function perform(host: HostStore, command: ControlCommand, origin: Origin)
           width?: number
           height?: number
         }
+        // Checked before anything changes, so a bad value leaves the simulator as it was.
+        if (orientation !== undefined && orientation !== 'portrait' && orientation !== 'landscape') {
+          throw new Error(`No orientation '${orientation}'. Orientations: portrait, landscape`)
+        }
+        if (appearance !== undefined && appearance !== 'light' && appearance !== 'dark') {
+          throw new Error(`No appearance '${appearance}'. Appearances: light, dark`)
+        }
         if (device !== undefined) {
           if (!host.devices.some((candidate) => candidate.id === device)) {
             throw new Error(`No device '${device}'. Devices: ${host.devices.map((candidate) => candidate.id).join(', ')}`)
