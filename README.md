@@ -11,6 +11,13 @@ pnpm dlx @a16n/web-sim doctor    # how each dependency runs in the simulator
 pnpm dlx @a16n/web-sim devices   # the built-in devices
 ```
 
+pnpm 11 and later ask before running a dependency's install script, and Vite brings esbuild, which has one. web-sim
+doesn't need it to run; `--allow-build=esbuild` answers the question up front:
+
+```sh
+pnpm dlx --allow-build=esbuild @a16n/web-sim dev
+```
+
 `pnpm dlx` runs the latest published version each time (pnpm keeps it for a day; `--config.dlx-cache-max-age=0`
 fetches it now). To pin a version in the app instead, install it under the name `web-sim`, which is what a
 `web-sim.config.ts` imports from:

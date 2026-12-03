@@ -9,6 +9,13 @@ pnpm dlx @a16n/web-sim doctor    # how each dependency runs in the simulator
 pnpm dlx @a16n/web-sim --help
 ```
 
+pnpm 11 and later ask before running a dependency's install script, and Vite brings esbuild, which has one. web-sim
+doesn't need it to run; `--allow-build=esbuild` answers the question up front:
+
+```sh
+pnpm dlx --allow-build=esbuild @a16n/web-sim dev
+```
+
 Needs Node 22.18 or later. The app brings its own React, react-native-web and Expo; web-sim uses the app's copies.
 
 See https://github.com/a16n-dev/web-sim for how it works, configuration, overrides and plugins.
