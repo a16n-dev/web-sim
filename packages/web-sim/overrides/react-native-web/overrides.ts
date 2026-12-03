@@ -23,7 +23,7 @@ function clampOpacity(prop: string, value: string): string {
 export default defineOverrides('react-native-web', [
   {
     versions: '>=0.19 <0.22',
-    note: 'system font, flex: 0, press timing, paged scroll view children, Appearance.setColorScheme, TextInput keyboardAppearance, scrolling cancels a press, opacity, layout events when a view moves or mounts at zero size, and their target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
+    note: 'system font, flex: 0, press timing, paged scroll view children, Appearance.setColorScheme, TextInput keyboardAppearance, scrolling or an activating gesture cancels a press, opacity, layout events when a view moves or mounts at zero size, and their target, iOS overscroll and pull to refresh (src/client/app/touch.ts)',
     files: {
       'dist/exports/RefreshControl/index.js': './RefreshControl.tsx',
       'dist/modules/useElementLayout/index.js': './useElementLayout.ts',
@@ -77,6 +77,12 @@ export default defineOverrides('react-native-web', [
               'if (this._longPressDispatched || this._selectionTerminated) {',
               'if (this._longPressDispatched || this._selectionTerminated || this._terminated) {',
             ),
+      },
+      // A gesture handler's gesture that activates cancels the press under it (overrides/react-native-gesture-handler).
+      {
+        file: /^dist\/(cjs\/)?modules\/useResponderEvents\/ResponderSystem\.js$/,
+        replace: (source) =>
+          `${source}\nif (typeof window !== 'undefined') {\n  window.__webSimTerminateResponder = terminateResponder;\n}\n`,
       },
       // A scroll view's `keyboardShouldPersistTaps` goes on its element, for the keyboard plugin's taps
       // (plugins/keyboard/taps.ts). `true` and `false` are its old spellings of `always` and `never`. So do
