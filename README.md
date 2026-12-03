@@ -265,7 +265,7 @@ Built in:
 
 | Plugin | Panel | Drives |
 | --- | --- | --- |
-| `battery` | Level, unplugged / charging / full, Low Power Mode, Android battery optimisation | `expo-battery` and its listeners; the status bar's battery. Action `animate {to, seconds}` |
+| `battery` | Level, unplugged / charging / full, Low Power Mode, Android battery optimisation. In every app, since the status bar draws the battery | `expo-battery` and its listeners; the status bar's battery. Action `animate {to, seconds}` |
 | `network` | Wi-Fi / cellular / none, internet reachable, airplane mode, latency, IP address, log bodies | `expo-network` and its listener; the status bar; the app's `fetch` and XHR fail offline and wait out the latency, and are logged (`network.request`, `.response`, `.failed`); cross-origin requests go through the dev server's proxy (below). Actions `offline`, `online` |
 | `brightness` | System level, Android automatic / manual, the level the app set, the screen's level | `expo-brightness` and its listener; dims the drawn screen; the app's Android window brightness lasts until it restarts or restores it. Action `restore` |
 | `keep-awake` | Whether the app keeps the screen awake and its tags, auto-lock (never to 5 min), screen on / dimmed / off | `expo-keep-awake` without the browser's Wake Lock; with no tag held, the screen dims at the timeout then goes black until a press. Actions `wake`, `lock` |
