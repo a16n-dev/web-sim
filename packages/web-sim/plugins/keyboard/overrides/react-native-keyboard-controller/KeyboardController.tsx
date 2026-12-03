@@ -2,7 +2,7 @@ import { type ComponentProps, type ComponentRef, createContext, forwardRef, type
 import { createPortal } from 'react-dom'
 import { Animated as RNAnimated, Easing as RNEasing, Pressable, ScrollView, type StyleProp, Text, useWindowDimensions, View, type ViewStyle } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
-import { platform, plugin } from 'web-sim/runtime'
+import { getState, platform, plugin, useSimState } from 'web-sim/runtime'
 import { INITIAL_KEYBOARD, type KeyboardState as PluginKeyboardState, TIMING } from '../../state.ts'
 
 /**
@@ -92,16 +92,25 @@ function blurFocusedField() {
   }
 }
 
-type KeyboardEventData = { height: number; duration: number; timestamp: number; target: number; type: string; appearance: string }
+type KeyboardEventData = { height: number; duration: number; timestamp: number; target: number; type: string; appearance: 'light' | 'dark' }
 
-function eventData(state: PluginKeyboardState, height: number): KeyboardEventData {
+/**
+ * The library's `appearance`, always `light` or `dark`. iOS reports the field's `keyboardAppearance`, and for
+ * `default` the app's appearance; Android reports the app's.
+ */
+function keyboardAppearance(state: PluginKeyboardState, appAppearance: 'light' | 'dark'): 'light' | 'dark' {
+  const pinned = platform() === 'ios' ? state.field?.appearance : undefined
+  return pinned === 'light' || pinned === 'dark' ? pinned : appAppearance
+}
+
+function eventData(state: PluginKeyboardState, height: number, appAppearance = getState().appAppearance): KeyboardEventData {
   return {
     height,
     duration: timing().drawnMs,
     timestamp: Date.now(),
     target: 1,
     type: state.field?.keyboardType ?? 'default',
-    appearance: 'default',
+    appearance: keyboardAppearance(state, appAppearance),
   }
 }
 
@@ -265,7 +274,8 @@ export function useKeyboardAnimation() {
 
 export function useKeyboardState<T = KeyboardEventData & { isVisible: boolean }>(selector?: (state: KeyboardEventData & { isVisible: boolean }) => T): T {
   const state = keyboard().use()
-  const value = { ...eventData(state, state.frame?.height ?? 0), isVisible: state.frame !== null }
+  const { appAppearance } = useSimState()
+  const value = { ...eventData(state, state.frame?.height ?? 0, appAppearance), isVisible: state.frame !== null }
   return selector === undefined ? (value as T) : selector(value)
 }
 
@@ -374,21 +384,53 @@ export function KeyboardExtender({ enabled = true, children }: PropsWithChildren
   return enabled ? <KeyboardStickyView style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>{children}</KeyboardStickyView> : null
 }
 
-export const DefaultKeyboardToolbarTheme = {
-  light: { primary: '#007aff', disabled: '#b0bec5', background: '#f2f2f2', ripple: '#bcbcbc' },
-  dark: { primary: '#ffffff', disabled: '#707070', background: '#2c2c2e', ripple: '#F8F8F888' },
+type ToolbarColors = { primary: string; disabled: string; background: string; ripple: string }
+type KeyboardToolbarTheme = { light: ToolbarColors; dark: ToolbarColors }
+
+/** The library's colors: iOS's native ones (`link`, `label`, the system grays) on iOS, its own elsewhere. */
+const IOS_TOOLBAR_THEME: KeyboardToolbarTheme = {
+  light: { primary: '#007aff', disabled: '#d1d1d6', background: '#f8f8f8', ripple: '#bcbcbcbc' },
+  dark: { primary: '#ffffff', disabled: '#8e8e93', background: '#555756', ripple: '#F8F8F888' },
+}
+const OTHER_TOOLBAR_THEME: KeyboardToolbarTheme = {
+  light: { primary: '#2c2c2c', disabled: '#B0BEC5', background: '#f3f3f4', ripple: '#bcbcbcbc' },
+  dark: { primary: '#fafafa', disabled: '#707070', background: '#2C2C2E', ripple: '#F8F8F888' },
 }
 
-type KeyboardToolbarProps = { content?: React.ReactNode; doneText?: string; showArrows?: boolean; onDoneCallback?: () => void; offset?: { closed?: number; opened?: number }; enabled?: boolean }
+export const DefaultKeyboardToolbarTheme: KeyboardToolbarTheme = {
+  get light() {
+    return (platform() === 'ios' ? IOS_TOOLBAR_THEME : OTHER_TOOLBAR_THEME).light
+  },
+  get dark() {
+    return (platform() === 'ios' ? IOS_TOOLBAR_THEME : OTHER_TOOLBAR_THEME).dark
+  },
+}
 
-/** The toolbar over the keyboard: what the app puts in it, and Done. */
-export function KeyboardToolbar({ content, doneText = 'Done', onDoneCallback, offset, enabled = true }: KeyboardToolbarProps) {
+type KeyboardToolbarProps = {
+  content?: React.ReactNode
+  doneText?: string
+  showArrows?: boolean
+  onDoneCallback?: () => void
+  offset?: { closed?: number; opened?: number }
+  enabled?: boolean
+  theme?: KeyboardToolbarTheme
+  /** Hex alpha appended to the background, as the library does: `FF` is opaque. */
+  opacity?: string
+}
+
+/**
+ * The toolbar over the keyboard: what the app puts in it, and Done. Its colors follow the keyboard's appearance, as
+ * the library's do: the field's `keyboardAppearance`, or the app's appearance.
+ */
+export function KeyboardToolbar({ content, doneText = 'Done', onDoneCallback, offset, enabled = true, theme = DefaultKeyboardToolbarTheme, opacity = 'FF' }: KeyboardToolbarProps) {
   const state = keyboard().use()
+  const { appAppearance } = useSimState()
   if (!enabled || !state.shown) {
     return null
   }
+  const colors = theme[keyboardAppearance(state, appAppearance)]
   return (
-    <KeyboardStickyView offset={offset} style={TOOLBAR_STYLE.bar}>
+    <KeyboardStickyView offset={offset} style={[TOOLBAR_STYLE.bar, { backgroundColor: `${colors.background}${opacity}` }]}>
       <View style={TOOLBAR_STYLE.content}>{content}</View>
       <Pressable
         onPress={() => {
@@ -396,16 +438,16 @@ export function KeyboardToolbar({ content, doneText = 'Done', onDoneCallback, of
           blurFocusedField()
         }}
       >
-        <Text style={TOOLBAR_STYLE.done}>{doneText}</Text>
+        <Text style={[TOOLBAR_STYLE.done, { color: colors.primary }]}>{doneText}</Text>
       </Pressable>
     </KeyboardStickyView>
   )
 }
 
 const TOOLBAR_STYLE = {
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 42, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, backgroundColor: '#f2f2f2' } as ViewStyle,
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 42, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 } as ViewStyle,
   content: { flex: 1 } as ViewStyle,
-  done: { color: '#007aff', fontWeight: '600' as const, fontSize: 15 },
+  done: { fontWeight: '600' as const, fontSize: 15 },
 }
 
 KeyboardToolbar.Background = () => null
