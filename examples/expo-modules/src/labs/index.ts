@@ -33,6 +33,7 @@ import SymbolsLab from './symbols';
 import SystemLab from './system';
 import SystemUILab from './system-ui';
 import TrackingTransparencyLab from './tracking-transparency';
+import WebViewLab from './webview';
 
 /** Every module lab, in the order the Labs tab lists them. */
 export const LABS: ComponentType[] = [
@@ -69,4 +70,5 @@ export const LABS: ComponentType[] = [
   SecureStoreLab,
   FileSystemLab,
   KeyboardLab,
+  WebViewLab,
 ];

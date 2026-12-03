@@ -332,6 +332,18 @@ export function platform(): Platform {
   return getState().device.platform
 }
 
+/**
+ * The user agent the platform's WebView sends on the simulated device: WKWebView's on iOS (no `Version/` or
+ * `Safari/`, unlike Safari's), the Android System WebView's with `; wv` on Android. `getWebViewUserAgentAsync` and
+ * react-native-webview's pages both use it.
+ */
+export function webViewUserAgent(device: Device = getState().device): string {
+  const info = hardware(device)
+  return device.platform === 'ios'
+    ? `Mozilla/5.0 (iPhone; CPU iPhone OS ${device.osVersion.replace(/\./g, '_')} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148`
+    : `Mozilla/5.0 (Linux; Android ${info.osRelease ?? device.osVersion}; ${info.modelName} Build/${info.osBuildId}; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.135 Mobile Safari/537.36`
+}
+
 /** The screen's size in the current orientation. */
 export function screenSize(state: SimState = getState()): { width: number; height: number } {
   const { width, height } = state.device.screen

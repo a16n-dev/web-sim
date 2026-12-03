@@ -49,6 +49,19 @@ export function codegenNativeCommands() {
   return new Proxy({}, { get: () => () => undefined })
 }
 
+/** React Native's `Image.resolveAssetSource`, which react-native-web's `Image` lacks. */
+export function resolveAssetSource(source: unknown) {
+  if (typeof source === 'string') {
+    return { uri: source }
+  }
+  return source
+}
+
+export const Image = Object.assign(ReactNativeWeb.Image, { resolveAssetSource })
+
+/** Modules native code calls into (react-native-webview's Android messaging). Nothing native calls them here. */
+export function registerCallableModule() {}
+
 export const DevSettings = {
   reload: () => window.location.reload(),
   addMenuItem: () => undefined,

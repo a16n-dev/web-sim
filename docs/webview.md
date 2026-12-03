@@ -1,6 +1,6 @@
 # react-native-webview: design proposal
 
-Status: proposal, for review. Nothing is built yet.
+Status: approved 2026-12-03 with the recommended answers to the open questions (stream, Blink on iOS, per-platform cookies). Phase 1 (the core stream) is built; phases 2 to 4 are to come. See Plan.
 
 ## Summary
 
@@ -219,15 +219,36 @@ to another origin hands over to the stream.
 
 ## Plan
 
-1. **Core stream**: override, `WebViewHost`, frames, touch and wheel, `uri` / `html` sources, navigation and load
-   events, the bridge and injected JavaScript, ref methods, `onShouldStartLoadWithRequest`. Tested on a page in
-   `examples/expo-default` that exercises the bridge, and on a real site that refuses framing.
-2. **Typing and system UI**: the keyboard's field interface, dialogs, file chooser, selects and pickers, new windows.
-3. **Cookies, panel, CLI and log**.
+1. **Core stream** (built). The override, `WebViewHost`, frames, touch, wheel and the computer's keys, `uri` / `html`
+   sources, navigation and load events, the bridge and injected JavaScript, ref methods,
+   `onShouldStartLoadWithRequest`, the page's dialogs as system alerts, and new windows. Tested on
+   `examples/expo-modules`' `/webview` screen (a page that exercises the bridge, and github.com, which refuses
+   framing) on an iPhone and a Pixel.
+2. **Typing and system UI**: the drawn keyboard for the page's fields (the keyboard plugin's field interface), the file
+   chooser, selects and date pickers.
+3. **Cookies, panel, CLI and log**, and the page's inputs from plugins: locale and time zone, location, the network
+   plugin's offline state.
 4. **Same-origin fast path**.
 
-The override targets the `react-native-webview` versions it is tested on (13.x at the time of writing), and says so
-in its `note`.
+### What phase 1 does differently from the design above
+
+- **The library's own JavaScript runs.** The override replaces only the native view (`RNCWebViewNativeComponent`)
+  and module (`RNCWebViewModule`), and picks `WebView.ios.js` or `WebView.android.js`, with the package's `lib/`
+  seeing the device's platform. So prop defaults, `originWhitelist`, `renderLoading` / `renderError`, and the
+  lock-based `onShouldStartLoadWithRequest` are the library's, and the native events carry each platform's fields
+  (iOS's `navigationType` and `mainDocumentURL`; Android not asking about the loads the app starts). The override
+  targets 14.0.1, Expo SDK 58's version, not 13.x.
+- **Site isolation stays on.** Turning it off means replacing Playwright's `--disable-features` list, which it needs
+  for Fetch interception. Frames from other sites are still drawn, but don't get the bridge or the injected
+  JavaScript (`...ForMainFrameOnly: false`); attaching to them is for later.
+- **Injected JavaScript runs inside the bootstrap script's function**, not at the top level, so a `var` in it isn't a
+  global. It is spliced in as source, so a page's CSP doesn't stop it, and the after-load script is the first
+  `DOMContentLoaded` (iOS) or `load` (Android) listener. `injectJavaScript` from the app does run at the top level.
+- **The title comes from the page** (the bootstrap reports `document.title`), and the history from the last
+  navigation: a page whose navigation is held for the app's decision doesn't answer CDP.
+- **Same-document navigations** (`pushState`, fragments) update the URL and history but fire no events.
+- **Back to an HTML source's page** loads the HTML again, as the platform's history keeps it.
+- **Typing** is the computer's keyboard and paste, while the WebView has the focus; the drawn keyboard is phase 2.
 
 ## Open questions
 
