@@ -56,6 +56,13 @@ const own = (property: string) => `:is([class*="r-${property}-"], [style^="${pro
 const ratioWidth = `${ratio}${own('height')}:not(${own('width')})`
 const ratioHeight = `${ratio}${own('width')}:not(${own('height')})`
 
+/**
+ * Every view in Yoga starts at `flexShrink: 0`; react-native-web gives its views that, but react-native-svg draws a
+ * bare `<svg>`, which CSS lets shrink. An icon beside a label that truncates (`numberOfLines`) is squeezed narrower
+ * than its `width`, and its drawing scales down to fit. `:where` keeps it below a `flexShrink` the app sets.
+ */
+const svg = ':not(svg) > svg'
+
 const style = document.createElement('style')
 style.textContent = `
 html, body, #root { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
@@ -77,6 +84,7 @@ input, textarea, button, select { font-family: inherit; }
 :where(${notColumns}) > :where(${growing}) { max-height: 100%; }
 :where(${ratioWidth}) { width: min-content; }
 :where(${ratioHeight}) { height: min-content; }
+:where(${svg}) { flex-shrink: 0; }
 `
 document.head.append(style)
 installFonts(device.platform)
