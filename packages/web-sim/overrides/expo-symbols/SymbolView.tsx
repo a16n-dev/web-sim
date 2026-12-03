@@ -66,6 +66,14 @@ const SF_TO_MATERIAL: Record<string, string> = {
   'cart.badge.plus': 'add_shopping_cart', 'heart.text.square': 'favorite', 'safari': 'explore', 'compass.drawing': 'explore',
   'chevron.left.forwardslash.chevron.right': 'code', 'hammer': 'build', 'wrench': 'build', 'cube': 'deployed_code',
   'shippingbox': 'package_2', 'timer': 'timer', 'stopwatch': 'timer', 'hourglass': 'hourglass_empty',
+  'hand.tap': 'touch_app', iphone: 'smartphone', ipad: 'tablet_mac', 'battery.0': 'battery_0_bar',
+  'battery.25': 'battery_2_bar', 'battery.50': 'battery_4_bar', 'battery.75': 'battery_6_bar',
+  'battery.100.bolt': 'battery_charging_full', 'wifi.slash': 'wifi_off', 'antenna.radiowaves.left.and.right': 'cell_tower',
+  'lock.rotation': 'screen_lock_rotation', 'bell.badge': 'notifications_unread', 'airplane.departure': 'flight_takeoff',
+  'airplane.arrival': 'flight_land', 'bed.double': 'bed', 'barcode.viewfinder': 'barcode_scanner', barcode: 'barcode',
+  'qrcode.viewfinder': 'qr_code_scanner', 'flashlight.on': 'flashlight_on', 'flashlight.off': 'flashlight_off',
+  scope: 'my_location', 'location.north': 'navigation', book: 'menu_book', ticket: 'confirmation_number',
+  suitcase: 'luggage', 'suitcase.rolling': 'luggage', building: 'apartment', 'building.2': 'domain',
 }
 
 const WEIGHTS: Record<SymbolWeight, number> = {
