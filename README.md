@@ -118,7 +118,7 @@ Built in:
 | `react-native-gesture-handler` | A gesture that activates cancels the press under it, as on a device: a Pressable under a pan that starts after a long press (a sortable list's drag) or a swipe gets `onPressOut` and no `onPress` |
 | `react-native-safe-area-context` | Insets from the simulated device, updated on rotation |
 | `expo-status-bar` | Drives the drawn status bar (React Native's own `StatusBar` does too, through the `react-native` shim, and expo-router's native stack `statusBarStyle`). With no style, or React Native's `default`, iOS's bar follows the content under it, as `UIStatusBarStyleDefault` does since iOS 17; `light`, `dark` and expo-status-bar's `auto` (which follows the appearance) hold it |
-| `expo-router` | `NativeTabs` drawn as iOS's floating tab bar or Android's Material navigation bar; its bundled React Navigation sees the device's platform, so stack headers, back buttons and tab bars are the iOS or Android ones |
+| `expo-router` | `NativeTabs` drawn as iOS's floating tab bar or Android's Material navigation bar; its bundled React Navigation sees the device's platform, so stack headers, back buttons and tab bars are the iOS or Android ones; native stack screens presented as `modal` / `pageSheet` (iOS) and `formSheet` (with `sheetAllowedDetents`, `sheetGrabberVisible`, `sheetCornerRadius`) slide up as sheets over the dimmed screen under them, dismissed by dragging their top down |
 | `expo-modules-core` | Drops type-only imports esbuild rejects |
 | `expo-splash-screen` | The app's splash screen, held and hidden as the app asks |
 | `expo-haptics` | Each haptic is an entry in the event log (`haptics.impact`, `haptics.notification`, `haptics.selection`, `haptics.android`); nothing shows on the device |

@@ -73,7 +73,8 @@ const SF_TO_MATERIAL: Record<string, string> = {
   'airplane.arrival': 'flight_land', 'bed.double': 'bed', 'barcode.viewfinder': 'barcode_scanner', barcode: 'barcode',
   'qrcode.viewfinder': 'qr_code_scanner', 'flashlight.on': 'flashlight_on', 'flashlight.off': 'flashlight_off',
   scope: 'my_location', 'location.north': 'navigation', book: 'menu_book', ticket: 'confirmation_number',
-  suitcase: 'luggage', 'suitcase.rolling': 'luggage', building: 'apartment', 'building.2': 'domain',
+  suitcase: 'luggage', 'suitcase.rolling': 'luggage', building: 'apartment', 'building.2': 'domain', dollarsign: 'attach_money',
+  'dollarsign.circle': 'monetization_on',
 }
 
 const WEIGHTS: Record<SymbolWeight, number> = {
