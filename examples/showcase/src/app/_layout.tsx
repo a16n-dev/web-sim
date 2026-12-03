@@ -57,7 +57,8 @@ function App() {
       </Stack>
       <StatusBanner />
       {locked && <LockScreen />}
-      <Toasts defaultStyle={{ view: { backgroundColor: theme.card, borderRadius: 16 }, text: { color: theme.text } }} />
+      {/* The library paints the pressable under each toast in its own gray, with tighter corners: match it to the card. */}
+      <Toasts defaultStyle={{ pressable: { backgroundColor: theme.card, borderRadius: 16 }, view: { borderRadius: 16 }, text: { color: theme.text } }} />
     </ThemeProvider>
   );
 }
