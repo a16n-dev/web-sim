@@ -167,6 +167,13 @@ Unless the app pins one, as a native build would: an Expo app's iOS build always
 iOS draws in the app's windows follows it too: the keyboard (unless the field sets `keyboardAppearance`), alerts,
 the splash screen and the status bar's `auto`. Android's keyboard follows the device's setting.
 
+The fonts a native build embeds load as the app's own, so they draw whether or not they're installed on the
+computer (`src/node/fonts.ts`). They come from expo-font's config plugin, `UIAppFonts` in the iOS project's
+`Info.plist`, and the Android project's `assets/fonts` and `ReactFontManager.addCustomFont` families, each named as
+its platform names it: iOS by the family, PostScript and full names inside the file, Android by the file's name (or
+the name an `addCustomFont` call gives). Fonts loaded with `useFonts` or `Font.loadAsync` go through expo-font's web
+build as they are.
+
 ## Plugins
 
 What a native module reads from the phone (its battery, its connection, where it is, what its camera sees) comes

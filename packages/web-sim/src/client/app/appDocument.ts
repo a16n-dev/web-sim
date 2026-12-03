@@ -1,6 +1,6 @@
-import { getState, subscribe } from '../../runtime/index.ts'
+import { app, getState, subscribe } from '../../runtime/index.ts'
 import rnwHash from 'react-native-web/dist/exports/StyleSheet/compiler/hash'
-import { ANDROID_FONTS, installFonts } from './fonts.ts'
+import { ANDROID_FONTS, installBundledFonts, installFonts } from './fonts.ts'
 
 /**
  * The app's document is the device's screen: the frame is exactly the screen's size, so the window, the visual
@@ -79,6 +79,7 @@ input, textarea, button, select { font-family: inherit; }
 `
 document.head.append(style)
 installFonts(device.platform)
+installBundledFonts(app().fonts?.[device.platform] ?? [])
 document.documentElement.dataset.webSimPlatform = device.platform
 
 /**

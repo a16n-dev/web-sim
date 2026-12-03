@@ -1,4 +1,5 @@
 import type { Platform } from '../../devices/types.ts'
+import type { BundledFont } from '../../runtime/index.ts'
 
 declare global {
   interface Window {
@@ -56,4 +57,20 @@ export function installFonts(platform: Platform): void {
 
 function quote(family: string): string {
   return /^[\w-]+$/.test(family) ? family : `"${family}"`
+}
+
+/**
+ * The fonts the app's native build embeds, as `@font-face` rules under the names the platform gives them. A face
+ * declared here wins over a font of the same name installed on the computer, so the app draws the same everywhere.
+ */
+export function installBundledFonts(faces: BundledFont[]): void {
+  if (faces.length === 0) {
+    return
+  }
+  const style = document.createElement('style')
+  style.dataset.webSimFonts = ''
+  style.textContent = faces
+    .map((face) => `@font-face { font-family: ${JSON.stringify(face.family)}; src: url(${JSON.stringify(face.url)}); font-weight: ${face.weight}; font-style: ${face.style}; font-display: block; }`)
+    .join('\n')
+  document.head.append(style)
 }
