@@ -4,6 +4,7 @@
   "packageManager": "pnpm@11.28.13",
   "scripts": {
     "example": "pnpm -C examples/expo-default exec web-sim dev",
+    "showcase": "pnpm -C examples/showcase exec web-sim dev --port 5312",
     "typecheck": "pnpm -F @a16n/web-sim typecheck",
     "fuzz:layout": "pnpm -F layout-fuzz fuzz",
     "check:worklets": "node packages/web-sim/scripts/check-worklets.ts"

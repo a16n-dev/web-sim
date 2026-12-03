@@ -51,7 +51,9 @@ export function NativeTabsView(props: Props) {
               key={tab.name}
               aria-hidden={!selected}
               inert={!selected}
-              style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', visibility: selected ? 'visible' : 'hidden' }}
+              // Opacity as well as visibility: Reanimated's web entering animations set `visibility: initial` on
+              // their views, which would show them through a hidden tab.
+              style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', visibility: selected ? 'visible' : 'hidden', opacity: selected ? 1 : 0 }}
             >
               {tab.contentRenderer()}
             </div>
