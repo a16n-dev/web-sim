@@ -1,4 +1,7 @@
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
 import type { Plugin } from 'vite'
+import type { AppInfo } from '../runtime/index.ts'
 import type { LoadedPlugin } from './plugins.ts'
 import { CLIENT_ENTRY } from './paths.ts'
 import type { Project } from './config.ts'
@@ -63,13 +66,20 @@ const SIM_CONFIG = 'virtual:web-sim/sim-config'
  * Serves the page, and the module that tells it how to start the app. The shell and the app load the same page;
  * `src/client/entry.ts` picks which one by whether it is framed. Any path under the base serves it, because
  * expo-router keeps the screen in the app frame's URL.
+ *
+ * A static build has the page as its `index.html`, and copies in the files the app's config names (its icon, splash
+ * image and bundled fonts) at the paths the dev server serves them from.
  */
 export function appPage(project: Project, deviceIds: { devices: unknown[]; defaultDevice: string; plugins: LoadedPlugin[] }): Plugin {
   let base = '/'
+  let building = false
+  const staticPage = path.join(project.root, 'index.html')
+  const page = HTML.replace('<title>web-sim</title>', `<title>${project.name} · web-sim</title>`)
   return {
     name: 'web-sim:page',
     configResolved(config) {
       base = config.base
+      building = config.command === 'build'
     },
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
@@ -90,16 +100,31 @@ export function appPage(project: Project, deviceIds: { devices: unknown[]; defau
           next()
           return
         }
-        const html = await server.transformIndexHtml(url, HTML.replace('<title>web-sim</title>', `<title>${project.name} · web-sim</title>`))
+        const html = await server.transformIndexHtml(url, page)
         res.setHeader('Content-Type', 'text/html')
         res.end(html)
       })
     },
     resolveId(source) {
+      if (building && source === staticPage) {
+        return staticPage
+      }
       return source === APP_CONFIG || source === SIM_CONFIG ? `\0${source}` : null
     },
     load(id) {
+      if (building && id === staticPage) {
+        return page
+      }
       if (id === `\0${SIM_CONFIG}`) {
+        const appInfo = readAppInfo(project.root, project.name, base)
+        if (building) {
+          for (const url of servedFiles(appInfo)) {
+            const file = servedFile(project.root, base, url)
+            if (existsSync(file)) {
+              this.emitFile({ type: 'asset', fileName: decodeURI(url.slice(base.length)), source: readFileSync(file) })
+            }
+          }
+        }
         const shells = deviceIds.plugins.filter((plugin) => plugin.active && plugin.shellFile !== null)
         return [
           ...shells.map((plugin, index) => `import plugin${index} from ${JSON.stringify(`/@fs${plugin.shellFile}`)};`),
@@ -107,7 +132,7 @@ export function appPage(project: Project, deviceIds: { devices: unknown[]; defau
           `export const projectName = ${JSON.stringify(project.name)};`,
           `export const devices = ${JSON.stringify(deviceIds.devices)};`,
           `export const defaultDevice = ${JSON.stringify(deviceIds.defaultDevice)};`,
-          `export const appInfo = ${JSON.stringify(readAppInfo(project.root, project.name, base))};`,
+          `export const appInfo = ${JSON.stringify(appInfo)};`,
         ].join('\n')
       }
       if (id !== `\0${APP_CONFIG}`) {
@@ -146,4 +171,16 @@ export function appPage(project: Project, deviceIds: { devices: unknown[]; defau
       return lines.join('\n')
     },
   }
+}
+
+/** The URLs of the project's files that the app's config names: its icon, splash image and bundled fonts. */
+function servedFiles(appInfo: AppInfo): string[] {
+  const fonts = [...(appInfo.fonts?.ios ?? []), ...(appInfo.fonts?.android ?? [])].map((face) => face.url)
+  return [...new Set([appInfo.icon, appInfo.splash?.image, ...fonts].filter((url): url is string => url !== undefined))]
+}
+
+/** The file the dev server serves at `url`: under the project's root, or anywhere through `@fs/`. */
+function servedFile(root: string, base: string, url: string): string {
+  const served = decodeURI(url.slice(base.length))
+  return served.startsWith('@fs/') ? served.slice('@fs'.length) : path.join(root, served)
 }

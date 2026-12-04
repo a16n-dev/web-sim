@@ -19,6 +19,9 @@ import { LogButton, LogDrawer } from './LogDrawer.tsx'
 import { CookiesButton } from './Cookies.tsx'
 import { ResetButton } from './ResetApp.tsx'
 
+/** Whether this is a static build (`web-sim build`), with no dev server behind it. */
+declare const __WEB_SIM_STATIC__: boolean
+
 const PATH_KEY = 'web-sim:app-path'
 const STAGE_PADDING = 48
 const PANELS_KEY = 'web-sim:panels-open'
@@ -261,7 +264,7 @@ export function Shell({ host }: { host: HostStore }) {
             title="App"
             className="ws-app-frame"
             // Absolute, because a popped-out phone's window has no address of its own to resolve against.
-            src={new URL(import.meta.env.BASE_URL + initialPath().slice(1), location.href).href}
+            src={new URL(frameUrl(initialPath()), location.href).href}
             allow="clipboard-read; clipboard-write; autoplay; fullscreen"
             // The frame's preferred colour scheme follows its element's `color-scheme`, so `useColorScheme` and
             // `prefers-color-scheme` media queries in the app see the app's appearance and update live.
@@ -384,13 +387,14 @@ export function Shell({ host }: { host: HostStore }) {
           {/* The developer's tools, apart from the phone's own controls: what the app's requests left, and the log. */}
           <div className="ws-toolbar-group" role="group" aria-label="Developer tools">
             <ResetButton host={host} />
-            <CookiesButton host={host} />
-            <LogButton tab={host.events.tab} open={logOpen} onToggle={toggleLog} />
+            {/* The cookie jar and the log are the dev server's. */}
+            {!__WEB_SIM_STATIC__ && <CookiesButton host={host} />}
+            {!__WEB_SIM_STATIC__ && <LogButton tab={host.events.tab} open={logOpen} onToggle={toggleLog} />}
           </div>
         </div>
       </header>
       <div className="ws-body">
-      {logOpen && <LogDrawer tab={host.events.tab} width={logWidth} onResize={resizeLog} onClose={toggleLog} />}
+      {logOpen && !__WEB_SIM_STATIC__ && <LogDrawer tab={host.events.tab} width={logWidth} onResize={resizeLog} onClose={toggleLog} />}
       <div className="ws-stage-column">
       <main className="ws-stage">
         {popout === null ? (
@@ -443,6 +447,15 @@ function writeFlag(key: string, value: boolean): void {
 function appPath(pathname: string): string {
   const base = import.meta.env.BASE_URL
   return pathname.startsWith(base) ? `/${pathname.slice(base.length)}` : pathname
+}
+
+/**
+ * The app frame's URL for the app's path. A static build has one page, at the base, so the app loads there and takes
+ * its path from `web-sim-path`.
+ */
+function frameUrl(appPath: string): string {
+  const base = import.meta.env.BASE_URL
+  return __WEB_SIM_STATIC__ ? `${base}?web-sim-path=${encodeURIComponent(appPath)}` : base + appPath.slice(1)
 }
 
 function initialPath(): string {

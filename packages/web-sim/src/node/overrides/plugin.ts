@@ -7,7 +7,7 @@ import { devicePlatformSource } from './platformPatch.ts'
 import { applyPatches, type FileOverride, type OverrideRegistry } from './registry.ts'
 import type { Worklets } from '../worklets.ts'
 
-const ORIGINAL = 'web-sim:original'
+export const ORIGINAL = 'web-sim:original'
 const ORIGINAL_PREFIX = '\0web-sim-original:'
 
 /**

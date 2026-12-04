@@ -9,6 +9,7 @@ import { CONTROL_PATH, type ControlCommand } from '../src/node/control.ts'
 import { loadConfig } from '../src/node/config.ts'
 import { isCliError, logsCommand, waitCommand } from '../src/node/events/cli.ts'
 import { DEFAULT_PORT, loadContext, runDevServer } from '../src/node/server.ts'
+import { buildStatic } from '../src/node/build.ts'
 
 const HELP = `web-sim — a React Native device simulator in a Chrome tab
 
@@ -23,6 +24,10 @@ Commands:
                      Comma-separated host names to answer besides localhost, such as the one a reverse proxy
                      forwards ('allowedHosts'). A leading dot allows a domain's subdomains: .example.com
     --open           Open it in the browser
+  build            Write the simulator and the app as a static site, which any static file server hosts
+    --out <dir>      Where to write it, emptied first (default dist/web-sim)
+    --device <id>    The device it opens on. Only that device's platform is built (default 'defaultDevice')
+    --base <path>    The path it is hosted under (default /, or 'base')
   doctor           How each dependency runs in the simulator
     --all            Include plain JS packages
   devices          List the built-in devices
@@ -75,6 +80,8 @@ const { positionals, values } = parseArgs({
     host: { type: 'string' },
     'allowed-hosts': { type: 'string' },
     base: { type: 'string' },
+    out: { type: 'string' },
+    device: { type: 'string' },
     open: { type: 'boolean' },
     all: { type: 'boolean' },
     root: { type: 'string' },
@@ -120,6 +127,9 @@ switch (command) {
     }
     break
   }
+  case 'build':
+    await buildStatic(root, { out: values.out ?? path.join('dist', 'web-sim'), device: values.device, base: values.base })
+    break
   case 'doctor': {
     const context = await loadContext(root)
     process.exitCode = printDiagnosis(diagnose(context), values.all ?? false)

@@ -16,7 +16,7 @@ import { appProxy } from './proxy.ts'
 import { EventStore, eventsChannel } from './events/store.ts'
 import { type LoadedPlugin, loadPlugins } from './plugins.ts'
 import { PlatformScope } from './platform.ts'
-import { loadWorklets, workletsPlugin } from './worklets.ts'
+import { loadWorklets, type Worklets, workletsPlugin } from './worklets.ts'
 
 export const DEFAULT_PORT = 5310
 
@@ -90,22 +90,7 @@ export async function createSimServer(context: SimContext, options: ServerOption
   registry.onWarning = (warning) => console.warn(`\x1b[33mweb-sim\x1b[0m ${warning.message}`)
 
   const worklets = loadWorklets(project.root)
-  // The app's own Babel plugins compile its files; the Worklets plugin compiles every file, as Metro's does: linked
-  // workspace packages outside the app here, dependencies in `overridesEsbuild` and `workletsPlugin`.
-  const babelPlugins = (file: string) => [
-    ...(scope.isAppSource(file) ? (config.babelPlugins ?? []) : []),
-    ...(worklets !== null && !file.startsWith(PACKAGE_ROOT + path.sep) && !file.startsWith('\0') ? [worklets.plugin] : []),
-  ]
-
-  const sourceDefines = {
-    __DEV__: 'true',
-    global: 'globalThis',
-    'process.env.NODE_ENV': JSON.stringify('development'),
-    'process.env.EXPO_OS': JSON.stringify('web'),
-    'process.env.EXPO_BASE_URL': JSON.stringify(expoBaseUrl(base)),
-    'process.env': JSON.stringify({ NODE_ENV: 'development', EXPO_OS: 'web', EXPO_BASE_URL: expoBaseUrl(base), ...project.env }),
-    __WEB_SIM_PROXY__: JSON.stringify(config.proxy !== false),
-  }
+  const babelPlugins = babelPluginsFor(context, worklets)
 
   const vite: InlineConfig = {
     configFile: false,
@@ -132,13 +117,12 @@ export async function createSimServer(context: SimContext, options: ServerOption
         babel: (id) => ({ plugins: babelPlugins(id.split('?')[0]) }) as never,
       }),
     ],
-    define: sourceDefines,
-    resolve: {
-      // Hooks only work against the React that is rendering, so every import reaches the app's copy.
-      dedupe: ['react', 'react-dom', 'react-native-web'],
-      extensions: WEB_EXTENSIONS,
-      alias: [{ find: /^web-sim\/shell$/, replacement: SHELL_API_ENTRY }, ...project.aliases],
+    define: {
+      ...sourceDefines(project, base),
+      __WEB_SIM_PROXY__: JSON.stringify(config.proxy !== false),
+      __WEB_SIM_STATIC__: 'false',
     },
+    resolve: appResolve(project),
     optimizeDeps: {
       entries: [
         CLIENT_ENTRY,
@@ -153,14 +137,7 @@ export async function createSimServer(context: SimContext, options: ServerOption
         plugins: [scope.esbuildPlugin(), overridesEsbuild(registry, worklets)],
         loader: { '.js': 'jsx' },
         resolveExtensions: WEB_EXTENSIONS,
-        define: {
-          __DEV__: 'true',
-          global: 'globalThis',
-          'process.env.NODE_ENV': JSON.stringify('development'),
-          'process.env.EXPO_OS': JSON.stringify('web'),
-          'process.env.EXPO_BASE_URL': JSON.stringify(expoBaseUrl(base)),
-          'process.env': JSON.stringify({ NODE_ENV: 'development', EXPO_OS: 'web', EXPO_BASE_URL: expoBaseUrl(base), ...project.env }),
-        },
+        define: sourceDefines(project, base),
       },
     },
     server: {
@@ -179,6 +156,42 @@ export async function createSimServer(context: SimContext, options: ServerOption
   const server = await createServer(config.vite ? mergeConfig(vite, config.vite) : vite)
   await server.listen()
   return server
+}
+
+/**
+ * The app's and the libraries' `process.env` and React Native's globals. A static build is a development build too:
+ * React's warnings stay, and react-native-web names its style classes as web-sim's layout rules expect.
+ */
+export function sourceDefines(project: Project, base: string): Record<string, string> {
+  return {
+    __DEV__: 'true',
+    global: 'globalThis',
+    'process.env.NODE_ENV': JSON.stringify('development'),
+    'process.env.EXPO_OS': JSON.stringify('web'),
+    'process.env.EXPO_BASE_URL': JSON.stringify(expoBaseUrl(base)),
+    'process.env': JSON.stringify({ NODE_ENV: 'development', EXPO_OS: 'web', EXPO_BASE_URL: expoBaseUrl(base), ...project.env }),
+  }
+}
+
+/** How the app's and the libraries' imports resolve, in the dev server and in a static build. */
+export function appResolve(project: Project) {
+  return {
+    // Hooks only work against the React that is rendering, so every import reaches the app's copy.
+    dedupe: ['react', 'react-dom', 'react-native-web'],
+    extensions: WEB_EXTENSIONS,
+    alias: [{ find: /^web-sim\/shell$/, replacement: SHELL_API_ENTRY }, ...project.aliases],
+  }
+}
+
+/**
+ * The app's own Babel plugins compile its files; the Worklets plugin compiles every file, as Metro's does: linked
+ * workspace packages outside the app here, dependencies in `overridesEsbuild` and `workletsPlugin`.
+ */
+export function babelPluginsFor({ project, scope }: SimContext, worklets: Worklets | null): (file: string) => unknown[] {
+  return (file) => [
+    ...(scope.isAppSource(file) ? (project.config.babelPlugins ?? []) : []),
+    ...(worklets !== null && !file.startsWith(PACKAGE_ROOT + path.sep) && !file.startsWith('\0') ? [worklets.plugin] : []),
+  ]
 }
 
 /** `base` with a leading and a trailing slash, as Vite gives it to the browser: `p/abc` is `/p/abc/`. */

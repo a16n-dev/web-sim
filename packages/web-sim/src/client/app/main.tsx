@@ -10,6 +10,15 @@ import { routeContext } from './routeContext.ts'
 import { enableClearButtons } from './clearButton.ts'
 import { enableDragScroll, showFingerCursor } from './touch.ts'
 
+/**
+ * A static build's app frame loads at the base, with the path the app was on in `web-sim-path` (see `frameUrl` in the
+ * shell). It becomes the frame's URL before expo-router reads it.
+ */
+const pathFromShell = new URLSearchParams(location.search).get('web-sim-path')
+if (pathFromShell !== null) {
+  history.replaceState(history.state, '', import.meta.env.BASE_URL + pathFromShell.slice(1))
+}
+
 enableDragScroll(document)
 showFingerCursor(document)
 enableClearButtons()

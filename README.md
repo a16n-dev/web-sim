@@ -9,6 +9,7 @@ cutout, navigation bar, rotation and appearance. App code sees the device's plat
 pnpm dlx @a16n/web-sim dev       # in an Expo or React Native app: http://localhost:5310
 pnpm dlx @a16n/web-sim doctor    # how each dependency runs in the simulator
 pnpm dlx @a16n/web-sim devices   # the built-in devices
+pnpm dlx @a16n/web-sim build     # a static site of the simulator and the app, for any static file server
 ```
 
 pnpm 11 and later ask before running a dependency's install script, and Vite brings esbuild, which has one. web-sim
@@ -363,6 +364,27 @@ prefix: the shell, the app's frame, the app's assets and fonts, hot reload's soc
 `/p/abc/home`, and expo-router, given the base as its `EXPO_BASE_URL`, sees `/home` and keeps the prefix on the paths
 it navigates to. The root redirects to the base. The simulator's endpoints also answer at the root, where the CLI
 reaches them.
+
+## Static builds
+
+`web-sim build` writes the simulator and the app as a static site: an `index.html` and its assets, which any static
+file server hosts with no dev server behind it, to share a version of an app.
+
+```sh
+web-sim build                                   # dist/web-sim, on the default device
+web-sim build --out site --device pixel-9       # Android: a build resolves app files for one platform
+web-sim build --base /p/abc/                    # hosted under a path
+```
+
+It is the dev server's simulator, frozen for one platform: the app's code is resolved, overridden and compiled as
+`web-sim dev` does it, in development mode, so it draws and behaves the same, and the shell offers the devices of the
+build's platform. The site is one page at the base. The shell opens the app there and hands it the path it was on,
+so a host needs no rewrites, and a reload comes back to the same screen.
+
+What needs the dev server is left out: the toolbar's cookie jar and log, and `web-sim set`, `run`, `logs` and `wait`.
+The app's requests to other servers go straight from the browser, so they need the server's CORS headers, and its
+WebSockets carry no headers of their own. A WebView shows nothing, because its page runs in the dev server's Chrome.
+The plugins' panels and actions work, with their state kept in the browser.
 
 ## Devices
 
