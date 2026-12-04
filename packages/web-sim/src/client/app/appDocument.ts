@@ -8,6 +8,10 @@ import { ANDROID_FONTS, installBundledFonts, installFonts } from './fonts.ts'
  * the platform's system font, as it does on the device (the react-native-web override points its font stack at
  * `--web-sim-system-font`). As on a phone, text can't be selected outside text fields (React Native's `selectable`
  * sets it back per Text), there are no focus rings, and a long press shows no callout.
+ *
+ * The screen itself never scrolls. `overflow: hidden` only hides the scrollbar: `scrollIntoView`, focusing an element
+ * and a test tool reaching for one all still scroll the root, and a view laid out off the screen (a closed sheet
+ * moved below it) then slides over the app. `overflow: clip` refuses every scroll.
  */
 const { device } = getState()
 
@@ -65,7 +69,7 @@ const svg = ':not(svg) > svg'
 
 const style = document.createElement('style')
 style.textContent = `
-html, body, #root { width: 100%; height: 100%; margin: 0; padding: 0; overflow: hidden; }
+html, body, #root { width: 100%; height: 100%; margin: 0; padding: 0; overflow: clip; }
 html { overscroll-behavior: none; }
 body { font-family: var(--web-sim-system-font); -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
 #root { display: flex; flex-direction: column; }

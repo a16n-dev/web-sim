@@ -27,10 +27,20 @@ page.on('pageerror', (e) => logs.push(`[pageerror] ${e.message.slice(0, 300)}\n$
 await page.addInitScript(`if(!sessionStorage.getItem('init')){sessionStorage.setItem('init','1');localStorage.clear();localStorage.setItem('web-sim:panels-open','false');localStorage.setItem('web-sim:state', JSON.stringify({deviceId:'${device}',orientation:'portrait',appearance:'${appearance}'})); sessionStorage.setItem('web-sim:app-path','${appPath}')}`)
 await page.goto(`http://localhost:${port}/`)
 const app = () => page.frames().find((f) => f !== page.mainFrame())
+// The shell draws the device with CSS zoom, which the point Playwright's own click() aims at leaves out, so it misses
+// low on the screen. A press lands where the element is drawn, after scrolling it into view as a person would.
+async function press(locator) {
+  await locator.waitFor({ state: 'visible' })
+  await locator.scrollIntoViewIfNeeded()
+  const box = await locator.evaluate((element) => element.getBoundingClientRect().toJSON())
+  const frame = await page.locator('.ws-app-frame').boundingBox()
+  const scale = frame.width / (await app().evaluate(() => innerWidth))
+  await page.mouse.click(frame.x + (box.x + box.width / 2) * scale, frame.y + (box.y + box.height / 2) * scale)
+}
 for (const step of JSON.parse(stepsJson)) {
   if (step.wait) await page.waitForTimeout(step.wait)
-  if (step.app) { await app().locator(`[data-testid="${step.app.slice(1)}"]`).first().click(); await page.waitForTimeout(400) }
-  if (step.tap) { await app().getByText(step.tap, { exact: true }).first().click(); await page.waitForTimeout(500) }
+  if (step.app) { await press(app().locator(`[data-testid="${step.app.slice(1)}"]`).first()); await page.waitForTimeout(400) }
+  if (step.tap) { await press(app().getByText(step.tap, { exact: true }).first()); await page.waitForTimeout(500) }
   if (step.drag) { const [x1, y1, x2, y2] = step.drag; await page.mouse.move(x1, y1); await page.mouse.down(); await page.mouse.move(x2, y2, { steps: 8 }); await page.mouse.up(); await page.waitForTimeout(400) }
   if (step.dragFrom) { const b = await page.locator(step.dragFrom).first().boundingBox(); const [dx, dy] = step.by; const x = b.x + b.width / 2, y = b.y + b.height / 2; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y + dy, { steps: 10 }); await page.mouse.up(); await page.waitForTimeout(400) }
   if (step.hover) { await page.locator(step.hover).first().hover(); await page.waitForTimeout(600) }
