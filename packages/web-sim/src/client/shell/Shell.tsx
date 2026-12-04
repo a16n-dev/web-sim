@@ -71,7 +71,7 @@ export function Shell({ host }: { host: HostStore }) {
     try {
       const location = frameRef.current?.contentWindow?.location
       if (location !== undefined && location.pathname !== 'blank') {
-        sessionStorage.setItem(PATH_KEY, location.pathname + location.search)
+        sessionStorage.setItem(PATH_KEY, appPath(location.pathname) + location.search)
       }
     } catch {
       // The frame is mid-navigation.
@@ -261,7 +261,7 @@ export function Shell({ host }: { host: HostStore }) {
             title="App"
             className="ws-app-frame"
             // Absolute, because a popped-out phone's window has no address of its own to resolve against.
-            src={new URL(initialPath(), location.href).href}
+            src={new URL(import.meta.env.BASE_URL + initialPath().slice(1), location.href).href}
             allow="clipboard-read; clipboard-write; autoplay; fullscreen"
             // The frame's preferred colour scheme follows its element's `color-scheme`, so `useColorScheme` and
             // `prefers-color-scheme` media queries in the app see the app's appearance and update live.
@@ -437,6 +437,12 @@ function writeFlag(key: string, value: boolean): void {
   } catch {
     // Storage blocked.
   }
+}
+
+/** The app's own path, as expo-router sees it: the frame's path without the base the simulator is served under. */
+function appPath(pathname: string): string {
+  const base = import.meta.env.BASE_URL
+  return pathname.startsWith(base) ? `/${pathname.slice(base.length)}` : pathname
 }
 
 function initialPath(): string {

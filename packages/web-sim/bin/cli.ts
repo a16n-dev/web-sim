@@ -18,6 +18,7 @@ Commands:
   dev              Start the simulator for the app in the current directory
     --port <n>       Port (default 5310, or 'port' in web-sim.config.ts)
     --host <address> Listen on this address: 0.0.0.0 for every interface (default localhost, or 'host')
+    --base <path>    Serve under this path, for a proxy that forwards one path prefix: /p/abc/ ('base')
     --allowed-hosts <names>
                      Comma-separated host names to answer besides localhost, such as the one a reverse proxy
                      forwards ('allowedHosts'). A leading dot allows a domain's subdomains: .example.com
@@ -73,6 +74,7 @@ const { positionals, values } = parseArgs({
     port: { type: 'string' },
     host: { type: 'string' },
     'allowed-hosts': { type: 'string' },
+    base: { type: 'string' },
     open: { type: 'boolean' },
     all: { type: 'boolean' },
     root: { type: 'string' },
@@ -109,6 +111,7 @@ switch (command) {
         port,
         host: values.host,
         allowedHosts: values['allowed-hosts']?.split(',').map((name) => name.trim()).filter((name) => name !== ''),
+        base: values.base,
       })
     }
     if (values.open && process.env.WEB_SIM_SERVER !== '1') {

@@ -27,7 +27,7 @@ export class LogFeed {
     if (this.source !== null) {
       return
     }
-    const source = new EventSource(`/__web-sim/events/stream?limit=${HISTORY}`)
+    const source = new EventSource(`${import.meta.env.BASE_URL}__web-sim/events/stream?limit=${HISTORY}`)
     this.source = source
     source.onmessage = (message) => this.add(JSON.parse(message.data as string) as SimEvent)
     source.addEventListener('live', () => {
@@ -68,7 +68,7 @@ export class LogFeed {
 
   /** Empties the log on the server, and here. */
   async clear(): Promise<void> {
-    await fetch('/__web-sim/events', { method: 'DELETE' })
+    await fetch(`${import.meta.env.BASE_URL}__web-sim/events`, { method: 'DELETE' })
     this.events = []
     this.ids.clear()
     this.runs.clear()

@@ -23,12 +23,12 @@ import type { BundledFont, BundledFonts } from '../runtime/index.ts'
  * plugin web-sim can't run. When expo-font's plugin lists none for that platform either, the font files in the
  * project (outside `node_modules`, build output and hidden folders) count as embedded.
  */
-export function readBundledFonts(root: string, expo: Record<string, any>): BundledFonts {
+export function readBundledFonts(root: string, expo: Record<string, any>, base: string): BundledFonts {
   const files = new FontFileIndex(root)
   const plugin = expoFontOptions(expo)
   const resolve = (entry: string) => resolveFontPaths(entry, root)
 
-  const ios = new FaceList(root)
+  const ios = new FaceList(root, base)
   const iosFiles = new Set<string>()
   for (const entry of [...(plugin.fonts ?? []), ...(plugin.ios?.fonts ?? [])]) {
     if (typeof entry === 'string') {
@@ -50,7 +50,7 @@ export function readBundledFonts(root: string, expo: Record<string, any>): Bundl
     ios.addIos(file)
   }
 
-  const android = new FaceList(root)
+  const android = new FaceList(root, base)
   const androidProject = path.join(root, 'android')
   for (const entry of [...(plugin.fonts ?? []), ...(plugin.android?.fonts ?? [])]) {
     if (typeof entry === 'string') {
@@ -224,9 +224,11 @@ const ASSET_STYLES: [string, string, 'normal' | 'italic'][] = [
 class FaceList {
   readonly faces: BundledFont[] = []
   private readonly root: string
+  private readonly base: string
 
-  constructor(root: string) {
+  constructor(root: string, base: string) {
     this.root = root
+    this.base = base
   }
 
   add(family: string, file: string, weight: string, style: 'normal' | 'italic'): void {
@@ -270,11 +272,11 @@ class FaceList {
     }
   }
 
-  /** Where the dev server serves a file: from the project, or through `/@fs/` when it is outside (a monorepo's). */
+  /** Where the dev server serves a file: from the project, or through `@fs/` when it is outside (a monorepo's). */
   private url(file: string): string {
     const relative = path.relative(this.root, file)
     const outside = relative.startsWith('..') || path.isAbsolute(relative)
-    return encodeURI(outside ? `/@fs${file.split(path.sep).join('/')}` : `/${relative.split(path.sep).join('/')}`)
+    return encodeURI(`${this.base}${outside ? `@fs${file.split(path.sep).join('/')}` : relative.split(path.sep).join('/')}`)
   }
 }
 

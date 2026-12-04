@@ -50,14 +50,14 @@ function readExpoConfig(root: string): Record<string, any> {
  * What the simulator draws from the app's Expo config: the app's name in system prompts, its splash screen, and the
  * usage descriptions iOS quotes in permission prompts.
  */
-export function readAppInfo(root: string, fallbackName: string): AppInfo {
+export function readAppInfo(root: string, fallbackName: string, base: string): AppInfo {
   const expo = readExpoConfig(root)
   const plugins: Plugin[] = Array.isArray(expo.plugins) ? expo.plugins : []
   const pluginOptions = (name: string) => {
     const entry = plugins.find((plugin) => (Array.isArray(plugin) ? plugin[0] : plugin) === name)
     return Array.isArray(entry) ? entry[1] : null
   }
-  const asset = (value: unknown) => (typeof value === 'string' ? `/${path.posix.normalize(value.replace(/^\.\//, ''))}` : undefined)
+  const asset = (value: unknown) => (typeof value === 'string' ? `${base}${path.posix.normalize(value.replace(/^\.\//, ''))}` : undefined)
 
   const splashPlugin = pluginOptions('expo-splash-screen') as Record<string, any> | null
   const splashConfig = splashPlugin ?? (expo.splash as Record<string, any> | undefined) ?? null
@@ -92,7 +92,7 @@ export function readAppInfo(root: string, fallbackName: string): AppInfo {
     googleServices: readGoogleServices(root, expo),
     dependencies: readDependencies(root),
     userInterfaceStyle: readUserInterfaceStyle(root, expo),
-    fonts: readBundledFonts(root, expo),
+    fonts: readBundledFonts(root, expo, base),
   }
 }
 

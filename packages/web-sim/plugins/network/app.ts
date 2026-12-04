@@ -17,10 +17,11 @@ const network = plugin<NetworkState>('network', INITIAL_NETWORK)
 
 function isDevServer(url: string): boolean {
   const target = new URL(url, location.href)
-  return target.origin === location.origin && /^\/(@|__|node_modules\/)/.test(target.pathname)
+  const base = import.meta.env.BASE_URL
+  return target.origin === location.origin && target.pathname.startsWith(base) && /^(@|__|node_modules\/)/.test(target.pathname.slice(base.length))
 }
 
-const PROXY_PATH = '/__web-sim/proxy'
+const PROXY_PATH = `${import.meta.env.BASE_URL}__web-sim/proxy`
 
 /** The proxy's URL for a request, or null for one the browser can make itself (same origin, data:, blob:). */
 function proxyUrl(url: string): string | null {
@@ -349,7 +350,7 @@ XMLHttpRequest.prototype.send = function (this: XMLHttpRequest, body?: Document 
 }
 
 const BrowserWebSocket = window.WebSocket
-const WEBSOCKET_PATH = '/__web-sim/websocket'
+const WEBSOCKET_PATH = `${import.meta.env.BASE_URL}__web-sim/websocket`
 
 /**
  * React Native's WebSocket: one to another server goes through the dev server (`src/node/proxy.ts`), which opens it

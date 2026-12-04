@@ -118,7 +118,7 @@ Built in:
 | `react-native-gesture-handler` | A gesture that activates cancels the press under it, as on a device: a Pressable under a pan that starts after a long press (a sortable list's drag) or a swipe gets `onPressOut` and no `onPress` |
 | `react-native-safe-area-context` | Insets from the simulated device, updated on rotation |
 | `expo-status-bar` | Drives the drawn status bar (React Native's own `StatusBar` does too, through the `react-native` shim, and expo-router's native stack `statusBarStyle`). With no style, or React Native's `default`, iOS's bar follows the content under it, as `UIStatusBarStyleDefault` does since iOS 17; `light`, `dark` and expo-status-bar's `auto` (which follows the appearance) hold it |
-| `expo-router` | `NativeTabs` drawn as iOS's floating tab bar or Android's Material navigation bar; its bundled React Navigation sees the device's platform, so stack headers, back buttons and tab bars are the iOS or Android ones; native stack screens presented as `modal` / `pageSheet` (iOS) and `formSheet` (with `sheetAllowedDetents`, `sheetGrabberVisible`, `sheetCornerRadius`) slide up as sheets over the dimmed screen under them, dismissed by dragging their top down |
+| `expo-router` | `NativeTabs` drawn as iOS's floating tab bar or Android's Material navigation bar; its bundled React Navigation sees the device's platform, so stack headers, back buttons and tab bars are the iOS or Android ones; native stack screens presented as `modal` / `pageSheet` (iOS) and `formSheet` (with `sheetAllowedDetents`, `sheetGrabberVisible`, `sheetCornerRadius`) slide up as sheets over the dimmed screen under them, dismissed by dragging their top down; routes under the simulator's `base` |
 | `expo-modules-core` | Drops type-only imports esbuild rejects |
 | `expo-splash-screen` | The app's splash screen, held and hidden as the app asks |
 | `expo-haptics` | Each haptic is an entry in the event log (`haptics.impact`, `haptics.notification`, `haptics.selection`, `haptics.android`); nothing shows on the device |
@@ -330,6 +330,7 @@ export default defineConfig({
   port: 5310,
   host: 'localhost',
   allowedHosts: ['sim.example.com'],
+  base: '/',
 })
 ```
 
@@ -354,6 +355,14 @@ web-sim dev --host 0.0.0.0 --allowed-hosts .example.com     # a domain and its s
 upgrades: Vite's hot reload, the CLI's control channel and the app's proxied sockets use them. The CLI's own commands
 (`web-sim logs`, `set`, `run`) still reach the server at `localhost`, so they work while it listens there or on every
 interface.
+
+For a proxy that forwards one path prefix, serve under it with `--base /p/abc/` (`base` in the config, Vite's
+`base`). The proxy forwards the path as it is, prefix included. Everything the browser loads is then under the
+prefix: the shell, the app's frame, the app's assets and fonts, hot reload's socket and the simulator's own endpoints
+(`__web-sim/events`, `control`, `cookies`, `proxy` and the sockets). The app's routes are its own: the frame's URL is
+`/p/abc/home`, and expo-router, given the base as its `EXPO_BASE_URL`, sees `/home` and keeps the prefix on the paths
+it navigates to. The root redirects to the base. The simulator's endpoints also answer at the root, where the CLI
+reaches them.
 
 ## Devices
 

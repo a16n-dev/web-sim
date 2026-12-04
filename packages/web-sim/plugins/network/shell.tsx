@@ -6,7 +6,7 @@ import { INITIAL_NETWORK, type NetworkState } from './state.ts'
  * The dev server's cookie jar, which the proxy keeps for the app's requests (see `src/node/proxy.ts`). The toolbar's
  * cookie button shows it; these actions are its CLI half, and its clears go through `clearCookies` to be logged.
  */
-const COOKIES_PATH = '/__web-sim/cookies'
+const COOKIES_PATH = `${import.meta.env.BASE_URL}__web-sim/cookies`
 
 async function cookieJar(method: 'GET' | 'DELETE', domain?: string): Promise<unknown> {
   const query = domain === undefined ? '' : `?domain=${encodeURIComponent(domain)}`

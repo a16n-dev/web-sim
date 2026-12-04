@@ -1,4 +1,5 @@
 import { existsSync, watch } from 'node:fs'
+import type { IncomingMessage } from 'node:http'
 import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import { createServer, type InlineConfig, mergeConfig, type Plugin, searchForWorkspaceRoot, type ViteDevServer } from 'vite'
@@ -67,17 +68,22 @@ export function eventsDir(projectRoot: string, port: number): string {
   return path.join(projectRoot, 'node_modules', '.cache', 'web-sim', String(port))
 }
 
-/** Where the dev server listens, and the host names it answers to (`port`, `host`, `allowedHosts` in the config). */
+/**
+ * Where the dev server listens, the host names it answers to, and the path it serves under (`port`, `host`,
+ * `allowedHosts`, `base` in the config).
+ */
 export type ServerOptions = {
   port: number
   host?: string | boolean
   allowedHosts?: string[] | true
+  base?: string
 }
 
 export async function createSimServer(context: SimContext, options: ServerOptions, events = new EventStore(eventsDir(context.project.root, options.port))): Promise<ViteDevServer> {
   const { project, registry, scope, plugins } = context
   const { config } = project
   const { port } = options
+  const base = normalizeBase(options.base)
   const devices = [...DEVICES, ...(config.devices ?? [])]
   const defaultDevice = config.defaultDevice ?? DEFAULT_DEVICE_ID
 
@@ -96,7 +102,8 @@ export async function createSimServer(context: SimContext, options: ServerOption
     global: 'globalThis',
     'process.env.NODE_ENV': JSON.stringify('development'),
     'process.env.EXPO_OS': JSON.stringify('web'),
-    'process.env': JSON.stringify({ NODE_ENV: 'development', EXPO_OS: 'web', ...project.env }),
+    'process.env.EXPO_BASE_URL': JSON.stringify(expoBaseUrl(base)),
+    'process.env': JSON.stringify({ NODE_ENV: 'development', EXPO_OS: 'web', EXPO_BASE_URL: expoBaseUrl(base), ...project.env }),
     __WEB_SIM_PROXY__: JSON.stringify(config.proxy !== false),
   }
 
@@ -105,9 +112,11 @@ export async function createSimServer(context: SimContext, options: ServerOption
     root: project.root,
     // One pre-bundle per port, so two simulators can serve one app at once.
     cacheDir: path.join(project.root, 'node_modules', '.vite', `web-sim-${port}`),
+    base,
     appType: 'custom',
     clearScreen: false,
     plugins: [
+      endpointsUnderBase(),
       appPage(project, { devices, defaultDevice, plugins }),
       controlChannel(events),
       ...(config.proxy === false ? [] : [appProxy(path.join(project.root, 'node_modules', '.cache', 'web-sim', 'cookies.json'))]),
@@ -149,7 +158,8 @@ export async function createSimServer(context: SimContext, options: ServerOption
           global: 'globalThis',
           'process.env.NODE_ENV': JSON.stringify('development'),
           'process.env.EXPO_OS': JSON.stringify('web'),
-          'process.env': JSON.stringify({ NODE_ENV: 'development', EXPO_OS: 'web', ...project.env }),
+          'process.env.EXPO_BASE_URL': JSON.stringify(expoBaseUrl(base)),
+          'process.env': JSON.stringify({ NODE_ENV: 'development', EXPO_OS: 'web', EXPO_BASE_URL: expoBaseUrl(base), ...project.env }),
         },
       },
     },
@@ -169,6 +179,48 @@ export async function createSimServer(context: SimContext, options: ServerOption
   const server = await createServer(config.vite ? mergeConfig(vite, config.vite) : vite)
   await server.listen()
   return server
+}
+
+/** `base` with a leading and a trailing slash, as Vite gives it to the browser: `p/abc` is `/p/abc/`. */
+export function normalizeBase(base: string | undefined): string {
+  const trimmed = (base ?? '').replace(/^\/+|\/+$/g, '')
+  return trimmed === '' ? '/' : `/${trimmed}/`
+}
+
+/**
+ * expo-router's base URL, which it takes off the path before matching a route and puts back on the path it navigates
+ * to: `/p/abc`, or nothing at the root.
+ */
+function expoBaseUrl(base: string): string {
+  return base.slice(0, -1)
+}
+
+/**
+ * Behind a reverse proxy that forwards only what's under the base, the shell and the app reach the simulator's
+ * endpoints (`/__web-sim/control`, `/events`, `/proxy`, the sockets) under it too. They are answered there as at the
+ * root, where the CLI reaches them: the base comes off before web-sim's handlers see the request, since they run ahead
+ * of Vite's own base handling.
+ */
+function endpointsUnderBase(): Plugin {
+  return {
+    name: 'web-sim:endpoints-under-base',
+    configureServer(server) {
+      const prefix = `${server.config.base}__web-sim/`
+      if (server.config.base === '/') {
+        return
+      }
+      const strip = (req: IncomingMessage) => {
+        if (req.url?.startsWith(prefix)) {
+          req.url = req.url.slice(server.config.base.length - 1)
+        }
+      }
+      server.middlewares.use((req, _res, next) => {
+        strip(req)
+        next()
+      })
+      server.httpServer?.prependListener('upgrade', strip)
+    },
+  }
 }
 
 /**
@@ -221,6 +273,7 @@ export async function runDevServer(projectRoot: string, options: Partial<ServerO
     port: options.port ?? config.port ?? DEFAULT_PORT,
     host: options.host ?? config.host,
     allowedHosts: options.allowedHosts ?? config.allowedHosts,
+    base: options.base ?? config.base,
   })
   const { port } = optionsFor(context.project)
   // One log for the life of the process, across the restarts below.

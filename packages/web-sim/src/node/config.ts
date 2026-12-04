@@ -56,6 +56,11 @@ export type WebSimConfig = {
    */
   allowedHosts?: string[] | true
   /**
+   * The path the simulator is served under, as Vite's `base`, for a reverse proxy that forwards one path prefix to
+   * it: `/p/abc/` serves the simulator at `/p/abc/`, and the app's routes are under it. Default `/`.
+   */
+  base?: string
+  /**
    * Send the app's cross-origin requests through the dev server, as a phone sends them: no CORS, no `Origin`, the
    * headers the app sets, a cookie jar, and `Set-Cookie` readable. Default true.
    */

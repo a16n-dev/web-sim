@@ -14,7 +14,7 @@ import { photoThumbnail } from '../../../photos/library.ts'
  * WebView sends. The page arrives as JPEG frames, drawn on a canvas; touches, the wheel and keys go back to it.
  */
 
-const PATH = '/__web-sim/webview'
+const PATH = `${import.meta.env.BASE_URL}__web-sim/webview`
 
 type Source = {
   uri?: string

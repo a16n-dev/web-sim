@@ -4,7 +4,7 @@ import type { HostStore } from './host.ts'
 import { usePopover } from './popover.ts'
 
 /** The dev server's cookie jar, which its proxy keeps for the app's requests (`src/node/proxy.ts`). */
-const COOKIES_PATH = '/__web-sim/cookies'
+const COOKIES_PATH = `${import.meta.env.BASE_URL}__web-sim/cookies`
 
 type Cookies = Record<string, { name: string; path: string; expires: number | null }[]>
 

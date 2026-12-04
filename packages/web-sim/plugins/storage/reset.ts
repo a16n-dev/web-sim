@@ -105,7 +105,7 @@ export async function resetApp(stores: Store[]): Promise<ResetResult> {
     }
     if (stores.includes('cookies')) {
       try {
-        const response = await fetch('/__web-sim/cookies', { method: 'DELETE' })
+        const response = await fetch(`${import.meta.env.BASE_URL}__web-sim/cookies`, { method: 'DELETE' })
         result.cookies = response.ok ? ((await response.json()) as { cleared: number }).cleared : null
       } catch {
         result.cookies = null

@@ -61,16 +61,25 @@ const SIM_CONFIG = 'virtual:web-sim/sim-config'
 
 /**
  * Serves the page, and the module that tells it how to start the app. The shell and the app load the same page;
- * `src/client/entry.ts` picks which one by whether it is framed. Any path serves it, because expo-router keeps the
- * screen in the app frame's URL.
+ * `src/client/entry.ts` picks which one by whether it is framed. Any path under the base serves it, because
+ * expo-router keeps the screen in the app frame's URL.
  */
 export function appPage(project: Project, deviceIds: { devices: unknown[]; defaultDevice: string; plugins: LoadedPlugin[] }): Plugin {
+  let base = '/'
   return {
     name: 'web-sim:page',
+    configResolved(config) {
+      base = config.base
+    },
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const url = req.url ?? '/'
-        const pathname = url.split('?')[0]
+        if (!url.startsWith(base)) {
+          // Vite sends the root to the base, and answers anything else outside it with a 404 that names the base.
+          next()
+          return
+        }
+        const pathname = `/${url.slice(base.length).split('?')[0]}`
         if (
           req.method !== 'GET' ||
           !(req.headers.accept ?? '').includes('text/html') ||
@@ -98,7 +107,7 @@ export function appPage(project: Project, deviceIds: { devices: unknown[]; defau
           `export const projectName = ${JSON.stringify(project.name)};`,
           `export const devices = ${JSON.stringify(deviceIds.devices)};`,
           `export const defaultDevice = ${JSON.stringify(deviceIds.defaultDevice)};`,
-          `export const appInfo = ${JSON.stringify(readAppInfo(project.root, project.name))};`,
+          `export const appInfo = ${JSON.stringify(readAppInfo(project.root, project.name, base))};`,
         ].join('\n')
       }
       if (id !== `\0${APP_CONFIG}`) {
