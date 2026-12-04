@@ -17,6 +17,10 @@ Usage: web-sim <command> [options]
 Commands:
   dev              Start the simulator for the app in the current directory
     --port <n>       Port (default 5310, or 'port' in web-sim.config.ts)
+    --host <address> Listen on this address: 0.0.0.0 for every interface (default localhost, or 'host')
+    --allowed-hosts <names>
+                     Comma-separated host names to answer besides localhost, such as the one a reverse proxy
+                     forwards ('allowedHosts'). A leading dot allows a domain's subdomains: .example.com
     --open           Open it in the browser
   doctor           How each dependency runs in the simulator
     --all            Include plain JS packages
@@ -67,6 +71,8 @@ const { positionals, values } = parseArgs({
   allowPositionals: true,
   options: {
     port: { type: 'string' },
+    host: { type: 'string' },
+    'allowed-hosts': { type: 'string' },
     open: { type: 'boolean' },
     all: { type: 'boolean' },
     root: { type: 'string' },
@@ -99,7 +105,11 @@ switch (command) {
       // it has loaded, and a server left running across an edit to web-sim would mix old code with new files.
       superviseServer()
     } else {
-      await runDevServer(root, { port })
+      await runDevServer(root, {
+        port,
+        host: values.host,
+        allowedHosts: values['allowed-hosts']?.split(',').map((name) => name.trim()).filter((name) => name !== ''),
+      })
     }
     if (values.open && process.env.WEB_SIM_SERVER !== '1') {
       const { exec } = await import('node:child_process')

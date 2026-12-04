@@ -67,9 +67,17 @@ export function eventsDir(projectRoot: string, port: number): string {
   return path.join(projectRoot, 'node_modules', '.cache', 'web-sim', String(port))
 }
 
-export async function createSimServer(context: SimContext, port: number, events = new EventStore(eventsDir(context.project.root, port))): Promise<ViteDevServer> {
+/** Where the dev server listens, and the host names it answers to (`port`, `host`, `allowedHosts` in the config). */
+export type ServerOptions = {
+  port: number
+  host?: string | boolean
+  allowedHosts?: string[] | true
+}
+
+export async function createSimServer(context: SimContext, options: ServerOptions, events = new EventStore(eventsDir(context.project.root, options.port))): Promise<ViteDevServer> {
   const { project, registry, scope, plugins } = context
   const { config } = project
+  const { port } = options
   const devices = [...DEVICES, ...(config.devices ?? [])]
   const defaultDevice = config.defaultDevice ?? DEFAULT_DEVICE_ID
 
@@ -147,6 +155,9 @@ export async function createSimServer(context: SimContext, port: number, events 
     },
     server: {
       port,
+      host: options.host,
+      // Vite adds `host` to the list it's given, so each server gets a copy.
+      allowedHosts: Array.isArray(options.allowedHosts) ? [...options.allowedHosts] : options.allowedHosts,
       strictPort: true,
       fs: { allow: [searchForWorkspaceRoot(project.root), PACKAGE_ROOT] },
       // DevTools skips web-sim's own frames, so a console.log the app makes points at the app, not at the wrapper that
@@ -203,13 +214,19 @@ function platformChannel(scope: PlatformScope): Plugin {
  * Runs the dev server, and starts it again when an override or the config changes: overrides decide what the
  * pre-bundle holds, so they are read once per server.
  */
-export async function runDevServer(projectRoot: string, options: { port?: number }): Promise<void> {
+export async function runDevServer(projectRoot: string, options: Partial<ServerOptions>): Promise<void> {
   let context = await loadContext(projectRoot)
-  const port = options.port ?? context.project.config.port ?? DEFAULT_PORT
+  // The command line's options win over the config's. The config can change while the server runs; they can't.
+  const optionsFor = ({ config }: Project): ServerOptions => ({
+    port: options.port ?? config.port ?? DEFAULT_PORT,
+    host: options.host ?? config.host,
+    allowedHosts: options.allowedHosts ?? config.allowedHosts,
+  })
+  const { port } = optionsFor(context.project)
   // One log for the life of the process, across the restarts below.
   const events = new EventStore(eventsDir(projectRoot, port))
-  let server = await createSimServer(context, port, events)
-  printBanner(context, port)
+  let server = await createSimServer(context, optionsFor(context.project), events)
+  printBanner(context, server, optionsFor(context.project))
 
   const watched = [
     path.resolve(projectRoot, context.project.config.overridesDir ?? 'web-sim/overrides'),
@@ -230,7 +247,7 @@ export async function runDevServer(projectRoot: string, options: { port?: number
         try {
           context = await loadContext(projectRoot)
           context.scope.platform = platform
-          server = await createSimServer(context, port, events)
+          server = await createSimServer(context, { ...optionsFor(context.project), port }, events)
         } catch (error) {
           console.error(error)
         }
@@ -242,12 +259,13 @@ export async function runDevServer(projectRoot: string, options: { port?: number
   }
 }
 
-function printBanner(context: SimContext, port: number) {
+function printBanner(context: SimContext, server: ViteDevServer, { allowedHosts = [] }: ServerOptions) {
   const { project, registry } = context
   const mode = project.routesDir !== null ? `expo-router app in ${project.routesDir.slice(1)}` : `entry ${project.entry?.slice(1)}`
+  const urls = [...(server.resolvedUrls?.local ?? []), ...(server.resolvedUrls?.network ?? [])]
   console.log(`
   \x1b[1mweb-sim\x1b[0m  ${project.name} (${mode})
-  \x1b[36mhttp://localhost:${port}/\x1b[0m
+  ${urls.map((url) => `\x1b[36m${url}\x1b[0m`).join('\n  ')}${allowedHosts === true ? '\n  answers any host name' : allowedHosts.length > 0 ? `\n  also answers ${allowedHosts.join(', ')}` : ''}
   ${registry.packages().length} packages with overrides
   plugins: ${context.plugins.filter((plugin) => plugin.active).map((plugin) => plugin.name).join(', ') || 'none'}
 `)

@@ -44,6 +44,18 @@ export type WebSimConfig = {
   babelPlugins?: unknown[]
   port?: number
   /**
+   * The address the dev server listens on, as Vite's `server.host`: `'0.0.0.0'` (or `true`) for every interface, so
+   * another computer or a container's proxy reaches it. Default `localhost`, which only this computer reaches.
+   */
+  host?: string | boolean
+  /**
+   * The host names the dev server answers to besides `localhost` and IP addresses, as Vite's `server.allowedHosts`:
+   * the name a reverse proxy forwards, or that another computer reaches this one by. Vite answers any other name with
+   * 403, so that a web page can't reach the server by pointing its own name at this computer. `'.example.com'`
+   * allows the domain and its subdomains, and `true` allows any name.
+   */
+  allowedHosts?: string[] | true
+  /**
    * Send the app's cross-origin requests through the dev server, as a phone sends them: no CORS, no `Origin`, the
    * headers the app sets, a cookie jar, and `Set-Cookie` readable. Default true.
    */

@@ -328,11 +328,32 @@ export default defineConfig({
   defaultDevice: 'pixel-9',
   resolveNativeFiles: true,
   port: 5310,
+  host: 'localhost',
+  allowedHosts: ['sim.example.com'],
 })
 ```
 
 tsconfig `paths` become aliases, and `EXPO_PUBLIC_` variables come from the `.env` files. `require('./image.png')`
 in app code becomes an import of the asset's URL.
+
+### Behind a proxy, or from another computer
+
+The dev server listens on `localhost`, which only this computer reaches, and answers only requests addressed to
+`localhost` or an IP address: Vite turns any other host name away with 403 "Blocked request", so that a web page
+can't reach the server by pointing a name of its own at this computer. To reach it another way, say where it listens
+and which names it answers to:
+
+```sh
+web-sim dev --host 0.0.0.0                                  # every interface, by IP address
+web-sim dev --allowed-hosts sim.example.com                 # a reverse proxy that forwards Host: sim.example.com
+web-sim dev --host 0.0.0.0 --allowed-hosts .example.com     # a domain and its subdomains
+```
+
+`host` and `allowedHosts` in `web-sim.config.ts` do the same; the flags win. They are Vite's `server.host` and
+`server.allowedHosts`. The terminal lists every address it listens on. A proxy also has to pass on WebSocket
+upgrades: Vite's hot reload, the CLI's control channel and the app's proxied sockets use them. The CLI's own commands
+(`web-sim logs`, `set`, `run`) still reach the server at `localhost`, so they work while it listens there or on every
+interface.
 
 ## Devices
 
