@@ -1,6 +1,6 @@
 # web-sim
 
-A React Native simulator in a Chrome tab. See README.md for how it works.
+A React Native simulator in a Chrome tab. README.md is for users; docs/architecture.md is how it works.
 
 - `packages/web-sim` is the tool: `src/node` (dev server, overrides, platform split, doctor), `src/client/shell`
   (the drawn device), `src/client/app` (the app's frame), `src/runtime` (what overrides import), `overrides/`
