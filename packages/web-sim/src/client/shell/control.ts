@@ -1,7 +1,8 @@
-import type { ControlCommand, ControlReply } from '../../node/control.ts'
+import type { ControlCommand, ControlReply, ScreenshotResult } from '../../node/control.ts'
 import type { Appearance, Orientation } from '../../devices/types.ts'
 import type { Origin } from './events.ts'
 import type { HostStore } from './host.ts'
+import { captureScreen } from './screenshot.ts'
 
 /**
  * Answers the CLI's commands, which the dev server relays over its websocket.
@@ -92,6 +93,16 @@ async function perform(host: HostStore, command: ControlCommand, origin: Origin)
       }
       plugins.set(command.plugin, command.patch, origin)
       return plugins.get(command.plugin)
+    case 'screenshot': {
+      const { device } = host.getState()
+      const shot = await captureScreen({ pixelRatio: device.pixelRatio, frame: command.frame ?? true })
+      const bytes = new Uint8Array(await shot.blob.arrayBuffer())
+      let binary = ''
+      for (let at = 0; at < bytes.length; at += 0x8000) {
+        binary += String.fromCharCode(...bytes.subarray(at, at + 0x8000))
+      }
+      return { png: btoa(binary), width: shot.width, height: shot.height, pixelRatio: shot.pixelRatio, device: device.id, frame: command.frame ?? true } satisfies ScreenshotResult
+    }
     case 'run':
       return await plugins.run(command.plugin, command.action, command.args, origin)
   }

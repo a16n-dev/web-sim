@@ -1,4 +1,4 @@
-import { ArrowUUpLeftIcon, DeviceMobileIcon, MoonIcon, PictureInPictureIcon, ShieldSlashIcon, SidebarSimpleIcon, SunIcon } from '@phosphor-icons/react'
+import { ArrowUUpLeftIcon, CameraIcon, DeviceMobileIcon, MoonIcon, PictureInPictureIcon, ShieldSlashIcon, SidebarSimpleIcon, SunIcon } from '@phosphor-icons/react'
 import { OrientationLockIcon, RotateDeviceIcon } from './icons.tsx'
 import { createPortal, flushSync } from 'react-dom'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
@@ -14,6 +14,7 @@ import { ResizeHandles, SizeFields } from './Resizer.tsx'
 import { useStatusTime } from './statusTime.ts'
 import { useBackdropTone } from './backdrop.ts'
 import { SystemBars } from './SystemBars.tsx'
+import { downloadScreenshot, setScreenElement } from './screenshot.ts'
 import { SystemOverlay } from './SystemOverlay.tsx'
 import { LogButton, LogDrawer } from './LogDrawer.tsx'
 import { CookiesButton } from './Cookies.tsx'
@@ -241,6 +242,7 @@ export function Shell({ host }: { host: HostStore }) {
         />
       )}
       <div
+        ref={setScreenElement}
         className="ws-screen"
         style={{
           left: layout.screen.x,
@@ -350,6 +352,7 @@ export function Shell({ host }: { host: HostStore }) {
           <IconButton label="Reload app" onClick={reload}>
             <ReloadIcon />
           </IconButton>
+          <ScreenshotButton deviceId={device.id} pixelRatio={device.pixelRatio} />
           <IconButton
             label={popout !== null ? 'Bring the phone back' : 'Pop out the phone'}
             pressed={popout !== null}
@@ -570,6 +573,37 @@ function IconButton({
   return (
     <button type="button" className="ws-icon-button" onClick={onClick} data-tooltip={label} aria-label={label} aria-pressed={pressed} disabled={disabled}>
       {children}
+    </button>
+  )
+}
+
+/**
+ * Saves the phone as a PNG at the device's pixel ratio: in its frame, or with Option (Alt) held the screen alone, as
+ * the phone's own screenshot would be.
+ */
+function ScreenshotButton({ deviceId, pixelRatio }: { deviceId: string; pixelRatio: number }) {
+  const [busy, setBusy] = useState(false)
+  const take = async (frame: boolean) => {
+    setBusy(true)
+    try {
+      await downloadScreenshot(deviceId, { pixelRatio, frame })
+    } catch (error) {
+      console.error('web-sim: the screenshot failed', error)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const label = `Screenshot @${pixelRatio}x (${navigator.platform.startsWith('Mac') ? '⌥' : 'Alt'}-click: screen only)`
+  return (
+    <button
+      type="button"
+      className="ws-icon-button"
+      onClick={(event) => void take(!event.altKey)}
+      data-tooltip={label}
+      aria-label={label}
+      disabled={busy}
+    >
+      <CameraIcon size={16} />
     </button>
   )
 }
