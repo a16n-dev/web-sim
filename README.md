@@ -36,8 +36,11 @@ you can [stub](#configuration).
 
 ## Using the simulator
 
-The toolbar lets you switch device, rotate, toggle dark mode, reload the app, reset its data, pop the phone out into
-its own window, and open the event log.
+The toolbar lets you switch device, rotate, toggle dark mode, reload the app, take a screenshot, reset its data, pop
+the phone out into its own window, and open the event log.
+
+Screenshots are PNGs at the device's resolution (3x on an iPhone 17 Pro), in the phone's frame. Option-click (Alt on
+Windows and Linux) for the screen alone.
 
 The panels beside the phone set what the phone reports to your app:
 
@@ -103,6 +106,7 @@ web-sim set sim device=pixel-9 appearance=dark
 web-sim run network offline
 web-sim run clock set '{"time":"2026-12-25T08:00"}'
 web-sim run notifications push '{"title":"Hi"}'
+web-sim screenshot home.png              # add --frameless for the screen alone
 web-sim plugins          # every panel, its actions and state
 ```
 

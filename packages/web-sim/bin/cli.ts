@@ -1,11 +1,12 @@
 import { type ChildProcess, spawn } from 'node:child_process'
 import { watch } from 'node:fs'
+import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { DEVICES } from '../src/devices/catalog.ts'
 import { diagnose, printDiagnosis } from '../src/node/doctor.ts'
-import { CONTROL_PATH, type ControlCommand } from '../src/node/control.ts'
+import { CONTROL_PATH, type ControlCommand, type ScreenshotResult, screenshotFileName } from '../src/node/control.ts'
 import { loadConfig } from '../src/node/config.ts'
 import { isCliError, logsCommand, waitCommand } from '../src/node/events/cli.ts'
 import { DEFAULT_PORT, loadContext, runDevServer } from '../src/node/server.ts'
@@ -34,6 +35,10 @@ Controlling the open simulator tab (the dev server must be running):
                    Run a plugin's action: web-sim run battery animate '{"to":0.05,"seconds":5}'
                      web-sim run clock set '{"time":"2026-12-25T08:00"}'
                      web-sim run clock advance '{"hours":1}'
+  screenshot [file]
+                   Save the phone, in its frame, as a PNG at the device's pixel ratio
+                   (default file: screenshot-<device>-<date>-<time>.png)
+    --frameless      Just the screen, as the phone would save it
     --port <n>       The dev server's port
 
 The event log (kept by the dev server, also after the tab closes):
@@ -85,6 +90,7 @@ const { positionals, values } = parseArgs({
     kinds: { type: 'boolean' },
     clear: { type: 'boolean' },
     timeout: { type: 'string' },
+    frameless: { type: 'boolean' },
   },
 })
 
@@ -151,6 +157,13 @@ switch (command) {
     await control({ type: 'run', plugin, action, args: args === undefined ? undefined : parseValue(args) })
     break
   }
+  case 'screenshot': {
+    const shot = (await control({ type: 'screenshot', frame: !values.frameless }, false)) as ScreenshotResult
+    const file = path.resolve(positionals[1] ?? screenshotFileName(shot.device))
+    await writeFile(file, Buffer.from(shot.png, 'base64'))
+    console.log(`${file} (${shot.width}×${shot.height}, @${shot.pixelRatio}x)`)
+    break
+  }
   case 'logs':
   case 'wait':
     try {
@@ -191,8 +204,7 @@ async function devServerPort(): Promise<number> {
 }
 
 /** Sends a command to the dev server, which relays it to the simulator tab, and prints the answer as JSON. */
-
-async function control(command: ControlCommand): Promise<void> {
+async function control(command: ControlCommand, print = true): Promise<unknown> {
   const serverPort = await devServerPort()
   let response: Response
   try {
@@ -204,7 +216,10 @@ async function control(command: ControlCommand): Promise<void> {
   if (!reply.ok) {
     fail(reply.error ?? 'failed')
   }
-  console.log(JSON.stringify(reply.result, null, 2))
+  if (print) {
+    console.log(JSON.stringify(reply.result, null, 2))
+  }
+  return reply.result
 }
 
 /** Runs `web-sim dev` in a child process, and runs it again when web-sim's Node code (`src/node`, `src/devices`) changes. */

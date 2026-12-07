@@ -9,17 +9,31 @@ import type { EventStore } from './events/store.ts'
  * - `set`: changes a plugin's state. Plugin `sim` is the simulator itself: `device`, `orientation`, `appearance`.
  * - `run`: runs a plugin's action.
  * - `plugins`: the loaded plugins, with their actions.
+ * - `screenshot`: the phone as a PNG at the device's pixel ratio, base64 in `png`: in its frame, or with `frame: false`
+ *   the screen alone.
  */
 export type ControlCommand =
   | { type: 'state'; plugin?: string }
   | { type: 'set'; plugin: string; patch: Record<string, unknown> }
   | { type: 'run'; plugin: string; action: string; args?: unknown }
   | { type: 'plugins' }
+  | { type: 'screenshot'; frame?: boolean }
+
+export type ScreenshotResult = { png: string; width: number; height: number; pixelRatio: number; device: string; frame: boolean }
 
 export type ControlReply = { id: number; ok: true; result: unknown } | { id: number; ok: false; error: string }
 
 export const CONTROL_PATH = '/__web-sim/control'
 const TIMEOUT_MS = 5000
+/** A screenshot inlines the app's fonts and images first, which can take a while on a cold cache. */
+const SCREENSHOT_TIMEOUT_MS = 30_000
+
+/** `screenshot-iphone-17-pro-2026-12-07-142301.png`, the CLI's default name too. */
+export function screenshotFileName(deviceId: string, at = new Date()): string {
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const date = `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`
+  return `screenshot-${deviceId}-${date}-${pad(at.getHours())}${pad(at.getMinutes())}${pad(at.getSeconds())}.png`
+}
 
 /** The command as you would type it: `web-sim set battery level=0.15`. */
 export function describeCommand(command: ControlCommand): string {
@@ -32,6 +46,8 @@ export function describeCommand(command: ControlCommand): string {
       return `web-sim set ${command.plugin} ${Object.entries(command.patch)
         .map(([key, value]) => `${key}=${typeof value === 'string' ? value : JSON.stringify(value)}`)
         .join(' ')}`
+    case 'screenshot':
+      return `web-sim screenshot${command.frame === false ? ' --frameless' : ''}`
     case 'run':
       return `web-sim run ${command.plugin} ${command.action}${command.args === undefined ? '' : ` ${JSON.stringify(command.args)}`}`
   }
@@ -96,7 +112,7 @@ export function controlChannel(events?: EventStore): Plugin {
         }
         const id = nextId++
         const span = `cli-${id}-${Date.now().toString(36)}`
-        const readOnly = command.type === 'state' || command.type === 'plugins'
+        const readOnly = command.type === 'state' || command.type === 'plugins' || command.type === 'screenshot'
         events?.add({
           kind: 'cli.command',
           level: readOnly ? 'debug' : 'info',
@@ -109,7 +125,7 @@ export function controlChannel(events?: EventStore): Plugin {
           const timer = setTimeout(() => {
             pending.delete(id)
             resolve({ id, ok: false, error: 'No simulator tab answered. Open the simulator in Chrome first.' })
-          }, TIMEOUT_MS)
+          }, command.type === 'screenshot' ? SCREENSHOT_TIMEOUT_MS : TIMEOUT_MS)
           pending.set(id, (answer) => {
             clearTimeout(timer)
             resolve(answer)
