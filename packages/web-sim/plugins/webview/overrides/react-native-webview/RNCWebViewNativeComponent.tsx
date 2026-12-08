@@ -137,6 +137,7 @@ function pageProps(props: NativeProps) {
     timeZone,
     screen: screenSize(state),
     model: hardware(device).modelName,
+    totalMemory: hardware(device).totalMemory,
     osVersion: device.osVersion,
   }
 }

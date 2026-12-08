@@ -282,9 +282,13 @@ to another origin hands over to the stream.
   `deviceMemory`) and Apple as `navigator.vendor`.
 - `screen` is the phone's screen, not the WebView's box; `navigator.languages`, `Accept-Language`, `Intl` and the time
   zone are the locale plugin's, not the computer's, and change with it.
-- Chrome still says it is automated (`navigator.webdriver`) and is headless. web-sim doesn't hide either from bot
-  detection, so a site behind a bot wall (Imperva, DataDome, some Cloudflare settings) may challenge or block the
-  WebView: coles.com.au does. A site that matters can be tested on a device or Xcode's Simulator.
+- The page doesn't see automation: no `navigator.webdriver`, as on a phone. Its hardware is the phone's: CPU cores,
+  memory (Android's `deviceMemory`, from the device's hardware) and WebGL's GPU (Apple's on an iPhone, a Pixel's Mali,
+  else an Adreno), not the computer's.
+- What can't match: the engine is Blink on iOS too, so a page or bot wall that probes for WebKit's behaviour finds
+  Chrome under an iPhone user agent, and Chrome runs headless. Sites behind a bot wall (Imperva, DataDome, some
+  Cloudflare settings) may still challenge the WebView; coles.com.au sometimes does, and more so after many loads
+  from one address in a short time. A site that matters can be checked on a device or Xcode's Simulator.
 
 ## Open questions
 
