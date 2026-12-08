@@ -58,6 +58,14 @@ export type WebViewProps = {
   hasOnOpenWindowEvent: boolean
   setSupportMultipleWindows: boolean
   appearance: 'light' | 'dark'
+  /** The phone's preferred languages and time zone, from the locale plugin. */
+  languages: string[]
+  timeZone: string
+  /** The phone's screen, in points, in the current orientation. */
+  screen: { width: number; height: number }
+  /** For Android's client hints: the model and Android version. */
+  model: string
+  osVersion: string
 }
 
 export type Viewport = { width: number; height: number; pixelRatio: number; frameScale: number }
@@ -204,6 +212,46 @@ async function launch<T>(open: (chromium: Chromium, options: LaunchOptions) => P
   }
 }
 
+/** `Accept-Language` and `navigator.languages` for the phone's languages, each followed by its base language. */
+function acceptLanguage(languages: string[]): string {
+  const tags: string[] = []
+  for (const language of languages) {
+    for (const tag of [language, language.split('-')[0]]) {
+      if (!tags.includes(tag)) {
+        tags.push(tag)
+      }
+    }
+  }
+  // Chrome adds the weights itself.
+  return tags.join(',')
+}
+
+/** Android System WebView's client hints, for the version of Chrome its user agent names. */
+function androidMetadata(props: WebViewProps) {
+  const full = /Chrome\/([\d.]+)/.exec(props.userAgent)?.[1] ?? '131.0.6778.135'
+  const major = full.split('.')[0]
+  return {
+    brands: [
+      { brand: 'Android WebView', version: major },
+      { brand: 'Chromium', version: major },
+      { brand: 'Not_A Brand', version: '24' },
+    ],
+    fullVersionList: [
+      { brand: 'Android WebView', version: full },
+      { brand: 'Chromium', version: full },
+      { brand: 'Not_A Brand', version: '24.0.0.0' },
+    ],
+    fullVersion: full,
+    platform: 'Android',
+    platformVersion: props.osVersion ?? '',
+    architecture: '',
+    model: props.model ?? '',
+    mobile: true,
+    bitness: '',
+    wow64: false,
+  }
+}
+
 /** Chrome's network errors as each platform's WebView reports them: iOS's NSURLErrorDomain codes, Android's WebViewClient ones. */
 const NET_ERRORS: Record<string, { ios: [number, string]; android: number }> = {
   'net::ERR_NAME_NOT_RESOLVED': { ios: [-1003, 'A server with the specified hostname could not be found.'], android: -2 },
@@ -259,10 +307,29 @@ function isWebUrl(url: string): boolean {
  * `DOMContentLoaded` listener on iOS (WKWebView's document-end user script), after `load` on Android
  * (`onPageFinished`).
  */
+/**
+ * The JavaScript surface of the phone's engine where Chrome's differs: WebKit has no `window.chrome`,
+ * `navigator.userAgentData`, `connection` or `deviceMemory`, and names Apple as the vendor, so a page that picks its
+ * code by these finds the iPhone's browser. Android's WebView is Chromium, as Chrome is, and needs nothing.
+ */
+function engineScript(props: WebViewProps): string {
+  if (props.platform !== 'ios') {
+    return ''
+  }
+  return `  (() => {
+    for (const [target, name] of [[window, 'chrome'], [Navigator.prototype, 'userAgentData'], [Navigator.prototype, 'connection'], [Navigator.prototype, 'deviceMemory']]) {
+      try { delete target[name]; } catch {}
+    }
+    const vendor = Object.getOwnPropertyDescriptor(Navigator.prototype, 'vendor');
+    if (vendor !== undefined) Object.defineProperty(Navigator.prototype, 'vendor', { ...vendor, get: () => 'Apple Computer, Inc.' });
+  })();`
+}
+
 function bootstrapScript(props: WebViewProps): string {
   const before = props.injectedJavaScriptBeforeContentLoaded
   const after = props.injectedJavaScript
   return `(() => {
+${engineScript(props)}
   const post = globalThis[${JSON.stringify(BINDING)}];
   if (typeof post !== 'function' || window.ReactNativeWebView !== undefined) return;
   try { delete globalThis[${JSON.stringify(BINDING)}]; } catch {}
@@ -908,7 +975,12 @@ class WebViewSession {
     if (previous === null || this.cdp === null) {
       return
     }
-    if (previous.userAgent !== props.userAgent || previous.appearance !== props.appearance || previous.javaScriptEnabled !== props.javaScriptEnabled) {
+    if (
+      previous.userAgent !== props.userAgent ||
+      previous.appearance !== props.appearance ||
+      previous.javaScriptEnabled !== props.javaScriptEnabled ||
+      JSON.stringify([previous.languages, previous.timeZone, previous.screen]) !== JSON.stringify([props.languages, props.timeZone, props.screen])
+    ) {
       await this.emulate()
     }
     if (bootstrapScript(previous) !== bootstrapScript(props)) {
@@ -941,12 +1013,30 @@ class WebViewSession {
     }
     const width = Math.max(1, Math.round(viewport.width))
     const height = Math.max(1, Math.round(viewport.height))
-    await cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: viewport.pixelRatio, mobile: true })
+    await cdp.send('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: viewport.pixelRatio,
+      mobile: true,
+      // `screen` is the phone's, not the WebView's box, as on the device.
+      screenWidth: Math.round(props.screen?.width ?? width),
+      screenHeight: Math.round(props.screen?.height ?? height),
+    })
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 })
     await cdp.send('Emulation.setUserAgentOverride', {
       userAgent: props.userAgent,
+      acceptLanguage: acceptLanguage(props.languages ?? []),
       platform: props.platform === 'ios' ? 'iPhone' : 'Linux armv8l',
+      // WebKit sends no client hints; Android's WebView sends its own brand, as the user agent's Chrome version.
+      ...(props.platform === 'android' ? { userAgentMetadata: androidMetadata(props) } : {}),
     })
+    const language = props.languages?.[0]
+    if (language !== undefined) {
+      await cdp.send('Emulation.setLocaleOverride', { locale: language.replace(/-/g, '_') }).catch(() => cdp.send('Emulation.setLocaleOverride', {}))
+    }
+    if (props.timeZone) {
+      await cdp.send('Emulation.setTimezoneOverride', { timezoneId: props.timeZone }).catch((error: Error) => this.warn(error))
+    }
     await cdp.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: props.appearance }] })
     await cdp.send('Emulation.setScriptExecutionDisabled', { value: !props.javaScriptEnabled })
   }

@@ -1,8 +1,9 @@
 import { createElement, forwardRef, useEffect, useImperativeHandle, useRef, useState, type ForwardedRef } from 'react'
 import { Linking, StyleSheet, Text, View } from 'react-native'
-import { getPermission, getState, platform, plugin, requestPermission, showDialog, subscribe, webViewUserAgent } from 'web-sim/runtime'
+import { getPermission, getState, hardware, platform, plugin, requestPermission, screenSize, showDialog, subscribe, webViewUserAgent } from 'web-sim/runtime'
 import { type CameraState, feedsOf, INITIAL_CAMERA } from '../../../camera/state.ts'
 import { INITIAL_KEYBOARD, type KeyboardState } from '../../../keyboard/state.ts'
+import { INITIAL_LOCALE, type LocaleState } from '../../../locale/state.ts'
 import { libraryAlbums, libraryPhoto, libraryPhotos, photoDataUrl } from '../../../photos/appLibrary.ts'
 import { photoThumbnail } from '../../../photos/library.ts'
 
@@ -81,6 +82,7 @@ type ServerMessage =
   | { type: 'valueInput'; id: number; inputType: string; value: string; min: string; max: string }
 
 const keyboard = plugin<KeyboardState>('keyboard', INITIAL_KEYBOARD)
+const locale = plugin<LocaleState>('locale', INITIAL_LOCALE)
 
 type Instance = { command: (name: string, args: unknown[]) => void }
 
@@ -113,7 +115,9 @@ function syntheticEvent(type: string, nativeEvent: NativeEvent, target: unknown)
 
 /** The page's settings from the view's props and the simulated device. */
 function pageProps(props: NativeProps) {
-  const { device, appAppearance } = getState()
+  const state = getState()
+  const { device, appAppearance } = state
+  const { languages, timeZone } = locale.get()
   const base = props.userAgent ?? webViewUserAgent(device)
   return {
     platform: device.platform,
@@ -129,6 +133,11 @@ function pageProps(props: NativeProps) {
     hasOnOpenWindowEvent: props.hasOnOpenWindowEvent ?? false,
     setSupportMultipleWindows: props.setSupportMultipleWindows ?? true,
     appearance: appAppearance,
+    languages,
+    timeZone,
+    screen: screenSize(state),
+    model: hardware(device).modelName,
+    osVersion: device.osVersion,
   }
 }
 
@@ -393,7 +402,13 @@ function RNCWebViewImpl(props: NativeProps, ref: ForwardedRef<Instance>) {
       }
     })
     intersections.observe(element)
-    const unsubscribe = subscribe(() => send({ type: 'props', props: pageProps(latest.current) }))
+    const resendProps = () => send({ type: 'props', props: pageProps(latest.current) })
+    const unsubscribeState = subscribe(resendProps)
+    const unsubscribeLocale = locale.subscribe(resendProps)
+    const unsubscribe = () => {
+      unsubscribeState()
+      unsubscribeLocale()
+    }
 
     // A finger on the WebView is the page's: it scrolls the page, not a list the WebView sits in.
     let pressed = false

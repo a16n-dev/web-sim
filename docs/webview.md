@@ -274,6 +274,18 @@ to another origin hands over to the stream.
   there is nothing to choose. The photos and camera plugins now turn on for apps with react-native-webview.
 - **Selects and pickers are caught in the top frame only**, like the bridge; a cross-site frame's select draws nothing.
 
+### The page presents as the phone's WebView
+
+- The user agent is the platform WebView's; on Android the client hints (`Sec-CH-UA*`, `navigator.userAgentData`) name
+  Android System WebView at the user agent's version, with the model and Android version. iOS sends none, as WebKit
+  doesn't, and its page has none of Chromium's own objects (`window.chrome`, `userAgentData`, `connection`,
+  `deviceMemory`) and Apple as `navigator.vendor`.
+- `screen` is the phone's screen, not the WebView's box; `navigator.languages`, `Accept-Language`, `Intl` and the time
+  zone are the locale plugin's, not the computer's, and change with it.
+- Chrome still says it is automated (`navigator.webdriver`) and is headless. web-sim doesn't hide either from bot
+  detection, so a site behind a bot wall (Imperva, DataDome, some Cloudflare settings) may challenge or block the
+  WebView: coles.com.au does. A site that matters can be tested on a device or Xcode's Simulator.
+
 ## Open questions
 
 1. **Streamed Chrome as the default for other origins**, with the iframe only for same-origin pages (this
