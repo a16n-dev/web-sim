@@ -66,6 +66,8 @@ export type WebViewProps = {
   /** For Android's client hints: the model and Android version. */
   model: string
   osVersion: string
+  /** The phone's memory, in bytes, from its hardware. */
+  totalMemory: number
 }
 
 export type Viewport = { width: number; height: number; pixelRatio: number; frameScale: number }
@@ -185,7 +187,7 @@ class Chrome {
 }
 
 type Chromium = (typeof import('playwright-core'))['chromium']
-type LaunchOptions = { headless: boolean; viewport: null; channel?: string; args: string[] }
+type LaunchOptions = { headless: boolean; viewport: null; channel?: string; args: string[]; ignoreDefaultArgs: string[] }
 
 /**
  * Chrome, as installed on the computer (the shell runs in it), else Playwright's Chromium if that is installed.
@@ -194,10 +196,13 @@ type LaunchOptions = { headless: boolean; viewport: null; channel?: string; args
 async function launch<T>(open: (chromium: Chromium, options: LaunchOptions) => Promise<T>): Promise<T> {
   const require = createRequire(import.meta.url)
   const { chromium } = require('playwright-core') as typeof import('playwright-core')
+  // A phone's WebView isn't driven by automation, so its page doesn't see `navigator.webdriver` or Chrome's
+  // automation switch. (`--disable-features` is left alone: it would replace Playwright's own list.)
   const options: LaunchOptions = {
     headless: true,
     viewport: null,
-    args: [],
+    args: ['--disable-blink-features=AutomationControlled'],
+    ignoreDefaultArgs: ['--enable-automation'],
   }
   try {
     return await open(chromium, { ...options, channel: 'chrome' })
@@ -307,21 +312,48 @@ function isWebUrl(url: string): boolean {
  * `DOMContentLoaded` listener on iOS (WKWebView's document-end user script), after `load` on Android
  * (`onPageFinished`).
  */
+/** The GPU a phone's WebGL names: Apple's on an iPhone, Tensor's Mali on a Pixel, else a Snapdragon's Adreno. */
+function phoneGpu(props: WebViewProps): [string, string] {
+  if (props.platform === 'ios') {
+    return ['Apple Inc.', 'Apple GPU']
+  }
+  return /pixel/i.test(props.model ?? '') ? ['ARM', 'Mali-G715'] : ['Qualcomm', 'Adreno (TM) 750']
+}
+
 /**
- * The JavaScript surface of the phone's engine where Chrome's differs: WebKit has no `window.chrome`,
- * `navigator.userAgentData`, `connection` or `deviceMemory`, and names Apple as the vendor, so a page that picks its
- * code by these finds the iPhone's browser. Android's WebView is Chromium, as Chrome is, and needs nothing.
+ * The page's view of the phone, where Chrome's own differs. Its hardware: the phone's CPU cores, memory (Android's
+ * `deviceMemory`, rounded down to a power of two up to 8, as Chromium reports it) and GPU, not the computer's. On iOS,
+ * WebKit's JavaScript surface: no `window.chrome`, `navigator.userAgentData`, `connection` or `deviceMemory`, and
+ * Apple as the vendor, so a page that picks its code by these finds the iPhone's browser. Android's WebView is
+ * Chromium, as Chrome is, and keeps them.
  */
 function engineScript(props: WebViewProps): string {
-  if (props.platform !== 'ios') {
-    return ''
-  }
+  const ios = props.platform === 'ios'
+  const gigabytes = (props.totalMemory ?? 8 * 1024 ** 3) / 1024 ** 3
+  const deviceMemory = Math.min(8, 2 ** Math.floor(Math.log2(Math.max(0.25, gigabytes))))
   return `  (() => {
-    for (const [target, name] of [[window, 'chrome'], [Navigator.prototype, 'userAgentData'], [Navigator.prototype, 'connection'], [Navigator.prototype, 'deviceMemory']]) {
+    const report = (target, name, value) => {
+      const descriptor = Object.getOwnPropertyDescriptor(target, name);
+      if (descriptor !== undefined) Object.defineProperty(target, name, { ...descriptor, get: () => value });
+    };
+    report(Navigator.prototype, 'hardwareConcurrency', ${ios ? 6 : 8});
+    const gpu = ${JSON.stringify(phoneGpu(props))};
+    for (const context of [globalThis.WebGLRenderingContext, globalThis.WebGL2RenderingContext]) {
+      if (context === undefined) continue;
+      const getParameter = context.prototype.getParameter;
+      // UNMASKED_VENDOR_WEBGL and UNMASKED_RENDERER_WEBGL, from WEBGL_debug_renderer_info.
+      context.prototype.getParameter = function getParameter_(name) {
+        return name === 0x9245 ? gpu[0] : name === 0x9246 ? gpu[1] : getParameter.call(this, name);
+      };
+    }
+${
+  ios
+    ? `    for (const [target, name] of [[window, 'chrome'], [Navigator.prototype, 'userAgentData'], [Navigator.prototype, 'connection'], [Navigator.prototype, 'deviceMemory']]) {
       try { delete target[name]; } catch {}
     }
-    const vendor = Object.getOwnPropertyDescriptor(Navigator.prototype, 'vendor');
-    if (vendor !== undefined) Object.defineProperty(Navigator.prototype, 'vendor', { ...vendor, get: () => 'Apple Computer, Inc.' });
+    report(Navigator.prototype, 'vendor', 'Apple Computer, Inc.');`
+    : `    report(Navigator.prototype, 'deviceMemory', ${deviceMemory});`
+}
   })();`
 }
 
